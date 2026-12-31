@@ -69,6 +69,7 @@ jobs:
           name: frontend-dist
           path: frontend/dist
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Journeys ${{ matrix.shard }}/3
         run: npm run e2e -- --shard=${{ matrix.shard }}/3
         env:
