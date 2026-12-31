@@ -1,20 +1,24 @@
-import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
-import LibraryMusicRoundedIcon from '@mui/icons-material/LibraryMusicRounded';
-import QueueMusicRoundedIcon from '@mui/icons-material/QueueMusicRounded';
-import PeopleAltRoundedIcon from '@mui/icons-material/PeopleAltRounded';
-import UploadRoundedIcon from '@mui/icons-material/UploadRounded';
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import type { IconGlyph } from '../ui';
+import { HomeGlyph, PlaylistGlyph, SearchGlyph, SongGlyph } from '../ui/icon/glyphs';
 
-export const browseNavItems = [
-	{ to: '/', labelKey: 'nav_home', icon: HomeRoundedIcon },
-	{ to: '/search', labelKey: 'search_title', icon: SearchRoundedIcon },
-	{ to: '/library', labelKey: 'nav_library', icon: LibraryMusicRoundedIcon },
-	{ to: '/playlists', labelKey: 'nav_playlists', icon: QueueMusicRoundedIcon },
-	{ to: '/artists', labelKey: 'nav_artists', icon: PeopleAltRoundedIcon }
-] as const;
+export type NavItem = {
+	to: string;
+	labelKey: string;
+	icon: IconGlyph;
+	sections: readonly string[];
+};
 
-export const uploadNavItem = { to: '/upload', labelKey: 'nav_upload', icon: UploadRoundedIcon } as const;
+export const navItems = [
+	{ to: '/', labelKey: 'nav_home', icon: HomeGlyph, sections: [''] },
+	{ to: '/library', labelKey: 'songs_title', icon: SongGlyph, sections: ['library', 'artists', 'upload'] },
+	{ to: '/playlists', labelKey: 'nav_playlists', icon: PlaylistGlyph, sections: ['playlists'] },
+	{ to: '/search', labelKey: 'search_title', icon: SearchGlyph, sections: ['search'] }
+] as const satisfies readonly NavItem[];
 
-export function activeNavPath(pathname: string, items: readonly { to: string }[]) {
-	return items.find((item) => pathname === item.to || (item.to !== '/' && pathname.startsWith(`${item.to}/`)))?.to ?? false;
+export function sectionOf(pathname: string): string {
+	return pathname.split('/')[1] ?? '';
+}
+
+export function sectionRoot(pathname: string): string {
+	return navItems.find(({ sections }) => (sections as readonly string[]).includes(sectionOf(pathname)))?.to ?? '/';
 }

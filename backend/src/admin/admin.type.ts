@@ -59,6 +59,7 @@ export type AdminResetPasswordInput = {
 export type AdminCreateTenantInput = {
 	name: string;
 	ownerUserId: Id<'user'>;
+	members: AdminCreateMembershipInput[];
 };
 
 export type AdminUpdateTenantInput = {

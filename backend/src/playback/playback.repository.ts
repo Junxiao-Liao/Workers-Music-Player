@@ -1,5 +1,6 @@
-import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
+import { collectInBatches } from '../db/batch';
 import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import type { Id, Iso8601 } from '../shared/shared.type';
 import { toIso8601 } from '../shared/time';
@@ -51,19 +52,20 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 	return {
 		filterVisibleTrackIds: async (trackIds, tenantId) => {
 			if (trackIds.length === 0) return new Set();
-			const rows = await db
-				.select({ id: tracks.id })
-				.from(tracks)
-				.where(
-					and(
-						eq(tracks.tenantId, tenantId),
-						eq(tracks.status, 'ready' satisfies TrackStatus),
-						isNull(tracks.deletedAt)
+			const rows = await collectInBatches([...new Set(trackIds)], (batch) =>
+				db
+					.select({ id: tracks.id })
+					.from(tracks)
+					.where(
+						and(
+							inArray(tracks.id, batch),
+							eq(tracks.tenantId, tenantId),
+							eq(tracks.status, 'ready' satisfies TrackStatus),
+							isNull(tracks.deletedAt)
+						)
 					)
-				);
-			const ready = new Set(rows.map((r) => r.id as Id<'track'>));
-			const result = trackIds.filter((id) => ready.has(id));
-			return new Set(result);
+			);
+			return new Set(rows.map((row) => row.id as Id<'track'>));
 		},
 
 		upsertHistory: async (input) => {

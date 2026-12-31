@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { hasPreviousPage } from '../components/navigation/history';
 import { usePlayerUiStore } from '../stores/ui/player-ui';
 
 const edgeWidthPx = 20;
@@ -21,7 +22,7 @@ function fallbackPath(pathname: string) {
 	if (/^\/playlists\/[^/]+$/.test(pathname)) return '/playlists';
 	if (pathname === '/settings/change-password') return '/settings';
 	if (pathname === '/upload') return '/library';
-	if (pathname === '/settings' || pathname === '/tenants' || pathname === '/admin') return '/';
+	if (pathname === '/settings' || pathname === '/admin') return '/';
 	return null;
 }
 
@@ -55,7 +56,7 @@ export function useEdgeSwipeBack() {
 
 		const navigateBack = () => {
 			if (closePlaybackOverlay()) return;
-			if (location.key !== 'default') {
+			if (hasPreviousPage()) {
 				navigate(-1);
 				return;
 			}
@@ -65,7 +66,7 @@ export function useEdgeSwipeBack() {
 
 		const canNavigateBack = () => {
 			const playerUi = usePlayerUiStore.getState();
-			return playerUi.queueOpen || playerUi.fullPlayerOpen || location.key !== 'default' || Boolean(fallbackPath(location.pathname));
+			return playerUi.queueOpen || playerUi.fullPlayerOpen || hasPreviousPage() || Boolean(fallbackPath(location.pathname));
 		};
 
 		const start = (event: TouchEvent) => {
@@ -134,5 +135,5 @@ export function useEdgeSwipeBack() {
 			document.removeEventListener('touchend', end, { capture: true });
 			document.removeEventListener('touchcancel', cancel, { capture: true });
 		};
-	}, [location.key, location.pathname, navigate]);
+	}, [location.pathname, navigate]);
 }

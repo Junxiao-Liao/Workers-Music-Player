@@ -18,6 +18,7 @@ export type ApiErrorCode =
 	| 'playlist_not_found'
 	| 'playlist_track_not_found'
 	| 'username_conflict'
+	| 'tenant_name_conflict'
 	| 'already_member'
 	| 'playlist_name_conflict'
 	| 'track_already_in_playlist'

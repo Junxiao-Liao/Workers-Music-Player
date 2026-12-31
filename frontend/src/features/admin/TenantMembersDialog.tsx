@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputLabel, List, ListItem, ListItemText, MenuItem, Select, Stack, Typography } from '@mui/material';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import { useTranslation } from 'react-i18next';
+import { errorKeyOf } from '../../domain/error-key';
 import type { InferResponseType } from 'hono/client';
 import { api } from '../../api/client';
 import { QueryState } from '../../components/QueryState';
@@ -32,7 +33,7 @@ export function TenantMembersDialog({ tenant, open, onClose }: { tenant: Tenant 
 			<DialogTitle>{tenant ? `${tenant.name} · ${t('admin_members')}` : t('admin_members')}</DialogTitle>
 			<DialogContent>
 				<Stack spacing={2} sx={{ pt: 1 }}>
-					{error ? <Alert severity="error">{error.message}</Alert> : null}
+					{error ? <Alert severity="error">{t(errorKeyOf(error))}</Alert> : null}
 					<Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
 						<FormControl sx={{ minWidth: { xs: 130, sm: 180 }, flex: 1 }} size="small">
 							<InputLabel id="admin-add-member-label">{t('admin_add_member')}</InputLabel>
@@ -41,11 +42,11 @@ export function TenantMembersDialog({ tenant, open, onClose }: { tenant: Tenant 
 							</Select>
 						</FormControl>
 						<FormControl sx={{ minWidth: { xs: 104, sm: 120 } }} size="small">
-							<InputLabel id="admin-new-role-label">Role</InputLabel>
-							<Select labelId="admin-new-role-label" id="admin-new-role" label="Role" value={newRole} onChange={(event) => setNewRole(event.target.value as TenantRole)}>
-								<MenuItem value="owner">{t('admin_role_owner')}</MenuItem>
-								<MenuItem value="member">{t('admin_role_member')}</MenuItem>
-								<MenuItem value="viewer">{t('admin_role_viewer')}</MenuItem>
+							<InputLabel id="admin-new-role-label">{t('library_access')}</InputLabel>
+							<Select labelId="admin-new-role-label" id="admin-new-role" label={t('library_access')} value={newRole} onChange={(event) => setNewRole(event.target.value as TenantRole)}>
+								<MenuItem value="owner">{t('role_owner')}</MenuItem>
+								<MenuItem value="member">{t('role_member')}</MenuItem>
+								<MenuItem value="viewer">{t('role_viewer')}</MenuItem>
 							</Select>
 						</FormControl>
 						<Button
@@ -59,13 +60,13 @@ export function TenantMembersDialog({ tenant, open, onClose }: { tenant: Tenant 
 							{t('admin_add')}
 						</Button>
 					</Box>
-					<QueryState isPending={members.isPending} isError={members.isError} error={members.error} data={memberItems} loading={<TrackListSkeleton rows={3} />} empty={memberItems.length === 0} emptyState={<Typography color="text.secondary">{t('admin_no_results')}</Typography>} onRetry={() => void members.refetch()}>
+					<QueryState isPending={members.isPending} isError={members.isError} data={memberItems} loading={<TrackListSkeleton rows={3} />} empty={memberItems.length === 0} emptyState={<Typography color="text.secondary">{t('ui_no_matches')}</Typography>} onRetry={() => void members.refetch()}>
 						{(items) => (
 							<List disablePadding>
 								{items.map((member) => (
 									<ListItem key={member.user.id} sx={{ flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 1, py: 1.5 }}>
 										<Box sx={{ flex: 1, minWidth: 0 }}>
-											<ListItemText primary={member.user.username} secondary={member.user.isActive ? t('admin_user_status_active') : t('admin_user_status_inactive')} />
+											<ListItemText primary={member.user.username} secondary={member.user.isActive ? null : t('admin_user_disabled')} />
 										</Box>
 										<Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'flex-end', flexShrink: 0 }}>
 											<FormControl size="small" sx={{ minWidth: 112 }}>
@@ -76,9 +77,9 @@ export function TenantMembersDialog({ tenant, open, onClose }: { tenant: Tenant 
 														if (tenant) updateMembership.mutate({ tenantId: tenant.id, userId: member.user.id, role: event.target.value as TenantRole });
 													}}
 												>
-													<MenuItem value="owner">{t('admin_role_owner')}</MenuItem>
-													<MenuItem value="member">{t('admin_role_member')}</MenuItem>
-													<MenuItem value="viewer">{t('admin_role_viewer')}</MenuItem>
+													<MenuItem value="owner">{t('role_owner')}</MenuItem>
+													<MenuItem value="member">{t('role_member')}</MenuItem>
+													<MenuItem value="viewer">{t('role_viewer')}</MenuItem>
 												</Select>
 											</FormControl>
 											<IconButton

@@ -1,152 +1,127 @@
-import { useState } from 'react';
-import { AppBar, Box, Dialog, IconButton, Slider, Stack, Tab, Tabs, Toolbar, Typography, useMediaQuery } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
-import QueueMusicRoundedIcon from '@mui/icons-material/QueueMusicRounded';
-import LyricsRoundedIcon from '@mui/icons-material/LyricsRounded';
+import { useEffect } from 'react';
+import { Drawer } from '@base-ui/react/drawer';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
+import type { TrackDto } from '../../api/client';
+import { artworkName } from '../../domain/artwork-name';
+import { ArtistLinks } from '../../features/songs/ArtistLinks';
+import { SongMenu } from '../../features/songs/SongMenu';
+import { useDesktop } from '../../hooks/useDesktop';
 import { usePlayerStore } from '../../stores/player/player-store';
-import { usePlayerUiStore } from '../../stores/ui/player-ui';
-import { alphaCss } from '../../theme/color-mix';
-import { CoverArt } from './CoverArt';
-import { formatDuration } from './format';
-import { TransportControls } from './TransportControls';
+import { usePlayerUiStore, type PlayerStage } from '../../stores/ui/player-ui';
+import { Artwork, Button, IconButton, type IconGlyph } from '../../ui';
+import { ChevronDownGlyph, LyricsGlyph, QueueGlyph } from '../../ui/icon/glyphs';
+import styles from './full-player.module.css';
 import { LyricsView } from './LyricsView';
+import { currentItemOf } from './playback';
+import { QueueView } from './QueueView';
+import { SeekBar } from './SeekBar';
+import { TransportControls } from './TransportControls';
+import { VolumeControl } from './VolumeControl';
+
+function Stage({ song, stage }: { song: TrackDto; stage: PlayerStage }) {
+	return (
+		<div className={styles.stage} data-stage={stage}>
+			<div className={styles.cover}>
+				<Artwork src={song.coverUrl} name={artworkName(song)} size="fill" />
+			</div>
+			{stage === 'cover' ? null : (
+				<div className={styles.pane}>{stage === 'lyrics' ? <LyricsView key={song.id} song={song} /> : <QueueView />}</div>
+			)}
+		</div>
+	);
+}
+
+function StageButton({ label, icon, pressed, onClick }: { label: string; icon: IconGlyph; pressed: boolean; onClick: () => void }) {
+	const desktop = useDesktop();
+	return desktop ? (
+		<IconButton label={label} icon={icon} pressed={pressed} onClick={onClick} />
+	) : (
+		<Button variant="ghost" aria-pressed={pressed} onClick={onClick}>
+			{label}
+		</Button>
+	);
+}
+
+function StageButtons({ song, stage }: { song: TrackDto; stage: PlayerStage }) {
+	const { t } = useTranslation();
+	const setStage = usePlayerUiStore((state) => state.setStage);
+	const toggle = (target: PlayerStage) => () => setStage(stage === target ? 'cover' : target);
+	return (
+		<>
+			{song.lyricsStatus === 'none' ? null : (
+				<StageButton label={t('player_view_lyrics')} icon={LyricsGlyph} pressed={stage === 'lyrics'} onClick={toggle('lyrics')} />
+			)}
+			<StageButton label={t('player_view_queue')} icon={QueueGlyph} pressed={stage === 'queue'} onClick={toggle('queue')} />
+		</>
+	);
+}
+
+function Deck({ itemId, song, stage }: { itemId: string; song: TrackDto; stage: PlayerStage }) {
+	const desktop = useDesktop();
+	return (
+		<div className={styles.deck}>
+			<div className={styles.identity}>
+				<div className={styles.names}>
+					<Drawer.Title className={styles.title}>{song.title}</Drawer.Title>
+					<div className={styles.artists}>
+						<ArtistLinks artists={song.artists} />
+					</div>
+				</div>
+				<SongMenu song={song} />
+			</div>
+			<div className={styles.seek}>
+				<SeekBar key={itemId} large />
+			</div>
+			<div className={styles.transport}>
+				<TransportControls size="large" />
+			</div>
+			<div className={styles.side}>
+				<StageButtons song={song} stage={stage} />
+				{desktop ? <VolumeControl /> : null}
+			</div>
+		</div>
+	);
+}
+
+function useCloseOnNavigate(close: () => void) {
+	const { pathname } = useLocation();
+	useEffect(close, [close, pathname]);
+}
+
+const stageFor = (song: TrackDto | undefined, stage: PlayerStage): PlayerStage => (stage === 'lyrics' && song?.lyricsStatus === 'none' ? 'cover' : stage);
+
+const closePlayer = () => usePlayerUiStore.getState().setFullPlayerOpen(false);
 
 export function FullPlayer() {
 	const { t } = useTranslation();
-	const theme = useTheme();
-	const mobile = useMediaQuery(theme.breakpoints.down('md'));
 	const open = usePlayerUiStore((state) => state.fullPlayerOpen);
 	const setOpen = usePlayerUiStore((state) => state.setFullPlayerOpen);
-	const setQueueOpen = usePlayerUiStore((state) => state.setQueueOpen);
-	const queue = usePlayerStore((state) => state.queue);
-	const currentItemId = usePlayerStore((state) => state.currentItemId);
-	const positionMs = usePlayerStore((state) => state.positionMs);
-	const durationMs = usePlayerStore((state) => state.durationMs);
-	const seek = usePlayerStore((state) => state.seek);
-	const volume = usePlayerStore((state) => state.volume);
-	const muted = usePlayerStore((state) => state.muted);
-	const setVolume = usePlayerStore((state) => state.setVolume);
-	const [tab, setTab] = useState<'player' | 'lyrics'>('player');
-	const item = queue.find((entry) => entry.id === currentItemId) ?? null;
-	const artworkSize = mobile ? (tab === 'lyrics' ? 152 : 232) : 350;
-	const artworkShadow = 'color-mix(in srgb, var(--rl-accent) 30%, transparent)';
-
+	const chosenStage = usePlayerUiStore((state) => state.stage);
+	const item = usePlayerStore(currentItemOf);
+	const stage = stageFor(item?.track, chosenStage);
+	const empty = item === null;
+	useCloseOnNavigate(closePlayer);
+	useEffect(() => {
+		if (empty) closePlayer();
+	}, [empty]);
 	return (
-		<Dialog
-			fullScreen
-			open={open}
-			onClose={() => setOpen(false)}
-			slotProps={{
-				paper: {
-					sx: {
-						color: 'text.primary',
-						bgcolor: 'background.default',
-						backgroundImage: [
-							'radial-gradient(circle at 50% -12%, color-mix(in srgb, var(--rl-accent) 24%, transparent) 0%, transparent 42%)',
-							'radial-gradient(circle at -10% 38%, color-mix(in srgb, var(--rl-accent) 14%, transparent) 0%, transparent 38%)',
-							`linear-gradient(180deg, ${alphaCss(theme.vars.palette.background.default, 0.2)} 0%, ${theme.vars.palette.background.default} 78%)`
-						].join(', ')
-					}
-				}
-			}}
-		>
-			<AppBar position="static" color="transparent" elevation={0} sx={{ pt: 'var(--rl-safe-top)', pl: 'var(--rl-safe-left)', pr: 'var(--rl-safe-right)' }}>
-				<Toolbar sx={{ minHeight: 64, px: { xs: 1, sm: 2 } }}>
-					<IconButton edge="start" onClick={() => setOpen(false)} aria-label={t('player_back')} sx={{ width: 44, height: 44 }}>
-						<KeyboardArrowDownRoundedIcon />
-					</IconButton>
-					<Box sx={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-						<Typography variant="overline" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, letterSpacing: '0.12em' }}>
-							{t('app_name')}
-						</Typography>
-						<Typography variant="subtitle2" noWrap sx={{ fontWeight: 760 }}>{t('player_now_playing')}</Typography>
-					</Box>
-					<IconButton onClick={() => setQueueOpen(true)} aria-label={t('player_view_queue')} sx={{ width: 44, height: 44 }}>
-						<QueueMusicRoundedIcon />
-					</IconButton>
-				</Toolbar>
-			</AppBar>
-			{item ? (
-				<Box
-					sx={{
-						flex: 1,
-						minHeight: 0,
-						display: 'flex',
-						justifyContent: 'center',
-						overflow: 'auto',
-						px: { xs: 2, md: 5 },
-						pl: { xs: 'calc(16px + var(--rl-safe-left))', md: 5 },
-						pr: { xs: 'calc(16px + var(--rl-safe-right))', md: 5 },
-						py: { xs: 1, md: 3 },
-						pb: { xs: 'calc(18px + var(--rl-safe-bottom))', md: 4 }
-					}}
-				>
-					<Stack spacing={{ xs: 1.75, md: 3 }} sx={{ width: 'min(760px, 100%)', minHeight: '100%', alignItems: 'center', justifyContent: { xs: 'flex-start', md: 'center' } }}>
-						<Box
-							sx={{
-								width: artworkSize,
-								height: artworkSize,
-								flexShrink: 0,
-								borderRadius: artworkSize > 200 ? '32px' : '24px',
-								overflow: 'hidden',
-								boxShadow: `0 24px 64px ${artworkShadow}`,
-								transition: 'width 220ms ease, height 220ms ease, border-radius 220ms ease'
-							}}
-						>
-							<CoverArt url={item.track.coverUrl} title={item.track.title} seed={item.track.id} size={artworkSize} />
-						</Box>
-						<Box sx={{ textAlign: 'center', minWidth: 0, width: '100%' }}>
-							<Typography variant={mobile ? 'h5' : 'h4'} sx={{ overflowWrap: 'anywhere' }}>{item.track.title}</Typography>
-							<Typography variant="h6" color="text.secondary" sx={{ overflowWrap: 'anywhere', mt: 0.25 }}>
-								{item.track.artists.map((artist) => artist.name).join(', ') || 'Unknown artist'}
-							</Typography>
-							{item.track.album ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{item.track.album}</Typography> : null}
-						</Box>
-						<Tabs
-							value={tab}
-							onChange={(_, value: 'player' | 'lyrics') => setTab(value)}
-							sx={{ minHeight: 42, '& .MuiTab-root': { minHeight: 42, textTransform: 'none', fontWeight: 700 } }}
-						>
-							<Tab value="player" label={t('nav_player')} />
-							<Tab value="lyrics" label={t('player_view_lyrics')} icon={<LyricsRoundedIcon />} iconPosition="start" />
-						</Tabs>
-						{tab === 'lyrics' ? <LyricsView track={item.track} /> : null}
-						<Box sx={{ width: '100%', mt: 'auto' }}>
-							<Slider
-								aria-label={t('player_seek')}
-								value={Math.min(positionMs, durationMs || positionMs)}
-								max={durationMs || 1}
-								onChange={(_, value) => seek(Array.isArray(value) ? (value[0] ?? 0) : value)}
-							/>
-							<Stack direction="row" sx={{ justifyContent: 'space-between' }}>
-								<Typography variant="caption" color="text.secondary" className="rl-numeric">{formatDuration(positionMs)}</Typography>
-								<Typography variant="caption" color="text.secondary" className="rl-numeric">{formatDuration(durationMs)}</Typography>
-							</Stack>
-						</Box>
-						<TransportControls size="large" />
-						{!mobile ? (
-							<Slider
-								aria-label="Volume"
-								value={muted ? 0 : volume}
-								min={0}
-								max={1}
-								step={0.01}
-								onChange={(_, value) => setVolume(Array.isArray(value) ? (value[0] ?? 0) : value)}
-								sx={{ width: 240 }}
-							/>
+		<Drawer.Root open={open && !empty} onOpenChange={(next) => setOpen(next)}>
+			<Drawer.Portal>
+				<Drawer.Viewport className={styles.viewport}>
+					<Drawer.Popup data-player className={styles.popup} initialFocus={(openedBy) => openedBy !== 'touch'}>
+						{item ? (
+							<>
+								<div className={styles.header}>
+									<Drawer.Close render={<IconButton label={t('player_close')} icon={ChevronDownGlyph} />} />
+								</div>
+								<Stage song={item.track} stage={stage} />
+								<Deck itemId={item.id} song={item.track} stage={stage} />
+							</>
 						) : null}
-					</Stack>
-				</Box>
-			) : (
-				<Box sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 4, pb: 'calc(32px + var(--rl-safe-bottom))', textAlign: 'center' }}>
-					<Box>
-						<Typography variant="h5" sx={{ mb: 1 }}>{t('player_no_track')}</Typography>
-						<Typography color="text.secondary">{t('player_no_track_hint')}</Typography>
-					</Box>
-				</Box>
-			)}
-		</Dialog>
+					</Drawer.Popup>
+				</Drawer.Viewport>
+			</Drawer.Portal>
+		</Drawer.Root>
 	);
 }

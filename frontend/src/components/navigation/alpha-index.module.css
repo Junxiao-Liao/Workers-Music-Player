@@ -1,0 +1,61 @@
+.index {
+	position: fixed;
+	top: calc(var(--shell-top, 0px) + 96px);
+	right: var(--rl-safe-right);
+	bottom: calc(var(--shell-bottom, 0px) + var(--ui-space-2));
+	z-index: 15;
+	display: flex;
+	align-items: center;
+	pointer-events: none;
+}
+
+.letters {
+	display: flex;
+	flex-direction: column;
+	max-height: 100%;
+	pointer-events: auto;
+	touch-action: none;
+}
+
+.letter {
+	flex: 0 1 24px;
+	width: 28px;
+	min-height: 0;
+	margin: 0;
+	padding: 0 2px 0 0;
+	border: 0;
+	background: transparent;
+	color: var(--ui-muted);
+	font: 400 0.6875rem / 1 var(--ui-font-mono);
+	text-align: right;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.letter:active {
+	color: var(--ui-text);
+}
+
+.letter:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: -2px;
+}
+
+@media (min-width: 900px) {
+	.index {
+		right: calc(var(--shell-end, 0px) + var(--ui-space-1));
+	}
+
+	.letter {
+		width: 24px;
+		padding: 0;
+		text-align: center;
+	}
+}
+
+@media (hover: hover) {
+	.letter:hover {
+		background: var(--ui-active);
+		color: var(--ui-text);
+	}
+}

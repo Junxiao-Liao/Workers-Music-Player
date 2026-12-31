@@ -10,14 +10,17 @@ test('browser upload creates a playable library track', async ({ page }) => {
 		mimeType: 'audio/wav',
 		buffer: createWav(2)
 	});
-	const row = page.locator('.MuiCard-root').filter({ hasText: 'browser-upload.wav' }).first();
 	await expect(page.getByText('browser-upload.wav')).toBeVisible();
-	await row.getByLabel('Title').fill(title);
-	await page.getByRole('button', { name: /Upload 1 tracks/ }).click();
-	await expect(page.getByText('done').first()).toBeVisible({ timeout: 20000 });
+	await page.getByLabel('Title').fill(title);
+	await page.getByRole('button', { name: 'Add 1 song' }).click();
+	await expect(page.getByText(/ · Added$/).first()).toBeVisible({ timeout: 20000 });
 	await page.goto('/library');
-	await page.getByLabel('Search tracks').fill(title);
-	await expect(page.getByRole('link', { name: title })).toBeVisible();
+	await page.getByLabel('Search songs').fill(title);
+	const song = page.getByRole('button', { name: title });
+	await expect(song).toBeVisible();
+	await song.click();
+	await expect(page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+	await expect(page.locator('audio')).toHaveJSProperty('paused', false);
 });
 
 test('track metadata and lyrics can be corrected before deletion', async ({ page }) => {
@@ -31,13 +34,14 @@ test('track metadata and lyrics can be corrected before deletion', async ({ page
 		lyricsLrc: '[00:01.00]first line\n[00:02.00]second line'
 	});
 	await page.goto('/library');
-	await page.getByLabel('Search tracks').fill(original);
-	await page.getByRole('link', { name: original }).click();
+	await page.getByLabel('Search songs').fill(original);
+	await page.getByRole('row').filter({ hasText: original }).getByRole('button', { name: 'More actions' }).click();
+	await page.getByRole('menuitem', { name: 'Details' }).click();
 	await expect(page.getByRole('heading', { name: original })).toBeVisible();
-	await page.getByRole('button', { name: 'Edit' }).click();
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	const editDialog = page.getByRole('dialog');
 	await editDialog.getByLabel('Title').fill(renamed);
-	await editDialog.getByLabel('Artists, comma separated').fill('Corrected Artist, Second Artist');
+	await editDialog.getByLabel('Artists').fill('Corrected Artist, Second Artist');
 	await editDialog.getByLabel('Album').fill('Corrected Album');
 	await editDialog.getByLabel('Track number').fill('7');
 	await editDialog.getByLabel('Year').fill('2024');
@@ -48,14 +52,14 @@ test('track metadata and lyrics can be corrected before deletion', async ({ page
 	await expect(page.getByText(/Corrected Album · 2024 · Jazz/)).toBeVisible();
 	await page.getByRole('button', { name: 'Lyrics' }).click();
 	const lyricsDialog = page.getByRole('dialog');
-	await expect(lyricsDialog.getByPlaceholder('Paste LRC or plain lyrics')).toHaveValue(/first line/);
+	await expect(lyricsDialog.getByRole('textbox', { name: 'Lyrics' })).toHaveValue(/first line/);
 	await lyricsDialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByText('Synced lyrics')).toBeVisible();
 	await page.getByRole('button', { name: 'Delete' }).first().click();
-	const deleteDialog = page.getByRole('dialog');
+	const deleteDialog = page.getByRole('alertdialog');
 	await deleteDialog.getByRole('button', { name: 'Delete' }).click();
 	await expect(page).toHaveURL(/\/library$/);
-	await page.getByLabel('Search tracks').fill(renamed);
-	await expect(page.getByText('No tracks match this view.')).toBeVisible();
+	await page.getByLabel('Search songs').fill(renamed);
+	await expect(page.getByText('No matches')).toBeVisible();
 	expect(track.id).toBeTruthy();
 });

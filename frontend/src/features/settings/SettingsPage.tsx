@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Alert, Box, Button, Card, CardContent, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, Typography } from '@mui/material';
 import { useColorScheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import { errorKeyOf } from '../../domain/error-key';
 import type { PreferencesDto } from '../../api/client';
 import { useSessionQuery, useSignoutMutation } from '../../queries/session';
 import { useUpdatePreferencesMutation } from '../../queries/preferences';
@@ -15,7 +16,7 @@ export function SettingsPage() {
 	const session = useSessionQuery();
 	const update = useUpdatePreferencesMutation();
 	const signout = useSignoutMutation();
-	const { mode, setMode } = useColorScheme();
+	const { setMode } = useColorScheme();
 	const [draft, setDraft] = useState<EditablePreferences | null>(null);
 
 	useEffect(() => {
@@ -33,7 +34,6 @@ export function SettingsPage() {
 	}
 
 	if (!session.data || !draft) return null;
-	const activeTenant = session.data.tenants.find((tenant) => tenant.tenantId === session.data.activeTenantId);
 	const booleanSettings = [
 		['autoPlayNext', t('settings_auto_play_next')],
 		['showMiniPlayer', t('settings_show_mini_player')],
@@ -42,11 +42,8 @@ export function SettingsPage() {
 
 	return (
 		<Stack spacing={3} sx={{ maxWidth: 760 }}>
-			<Box>
-				<Typography variant="h4">{t('settings_title')}</Typography>
-				<Typography color="text.secondary">{session.data.user.username}{activeTenant ? ` · ${activeTenant.tenantName}` : ''}</Typography>
-			</Box>
-			{update.isError ? <Alert severity="error">{update.error.message}</Alert> : null}
+			<Typography variant="h4" component="h1">{t('settings_title')}</Typography>
+			{update.isError ? <Alert severity="error">{t(errorKeyOf(update.error))}</Alert> : null}
 			{update.isSuccess ? <Alert severity="success">{t('settings_saved')}</Alert> : null}
 			<Card variant="outlined">
 				<CardContent>
@@ -60,15 +57,14 @@ export function SettingsPage() {
 							</Select>
 						</FormControl>
 						<FormControl fullWidth>
-							<InputLabel id="settings-theme-label">Theme</InputLabel>
-							<Select labelId="settings-theme-label" id="settings-theme" label="Theme" value={draft.theme} onChange={(event) => setDraft({ ...draft, theme: event.target.value as EditablePreferences['theme'] })}>
+							<InputLabel id="settings-theme-label">{t('settings_theme')}</InputLabel>
+							<Select labelId="settings-theme-label" id="settings-theme" label={t('settings_theme')} value={draft.theme} onChange={(event) => setDraft({ ...draft, theme: event.target.value as EditablePreferences['theme'] })}>
 								<MenuItem value="system">{t('settings_theme_system')}</MenuItem>
 								<MenuItem value="light">{t('settings_theme_light')}</MenuItem>
 								<MenuItem value="dark">{t('settings_theme_dark')}</MenuItem>
 							</Select>
 						</FormControl>
 					</Stack>
-					<Typography variant="caption" color="text.secondary">Current interface mode: {mode}</Typography>
 				</CardContent>
 			</Card>
 			<Card variant="outlined">
@@ -79,7 +75,7 @@ export function SettingsPage() {
 							key={setting[0]}
 							label={setting[1]}
 							labelPlacement="start"
-							sx={{ justifyContent: 'space-between', ml: 0, py: 0.75 }}
+							sx={{ display: 'flex', justifyContent: 'space-between', mx: 0, py: 0.75 }}
 							control={<Switch checked={draft[setting[0]]} onChange={(event) => setDraft({ ...draft, [setting[0]]: event.target.checked })} />}
 						/>
 					))}
@@ -103,7 +99,6 @@ export function SettingsPage() {
 					<Typography variant="h6" sx={{ mb: 2 }}>{t('settings_account')}</Typography>
 					<Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
 						<Button variant="outlined" onClick={() => navigate('/settings/change-password')}>{t('settings_change_password')}</Button>
-						<Button variant="outlined" onClick={() => navigate('/tenants')}>{t('settings_switch_workspace')}</Button>
 						<Button color="error" variant="outlined" disabled={signout.isPending} onClick={() => void signout.mutateAsync().then(() => navigate('/signin'))}>{t('settings_sign_out')}</Button>
 					</Stack>
 				</CardContent>

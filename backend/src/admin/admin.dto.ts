@@ -41,10 +41,22 @@ export const adminResetPasswordSchema = z.object({
 	newPassword: z.string().min(1)
 });
 
-export const adminCreateTenantSchema = z.object({
-	name: z.string().trim().min(1).max(120),
-	ownerUserId: z.string()
-});
+const MAX_INITIAL_MEMBERS = 200;
+
+export const adminCreateTenantSchema = z
+	.object({
+		name: z.string().trim().min(1).max(120),
+		ownerUserId: z.string(),
+		members: z
+			.array(z.object({ userId: z.string(), role: tenantRoleSchema }))
+			.max(MAX_INITIAL_MEMBERS)
+			.default([])
+	})
+	.refine(
+		({ ownerUserId, members }) =>
+			new Set([ownerUserId, ...members.map((member) => member.userId)]).size === members.length + 1,
+		{ path: ['members'], message: 'Each person can only be added once.' }
+	);
 
 export const adminUpdateTenantSchema = z.object({
 	name: z.string().trim().min(1).max(120)

@@ -1,0 +1,50 @@
+.seek {
+	display: grid;
+	grid-template-columns: minmax(5ch, auto) minmax(0, 1fr) minmax(5ch, auto);
+	align-items: center;
+	column-gap: var(--ui-space-2);
+	width: 100%;
+	color: var(--ui-muted);
+	font: 400 var(--ui-text-xs) / 1 var(--ui-font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.elapsed {
+	color: var(--ui-text);
+	text-align: right;
+}
+
+.track {
+	position: relative;
+	min-width: 0;
+}
+
+.seek[data-large] {
+	grid-template-areas: 'track track' 'elapsed total';
+	grid-template-columns: 1fr 1fr;
+	row-gap: var(--ui-space-2);
+	font-size: var(--ui-text-sm);
+}
+
+.seek[data-large] .track {
+	grid-area: track;
+}
+
+.seek[data-large] .elapsed {
+	grid-area: elapsed;
+	text-align: left;
+}
+
+.seek[data-large] .total {
+	grid-area: total;
+	text-align: right;
+}
+
+@media (min-width: 900px) {
+	.seek[data-large] {
+		grid-template-areas: 'elapsed track total';
+		grid-template-columns: minmax(5ch, auto) minmax(0, 1fr) minmax(5ch, auto);
+		column-gap: var(--ui-space-6);
+		font-size: var(--ui-text-lg);
+	}
+}

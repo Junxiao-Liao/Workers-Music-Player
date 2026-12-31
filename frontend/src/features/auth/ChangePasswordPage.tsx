@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert, Box, Button, Card, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { errorKeyOf } from '../../domain/error-key';
 import { isApiError } from '../../api/client';
 import { useChangePasswordMutation } from '../../queries/auth';
 
@@ -37,13 +38,11 @@ export function ChangePasswordPage() {
 
 	const errorMessage = isApiError(mutation.error) && mutation.error.code === 'invalid_credentials'
 		? t('change_password_error_current')
-		: mutation.error instanceof Error
-			? mutation.error.message
-			: null;
+		: t(errorKeyOf(mutation.error));
 
 	return (
 		<Box sx={{ maxWidth: 560, mx: 'auto' }}>
-			<Typography variant="h4" sx={{ mb: 3 }}>{t('change_password_title')}</Typography>
+			<Typography variant="h4" component="h1" sx={{ mb: 3 }}>{t('change_password_title')}</Typography>
 			<Card sx={{ p: 3 }}>
 				{success ? <Alert severity="success" sx={{ mb: 2 }}>{t('change_password_success')}</Alert> : null}
 				{mutation.isError ? <Alert severity="error" sx={{ mb: 2 }}>{errorMessage}</Alert> : null}

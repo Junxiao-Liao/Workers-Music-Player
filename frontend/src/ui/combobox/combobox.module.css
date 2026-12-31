@@ -1,0 +1,36 @@
+.tool {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 28px;
+	height: var(--ui-control-sm);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ui-radius-sm);
+	background: transparent;
+	color: var(--ui-muted);
+	cursor: pointer;
+}
+
+.tool:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+}
+
+.toggle {
+	margin-right: calc(var(--ui-space-2) * -1);
+}
+
+.tool + .toggle {
+	margin-left: calc(var(--ui-space-2) * -1);
+}
+
+.invalid {
+	border-color: var(--ui-danger);
+}
+
+@media (hover: hover) {
+	.tool:hover {
+		color: var(--ui-text);
+	}
+}

@@ -1,45 +1,59 @@
-import { Alert, Box, Button, Card, Chip, Container, Divider, IconButton, Slider, Stack, Switch, TextField, Typography } from '@mui/material';
-import { BrandMark } from '../../brand/BrandMark';
-import { CardRailSkeleton, TrackListSkeleton } from '../../components/skeletons';
+import { useTranslation } from 'react-i18next';
+import { Artwork, Select, UiProvider, useThemeMode } from '../../ui';
+import { ButtonGallery, FieldGallery, TransportGallery } from './ControlsGallery';
+import { GallerySection } from './GallerySection';
+import { SongTable } from './SongTable';
+import { ListGallery, OverlayGallery, StateGallery } from './SurfaceGallery';
+import { longCollection, shortCollection } from './sample-songs';
+import styles from './design-gallery.module.css';
+
+const swatches = ['page', 'panel', 'raised', 'line', 'line-control', 'muted', 'text', 'accent', 'accent-ink', 'accent-mark', 'danger'];
 
 export function DesignGallery() {
+	const { t } = useTranslation();
+	const { preference, setPreference } = useThemeMode();
 	return (
-		<Container maxWidth="lg" sx={{ py: 5 }}>
-			<Stack spacing={5}>
-				<Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-					<BrandMark color="primary" sx={{ fontSize: 56 }} />
-					<Box>
-						<Typography variant="h4">R Listener design system</Typography>
-						<Typography color="text.secondary">Material components, states, motion, and density.</Typography>
-					</Box>
-				</Box>
-				<Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-					<Button variant="contained">Primary</Button>
-					<Button variant="outlined">Outlined</Button>
-					<Button variant="text">Text</Button>
-					<Chip label="Ready" color="primary" />
-					<Chip label="Pending" variant="outlined" />
-					<Switch defaultChecked />
-				</Stack>
-				<Card sx={{ p: 3 }}>
-					<Stack spacing={3}>
-						<Typography variant="h6">Inputs and feedback</Typography>
-						<TextField label="Search music" fullWidth />
-						<Slider defaultValue={64} aria-label="Volume" />
-						<Alert severity="info">Playback resumes where you left off.</Alert>
-					</Stack>
-				</Card>
-				<Box>
-					<Typography variant="h6" sx={{ mb: 2 }}>Track loading state</Typography>
-					<TrackListSkeleton rows={4} />
-				</Box>
-				<Box>
-					<Typography variant="h6" sx={{ mb: 2 }}>Rail loading state</Typography>
-					<CardRailSkeleton cards={4} />
-				</Box>
-				<Divider />
-				<IconButton color="primary" aria-label="Brand"><BrandMark /></IconButton>
-			</Stack>
-		</Container>
+		<UiProvider>
+			<main className={styles.page}>
+				<header className={styles.header}>
+					<h1 className={styles.name}>R Listener</h1>
+					<Select
+						quiet
+						hideLabel
+						label={t('settings_appearance')}
+						value={preference}
+						onValueChange={setPreference}
+						options={[
+							{ value: 'system', label: t('settings_theme_system') },
+							{ value: 'light', label: t('settings_theme_light') },
+							{ value: 'dark', label: t('settings_theme_dark') }
+						]}
+					/>
+				</header>
+				<GallerySection name="Color">
+					<div className={styles.swatches}>
+						{swatches.map((name) => (
+							<div key={name} title={name} className={styles.swatch} style={{ background: `var(--ui-${name})` }} />
+						))}
+					</div>
+				</GallerySection>
+				<TransportGallery />
+				<ButtonGallery />
+				<FieldGallery />
+				<OverlayGallery />
+				<ListGallery />
+				<GallerySection name="Artwork">
+					<div className={styles.sleeves}>
+						{shortCollection.map(({ id, album }) => (
+							<Artwork key={id} name={album} alt={album} size="fill" />
+						))}
+					</div>
+				</GallerySection>
+				<StateGallery />
+				<GallerySection name="Table">
+					<SongTable songs={longCollection} />
+				</GallerySection>
+			</main>
+		</UiProvider>
 	);
 }

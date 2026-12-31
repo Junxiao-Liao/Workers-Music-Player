@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fromUnixTimestampSeconds } from '../shared/time';
 import { artistDtoSchema } from '../artists/artists.dto';
+import { initialOf } from '../shared/sort-key';
 import type { TrackDto } from './tracks.type';
 import type { tracks } from './tracks.orm';
 import type { ArtistDto } from '../artists/artists.type';
@@ -12,6 +13,7 @@ export const trackDtoSchema = z.object({
 	id: z.string(),
 	tenantId: z.string(),
 	title: z.string(),
+	initial: z.string(),
 	artists: z.array(artistDtoSchema),
 	album: z.string().nullable(),
 	trackNumber: z.number().nullable(),
@@ -132,6 +134,7 @@ export function toTrackDto(
 		id: track.id as TrackDto['id'],
 		tenantId: track.tenantId as TrackDto['tenantId'],
 		title: track.title,
+		initial: initialOf(track.titleKey),
 		artists,
 		album: track.album,
 		trackNumber: track.trackNumber,

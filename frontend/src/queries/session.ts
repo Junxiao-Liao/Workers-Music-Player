@@ -46,7 +46,6 @@ export function useSwitchTenantMutation() {
 		},
 		onSuccess: (session) => {
 			queryClient.setQueryData(sessionKeys.session, session);
-			void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== sessionKeys.session[0] });
 		}
 	});
 }

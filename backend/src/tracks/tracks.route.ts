@@ -15,6 +15,7 @@ import { createTracksServiceForDb, type TracksService } from './tracks.service';
 import { createStreamTicketPayload, signStreamTicket } from './stream-auth';
 import { resolveStreamTenant } from './stream-access';
 import type { Id } from '../shared/shared.type';
+import { canEditLibrary } from '../tenants/permissions';
 
 export type TracksRouteDeps = {
 	createTracksService?: (db: Db, r2: R2Bucket) => TracksService;
@@ -27,13 +28,11 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.get('/tracks', requireSession(), requireTenant(), queryValidator(trackQuerySchema), async (c) => {
 			const query = c.req.valid('query');
 			const service = serviceFactory(c.var.db, c.env.R2);
-			const isEditor =
-				c.var.session.user.isAdmin || c.var.session.role === 'owner' || c.var.session.role === 'member';
 
 			return c.json(
 				await service.listTracks({
 					tenantId: c.var.session.activeTenantId!,
-					isEditor,
+					isEditor: canEditLibrary(c.var.session),
 					query
 				})
 			);

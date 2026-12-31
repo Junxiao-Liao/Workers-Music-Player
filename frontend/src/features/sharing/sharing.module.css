@@ -1,0 +1,10 @@
+.add {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 132px auto;
+	align-items: start;
+	gap: var(--ui-space-2);
+}
+
+.add > button {
+	margin-top: 23px;
+}

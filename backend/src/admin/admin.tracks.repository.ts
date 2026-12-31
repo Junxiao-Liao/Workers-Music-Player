@@ -4,7 +4,7 @@ import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import { auditLogs } from '../audit/audit.orm';
 import type { Db } from '../db';
 import { collectInBatches, runInBatches } from '../db/batch';
-import { encodeBase64Cursor, decodeBase64Cursor } from '../shared/cursor';
+import { decodeOffsetCursor, encodeOffsetCursor } from '../shared/cursor';
 import { createId } from '../shared/id';
 import type { Id } from '../shared/shared.type';
 import { tenants } from '../tenants/tenants.orm';
@@ -12,6 +12,8 @@ import { coverUrlForTrack, toTrackDto } from '../tracks/tracks.dto';
 import { tracks } from '../tracks/tracks.orm';
 import type { AdminTrackListItemDto, AdminTrackListQuery, AdminTrackDeleteCandidate } from './admin.tracks.type';
 import type { AdminListResponse } from './admin.type';
+
+const AUDIT_ROWS_PER_INSERT = 12;
 
 export type AdminTracksRepository = {
 	listTracks(query: AdminTrackListQuery): Promise<AdminListResponse<AdminTrackListItemDto>>;
@@ -34,7 +36,7 @@ export type AdminTracksRepository = {
 export function createAdminTracksRepository(db: Db): AdminTracksRepository {
 	return {
 		listTracks: async (query) => {
-			const offset = decodeCursor(query.cursor);
+			const offset = decodeOffsetCursor(query.cursor);
 			const filters = [sql`1 = 1`];
 
 			if (query.q) {
@@ -82,7 +84,7 @@ export function createAdminTracksRepository(db: Db): AdminTracksRepository {
 					isDeleted: track.deletedAt !== null,
 					audioR2Key: track.audioR2Key
 				})),
-				nextCursor: rows.length > query.limit ? encodeCursor(offset + query.limit) : null
+				nextCursor: rows.length > query.limit ? encodeOffsetCursor(offset + query.limit) : null
 			};
 		},
 		findTracksForDelete: async (trackIds) => {
@@ -137,39 +139,29 @@ export function createAdminTracksRepository(db: Db): AdminTracksRepository {
 			return existing.length;
 		},
 		insertTrackHardDeleteAuditLogs: async ({ actorId, now, entries }) => {
-			if (entries.length === 0) return;
-			for (const entry of entries) {
-				await db.insert(auditLogs).values({
-					id: createId('aud_'),
-					actorId,
-					action: 'track.hard_delete',
-					targetType: 'track' as const,
-					targetId: entry.trackId,
-					tenantId: entry.tenantId,
-					meta: {
-						audioR2Key: entry.audioR2Key,
-						sizeBytes: entry.sizeBytes,
-						r2Deleted: entry.r2Deleted
-					} as Record<string, unknown>,
-					createdAt: now
-				});
-			}
+			await runInBatches(
+				entries,
+				(batch) =>
+					db.insert(auditLogs).values(
+						batch.map((entry) => ({
+							id: createId('aud_'),
+							actorId,
+							action: 'track.hard_delete',
+							targetType: 'track' as const,
+							targetId: entry.trackId,
+							tenantId: entry.tenantId,
+							meta: {
+								audioR2Key: entry.audioR2Key,
+								sizeBytes: entry.sizeBytes,
+								r2Deleted: entry.r2Deleted
+							},
+							createdAt: now
+						}))
+					),
+				AUDIT_ROWS_PER_INSERT
+			);
 		}
 	};
-}
-
-function encodeCursor(offset: number): string {
-	return encodeBase64Cursor({ offset });
-}
-
-function decodeCursor(cursor: string | undefined): number {
-	if (!cursor) return 0;
-	try {
-		const value = decodeBase64Cursor<{ offset?: unknown }>(cursor);
-		return typeof value.offset === 'number' && value.offset >= 0 ? value.offset : 0;
-	} catch {
-		return 0;
-	}
 }
 
 function escapeLike(value: string): string {

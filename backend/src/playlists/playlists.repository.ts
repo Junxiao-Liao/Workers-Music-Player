@@ -2,12 +2,15 @@ import {
 	and,
 	asc,
 	eq,
+	inArray,
 	isNull,
 	like,
 	or,
 	sql
 } from 'drizzle-orm';
 import type { Db } from '../db';
+import { collectInBatches } from '../db/batch';
+import { positionSource, type PositionUpdate } from '../db/positions';
 import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import type { Id } from '../shared/shared.type';
 import { tracks } from '../tracks/tracks.orm';
@@ -29,6 +32,7 @@ export type PlaylistAggregate = {
 export type ListPlaylistsInput = {
 	tenantId: Id<'tenant'>;
 	q?: string | undefined;
+	limit?: number | undefined;
 };
 
 export type ListPlaylistsResult = {
@@ -86,7 +90,7 @@ export type InsertPlaylistTrackInput = {
 
 export type SetPositionsInput = {
 	playlistId: Id<'playlist'>;
-	updates: Array<{ id: string; positionFrac: number }>;
+	updates: PositionUpdate[];
 };
 
 export type SoftDeletePlaylistTrackInput = {
@@ -118,42 +122,33 @@ export type PlaylistsRepository = {
 	touchPlaylist(input: TouchPlaylistInput): Promise<void>;
 };
 
-type CursorData = { id: string; value: string | number };
-
 export function createPlaylistsRepository(db: Db): PlaylistsRepository {
-	async function loadAggregate(playlistId: string): Promise<{
-		trackCount: number;
-		totalDurationMs: number;
-	}> {
-		const rows = await db
-			.select({
-				count: sql<number>`COUNT(${tracks.id})`,
-				total: sql<number>`COALESCE(SUM(${tracks.durationMs}), 0)`
-			})
-			.from(playlistTracks)
-			.innerJoin(tracks, eq(tracks.id, playlistTracks.trackId))
-			.where(
-				and(
-					eq(playlistTracks.playlistId, playlistId),
-					isNull(playlistTracks.deletedAt),
-					eq(tracks.status, 'ready' satisfies TrackStatus),
-					isNull(tracks.deletedAt)
-				)
-			);
-		const r = rows[0];
-		return {
-			trackCount: Number(r?.count ?? 0),
-			totalDurationMs: Number(r?.total ?? 0)
-		};
-	}
-
 	async function attachAggregates(rows: PlaylistRow[]): Promise<PlaylistAggregate[]> {
-		const result: PlaylistAggregate[] = [];
-		for (const row of rows) {
-			const agg = await loadAggregate(row.id);
-			result.push({ row, ...agg });
-		}
-		return result;
+		const totals = await collectInBatches(rows.map((row) => row.id), (playlistIds) =>
+			db
+				.select({
+					playlistId: playlistTracks.playlistId,
+					trackCount: sql<number>`COUNT(${tracks.id})`,
+					totalDurationMs: sql<number>`COALESCE(SUM(${tracks.durationMs}), 0)`
+				})
+				.from(playlistTracks)
+				.innerJoin(tracks, eq(tracks.id, playlistTracks.trackId))
+				.where(
+					and(
+						inArray(playlistTracks.playlistId, playlistIds),
+						isNull(playlistTracks.deletedAt),
+						eq(tracks.status, 'ready' satisfies TrackStatus),
+						isNull(tracks.deletedAt)
+					)
+				)
+				.groupBy(playlistTracks.playlistId)
+		);
+		const totalsByPlaylist = new Map(totals.map((total) => [total.playlistId, total]));
+		return rows.map((row) => ({
+			row,
+			trackCount: Number(totalsByPlaylist.get(row.id)?.trackCount ?? 0),
+			totalDurationMs: Number(totalsByPlaylist.get(row.id)?.totalDurationMs ?? 0)
+		}));
 	}
 
 	return {
@@ -165,11 +160,13 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 				conditions.push(or(like(playlists.name, pattern), like(playlists.description, pattern))!);
 			}
 
-			const rows = await db
+			const query = db
 				.select()
 				.from(playlists)
 				.where(and(...conditions))
-				.orderBy(asc(playlists.name), asc(playlists.id));
+				.orderBy(asc(playlists.name), asc(playlists.id))
+				.$dynamic();
+			const rows = await (input.limit === undefined ? query : query.limit(input.limit));
 
 			return {
 				items: await attachAggregates(rows)
@@ -189,8 +186,7 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 				)
 				.limit(1);
 			if (!rows[0]) return null;
-			const agg = await loadAggregate(rows[0].id);
-			return { row: rows[0], ...agg };
+			return (await attachAggregates([rows[0]]))[0]!;
 		},
 
 		findPlaylistByName: async ({ tenantId, name, excludeId }) => {
@@ -250,8 +246,7 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 				.where(eq(playlists.id, input.playlistId))
 				.limit(1);
 			if (!rows[0] || rows[0].deletedAt !== null) return null;
-			const agg = await loadAggregate(rows[0].id);
-			return { row: rows[0], ...agg };
+			return (await attachAggregates([rows[0]]))[0]!;
 		},
 
 		softDeletePlaylist: async (input) => {
@@ -345,18 +340,19 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 		},
 
 		setPositions: async (input) => {
-			for (const u of input.updates) {
-				await db
-					.update(playlistTracks)
-					.set({ positionFrac: u.positionFrac })
-					.where(
-						and(
-							eq(playlistTracks.id, u.id),
-							eq(playlistTracks.playlistId, input.playlistId),
-							isNull(playlistTracks.deletedAt)
-						)
-					);
-			}
+			if (input.updates.length === 0) return;
+			const placements = positionSource(input.updates);
+			await db
+				.update(playlistTracks)
+				.set({ positionFrac: placements.positionFrac })
+				.from(placements.rows)
+				.where(
+					and(
+						eq(playlistTracks.id, placements.id),
+						eq(playlistTracks.playlistId, input.playlistId),
+						isNull(playlistTracks.deletedAt)
+					)
+				);
 		},
 
 		softDeletePlaylistTrack: async (input) => {

@@ -1,0 +1,4 @@
+.numeric {
+	font-family: var(--ui-font-mono);
+	font-variant-numeric: tabular-nums;
+}

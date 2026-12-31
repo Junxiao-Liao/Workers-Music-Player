@@ -3,8 +3,10 @@ import { Alert, Box, Button, Card, CardContent, LinearProgress, Stack, TextField
 import CloudUploadRoundedIcon from '@mui/icons-material/CloudUploadRounded';
 import MusicNoteRoundedIcon from '@mui/icons-material/MusicNoteRounded';
 import { useTranslation } from 'react-i18next';
+import { errorKeyOf } from '../../domain/error-key';
 import { useUploadTrackMutation } from '../../queries/uploads';
-import { useSessionQuery } from '../../queries/session';
+import { canEdit as canEditLibrary } from '../../domain/permissions';
+import { useLibraryAccess } from '../../hooks/useLibraryAccess';
 
 type UploadEntry = {
 	id: string;
@@ -38,9 +40,7 @@ export function UploadPage() {
 	const { t } = useTranslation();
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const upload = useUploadTrackMutation();
-	const session = useSessionQuery();
-	const activeTenant = session.data?.tenants.find((tenant) => tenant.tenantId === session.data.activeTenantId);
-	const canEdit = Boolean(session.data?.user.isAdmin || activeTenant?.role === 'owner' || activeTenant?.role === 'member');
+	const canEdit = canEditLibrary(useLibraryAccess());
 	const [entries, setEntries] = useState<UploadEntry[]>([]);
 	const [dragging, setDragging] = useState(false);
 	const [running, setRunning] = useState(false);
@@ -80,7 +80,7 @@ export function UploadPage() {
 				});
 				updateEntry(entry.id, { status: 'done' });
 			} catch (cause) {
-				updateEntry(entry.id, { status: 'error', error: cause instanceof Error ? cause.message : 'Upload failed.' });
+				updateEntry(entry.id, { status: 'error', error: t(errorKeyOf(cause)) });
 			}
 		}
 		setRunning(false);
@@ -88,10 +88,7 @@ export function UploadPage() {
 
 	return (
 		<Stack spacing={3}>
-			<Box>
-				<Typography variant="h4">{t('upload_title')}</Typography>
-				<Typography color="text.secondary">Add audio files to this workspace. Metadata can be adjusted before upload.</Typography>
-			</Box>
+			<Typography variant="h4" component="h1">{t('action_add_music')}</Typography>
 			{canEdit ? null : <Alert severity="info">{t('upload_viewer_blocked')}</Alert>}
 			<input ref={inputRef} type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/flac,audio/wav,.mp3,.m4a,.aac,.flac,.wav" multiple hidden onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
 			<Card
@@ -99,12 +96,11 @@ export function UploadPage() {
 				onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
 				onDragLeave={() => setDragging(false)}
 				onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}
-				sx={{ border: 2, borderStyle: 'dashed', borderColor: dragging ? 'primary.main' : 'divider', bgcolor: dragging ? 'action.hover' : 'background.paper', opacity: canEdit ? 1 : 0.55, pointerEvents: canEdit ? 'auto' : 'none' }}
+				sx={{ border: 1, borderStyle: 'dashed', borderColor: dragging ? 'primary.main' : 'divider', bgcolor: dragging ? 'action.hover' : 'background.paper', opacity: canEdit ? 1 : 0.55, pointerEvents: canEdit ? 'auto' : 'none' }}
 			>
 				<CardContent sx={{ py: 7, textAlign: 'center' }}>
-					<CloudUploadRoundedIcon color="primary" sx={{ fontSize: 58, mb: 1 }} />
-					<Typography variant="h6">{t('upload_drop_zone_primary')}</Typography>
-					<Typography color="text.secondary" sx={{ mb: 2 }}>{t('upload_drop_zone_secondary')}</Typography>
+					<CloudUploadRoundedIcon color="action" sx={{ fontSize: 32, mb: 1 }} />
+					<Typography variant="h6" component="p" sx={{ mb: 2 }}>{t('upload_drop_zone_primary')}</Typography>
 					<Button variant="outlined" onClick={() => inputRef.current?.click()}>{t('upload_choose_files')}</Button>
 				</CardContent>
 			</Card>
@@ -114,17 +110,17 @@ export function UploadPage() {
 						<Button variant="contained" disabled={running || entries.every((entry) => entry.status === 'done')} onClick={() => void startUpload()}>
 							{running ? t('upload_progress_uploading') : t('upload_review_start', { count: entries.filter((entry) => entry.status !== 'done').length })}
 						</Button>
-						<Button disabled={running} onClick={() => setEntries([])}>{t('admin_clear')}</Button>
+						<Button disabled={running} onClick={() => setEntries([])}>{t('ui_clear')}</Button>
 						<LinearProgress variant="determinate" value={progress} sx={{ flex: '1 1 160px', minWidth: 140 }} />
 					</Box>
 					{entries.map((entry) => (
 						<Card key={entry.id} variant="outlined">
 							<CardContent>
 								<Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'center' } }}>
-									<MusicNoteRoundedIcon color={entry.status === 'done' ? 'success' : entry.status === 'error' ? 'error' : 'primary'} />
+									<MusicNoteRoundedIcon color={entry.status === 'done' ? 'success' : entry.status === 'error' ? 'error' : 'action'} />
 									<Box sx={{ flex: 1, minWidth: 0 }}>
 										<Typography noWrap sx={{ fontWeight: 650 }}>{entry.file.name}</Typography>
-										<Typography variant="caption" color="text.secondary">{Math.round(entry.file.size / 1024 / 1024 * 10) / 10} MB · {entry.status}</Typography>
+										<Typography variant="caption" color="text.secondary">{Math.round(entry.file.size / 1024 / 1024 * 10) / 10} MB · {t(`upload_status_${entry.status}`)}</Typography>
 										{entry.error ? <Alert severity="error" sx={{ mt: 1 }}>{entry.error}</Alert> : null}
 									</Box>
 									<TextField label={t('track_field_title')} value={entry.title} disabled={entry.status === 'done' || running} onChange={(event) => updateEntry(entry.id, { title: event.target.value })} sx={{ width: { xs: '100%', md: 220 } }} />

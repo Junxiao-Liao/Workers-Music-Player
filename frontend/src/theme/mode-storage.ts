@@ -1,30 +1,20 @@
 import type { StorageManager } from '@mui/system/cssVars';
+import { getThemePreference, isThemePreference, setThemePreference, subscribeThemePreference } from '../ui/theme/theme-mode';
 
-const cookieKey = 'r-listener-theme';
+export const muiModeKey = 'mode';
 
-function readCookie(): string | null {
-	const entry = document.cookie.split('; ').find((part) => part.startsWith(`${cookieKey}=`));
-	return entry ? decodeURIComponent(entry.slice(cookieKey.length + 1)) : null;
-}
+const fixedScheme: ReturnType<StorageManager> = {
+	get: (defaultValue) => defaultValue,
+	set: () => undefined,
+	subscribe: () => () => undefined
+};
 
-function writeCookie(value: string) {
-	document.cookie = `${cookieKey}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
-}
-
-export const modeStorageManager: StorageManager = ({ key, storageWindow }) => ({
-	get(defaultValue) {
-		const local = storageWindow?.localStorage.getItem(key);
-		return local ?? readCookie() ?? defaultValue;
+const sharedPreference: ReturnType<StorageManager> = {
+	get: getThemePreference,
+	set: (value) => {
+		if (isThemePreference(value)) queueMicrotask(() => setThemePreference(value));
 	},
-	set(value) {
-		storageWindow?.localStorage.setItem(key, String(value));
-		writeCookie(String(value));
-	},
-	subscribe(handler) {
-		const listener = (event: StorageEvent) => {
-			if (event.key === key) handler(event.newValue);
-		};
-		storageWindow?.addEventListener('storage', listener);
-		return () => storageWindow?.removeEventListener('storage', listener);
-	}
-});
+	subscribe: (handler) => subscribeThemePreference(() => handler(getThemePreference()))
+};
+
+export const modeStorageManager: StorageManager = ({ key }) => (key === muiModeKey ? sharedPreference : fixedScheme);

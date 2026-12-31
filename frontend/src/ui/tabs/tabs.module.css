@@ -1,0 +1,81 @@
+.bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-3);
+	border-bottom: 1px solid var(--ui-line);
+}
+
+.heading {
+	min-height: 52px;
+}
+
+.heading .list {
+	align-self: stretch;
+	gap: var(--ui-space-5);
+}
+
+.heading .tab {
+	font-size: var(--ui-text-xl);
+	font-weight: 600;
+}
+
+.list {
+	position: relative;
+	display: flex;
+	min-width: 0;
+	gap: var(--ui-space-6);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.tab {
+	flex-shrink: 0;
+	min-height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--ui-muted);
+	font: 500 var(--ui-text-md) / 1 var(--ui-font-sans);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color var(--ui-fast) linear;
+}
+
+.tab[data-active] {
+	color: var(--ui-text);
+}
+
+.tab:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: -4px;
+}
+
+@media (hover: hover) {
+	.tab:hover {
+		color: var(--ui-text);
+	}
+}
+
+.indicator {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	width: var(--active-tab-width);
+	height: 2px;
+	background: var(--ui-text);
+	transform: translateX(var(--active-tab-left));
+	transition:
+		transform var(--ui-slow) var(--ui-ease),
+		width var(--ui-slow) var(--ui-ease);
+}
+
+.panel {
+	outline: 0;
+}
+
+.panel:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: 2px;
+}

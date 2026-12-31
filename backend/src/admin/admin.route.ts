@@ -96,7 +96,11 @@ export function createAdminRoute(deps: AdminRouteDeps = {}) {
 			return c.json(
 				await serviceFactory(c.var.db).createTenant({
 					actor: c.var.session.user,
-					body: { ...body, ownerUserId: body.ownerUserId as Id<'user'> }
+					body: {
+						name: body.name,
+						ownerUserId: body.ownerUserId as Id<'user'>,
+						members: body.members.map((member) => ({ ...member, userId: member.userId as Id<'user'> }))
+					}
 				}),
 				201
 			);

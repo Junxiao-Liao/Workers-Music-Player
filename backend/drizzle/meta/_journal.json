@@ -15,6 +15,48 @@
       "when": 1777274709976,
       "tag": "0001_gigantic_shape",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1777548910000,
+      "tag": "0002_drop_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1777633193000,
+      "tag": "0003_artists",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1777703163000,
+      "tag": "0004_content_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1777715935000,
+      "tag": "0005_remove_kv",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798713709633,
+      "tag": "0006_track_keyset_paging",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798724785689,
+      "tag": "0007_title_sort_keys",
+      "breakpoints": true
     }
   ]
 }

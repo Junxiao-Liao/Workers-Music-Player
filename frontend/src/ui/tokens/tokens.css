@@ -1,0 +1,98 @@
+:root {
+	--ui-font-sans: 'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+	--ui-font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+	--ui-text-xs: 0.75rem;
+	--ui-text-sm: 0.8125rem;
+	--ui-text-md: 0.875rem;
+	--ui-text-lg: 1rem;
+	--ui-text-xl: 1.25rem;
+	--ui-text-2xl: 1.75rem;
+
+	--ui-space-1: 4px;
+	--ui-space-2: 8px;
+	--ui-space-3: 12px;
+	--ui-space-4: 16px;
+	--ui-space-5: 20px;
+	--ui-space-6: 24px;
+	--ui-space-8: 32px;
+	--ui-space-12: 48px;
+
+	--ui-radius-sm: 2px;
+	--ui-radius-md: 4px;
+	--ui-radius-lg: 6px;
+
+	--ui-control: 36px;
+	--ui-control-sm: 28px;
+	--ui-menu-item: 32px;
+	--ui-row: 44px;
+	--ui-input-text: var(--ui-text-md);
+
+	--ui-fast: 90ms;
+	--ui-slow: 220ms;
+	--ui-ease: cubic-bezier(0.2, 0, 0, 1);
+
+	--ui-z-dialog: 1350;
+	--ui-z-popup: 1400;
+	--ui-z-toast: 1500;
+}
+
+:root,
+[data-theme='dark'] {
+	--ui-page: #0e0f10;
+	--ui-panel: #151718;
+	--ui-raised: #1c1f20;
+	--ui-line: #2a2e30;
+	--ui-line-control: #686d70;
+	--ui-text: #e8e6e1;
+	--ui-muted: #9a9c98;
+	--ui-accent: #ffb000;
+	--ui-accent-hover: #ffc13b;
+	--ui-accent-ink: #ffb000;
+	--ui-accent-mark: #ffb000;
+	--ui-on-accent: #1a1200;
+	--ui-danger: #ff8674;
+	--ui-on-danger: #1d0a07;
+	--ui-backdrop: rgb(4 5 5 / 68%);
+	--ui-hover: rgb(232 230 225 / 6%);
+	--ui-active: rgb(232 230 225 / 11%);
+	--ui-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+[data-theme='light'] {
+	--ui-page: #d9dad7;
+	--ui-panel: #e6e7e4;
+	--ui-raised: #f2f2ef;
+	--ui-line: #bcbeba;
+	--ui-line-control: #767a78;
+	--ui-text: #17191a;
+	--ui-muted: #505452;
+	--ui-accent: #ffb000;
+	--ui-accent-hover: #f0a500;
+	--ui-accent-ink: #7d4b00;
+	--ui-accent-mark: #9a6200;
+	--ui-on-accent: #1a1200;
+	--ui-danger: #a02318;
+	--ui-on-danger: #ffffff;
+	--ui-backdrop: rgb(23 25 26 / 42%);
+	--ui-hover: rgb(23 25 26 / 6%);
+	--ui-active: rgb(23 25 26 / 11%);
+	--ui-shadow: 0 8px 24px rgb(23 25 26 / 18%);
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+	:root {
+		--ui-control: 44px;
+		--ui-control-sm: 44px;
+		--ui-menu-item: 44px;
+		--ui-row: 56px;
+		--ui-input-text: 1rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--ui-fast: 0ms;
+		--ui-slow: 0ms;
+	}
+}

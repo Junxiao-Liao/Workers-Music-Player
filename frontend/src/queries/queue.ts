@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, parseApiResponse, type QueueStateDto } from '../api/client';
 import { configurePlayerQueueSync, usePlayerStore } from '../stores/player/player-store';
 import type { PlayerQueueItem } from '../stores/player/types';
+import { useSessionQuery } from './session';
 
 export const queueKeys = {
 	server: ['queue'] as const
@@ -27,8 +28,10 @@ function snapshotSync() {
 configurePlayerQueueSync(snapshotSync);
 
 export function useServerQueueBootstrap() {
+	const session = useSessionQuery();
 	const query = useQuery({
 		queryKey: queueKeys.server,
+		enabled: Boolean(session.data?.activeTenantId),
 		queryFn: () => api.queue.$get().then((response) => parseApiResponse<QueueStateDto>(response)),
 		staleTime: 60_000,
 		retry: false

@@ -1,71 +1,63 @@
-import { IconButton, Stack, Tooltip } from '@mui/material';
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
-import SkipNextRoundedIcon from '@mui/icons-material/SkipNextRounded';
-import SkipPreviousRoundedIcon from '@mui/icons-material/SkipPreviousRounded';
-import ShuffleRoundedIcon from '@mui/icons-material/ShuffleRounded';
-import RepeatRoundedIcon from '@mui/icons-material/RepeatRounded';
-import RepeatOneRoundedIcon from '@mui/icons-material/RepeatOneRounded';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../../stores/player/player-store';
+import type { RepeatMode } from '../../stores/player/types';
+import { IconButton } from '../../ui';
+import { NextGlyph, PauseGlyph, PlayGlyph, PreviousGlyph, RepeatGlyph, RepeatOneGlyph, ShuffleGlyph } from '../../ui/icon/glyphs';
+import { isPlayingOf } from './playback';
+import styles from './player.module.css';
 
-export function TransportControls({ size = 'medium', compact = false }: { size?: 'medium' | 'large'; compact?: boolean }) {
+const nextRepeatMode: Readonly<Record<RepeatMode, RepeatMode>> = { off: 'all', all: 'one', one: 'off' };
+
+type TransportSize = 'medium' | 'large';
+
+export function PlayButton({ size = 'medium' }: { size?: TransportSize }) {
 	const { t } = useTranslation();
-	const status = usePlayerStore((state) => state.status);
-	const shuffle = usePlayerStore((state) => state.shuffle);
-	const repeatMode = usePlayerStore((state) => state.repeatMode);
+	const playing = usePlayerStore(isPlayingOf);
 	const togglePlay = usePlayerStore((state) => state.togglePlay);
-	const next = usePlayerStore((state) => state.next);
-	const previous = usePlayerStore((state) => state.previous);
-	const toggleShuffle = usePlayerStore((state) => state.toggleShuffle);
-	const setRepeatMode = usePlayerStore((state) => state.setRepeatMode);
-	const playing = status === 'playing' || status === 'loading';
-	const playSize = size === 'large' ? 64 : 42;
-	const iconSize = size === 'large' ? 42 : 28;
-	const nextRepeat = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
+	return <IconButton variant="primary" size={size} filled label={t(playing ? 'player_pause' : 'player_play')} icon={playing ? PauseGlyph : PlayGlyph} onClick={togglePlay} />;
+}
 
+export function NextButton({ size = 'medium' }: { size?: TransportSize }) {
+	const { t } = useTranslation();
+	const next = usePlayerStore((state) => state.next);
+	return <IconButton size={size} filled label={t('player_next')} icon={NextGlyph} onClick={() => next()} />;
+}
+
+function PreviousButton({ size = 'medium' }: { size?: TransportSize }) {
+	const { t } = useTranslation();
+	const previous = usePlayerStore((state) => state.previous);
+	return <IconButton size={size} filled label={t('player_prev')} icon={PreviousGlyph} onClick={previous} />;
+}
+
+function ShuffleButton() {
+	const { t } = useTranslation();
+	const shuffle = usePlayerStore((state) => state.shuffle);
+	const toggleShuffle = usePlayerStore((state) => state.toggleShuffle);
+	return <IconButton label={t('player_shuffle')} icon={ShuffleGlyph} pressed={shuffle} onClick={toggleShuffle} />;
+}
+
+function RepeatButton() {
+	const { t } = useTranslation();
+	const mode = usePlayerStore((state) => state.repeatMode);
+	const setRepeatMode = usePlayerStore((state) => state.setRepeatMode);
 	return (
-		<Stack direction="row" spacing={compact ? 0.25 : 1} sx={{ alignItems: 'center', justifyContent: 'center' }}>
-			{!compact ? (
-				<Tooltip title={t('player_shuffle')}>
-					<IconButton color={shuffle ? 'primary' : 'default'} onClick={toggleShuffle} aria-label={t('player_shuffle')}>
-						<ShuffleRoundedIcon />
-					</IconButton>
-				</Tooltip>
-			) : null}
-			{!compact ? (
-				<Tooltip title={t('player_prev')}>
-					<IconButton onClick={previous} aria-label={t('player_prev')}>
-						<SkipPreviousRoundedIcon sx={{ fontSize: iconSize * 0.8 }} />
-					</IconButton>
-				</Tooltip>
-			) : null}
-			<IconButton
-				color="primary"
-				onClick={togglePlay}
-				aria-label={playing ? t('player_pause') : t('player_play')}
-				sx={{
-					width: playSize,
-					height: playSize,
-					bgcolor: 'var(--rl-accent)',
-					color: 'var(--rl-accent-contrast)',
-					'&:hover': { bgcolor: 'color-mix(in srgb, var(--rl-accent) 86%, #000000)' }
-				}}
-			>
-				{playing ? <PauseRoundedIcon sx={{ fontSize: iconSize }} /> : <PlayArrowRoundedIcon sx={{ fontSize: iconSize }} />}
-			</IconButton>
-			<Tooltip title={t('player_next')}>
-				<IconButton onClick={() => next()} aria-label={t('player_next')}>
-					<SkipNextRoundedIcon sx={{ fontSize: iconSize * 0.8 }} />
-				</IconButton>
-			</Tooltip>
-			{!compact ? (
-				<Tooltip title="Repeat">
-					<IconButton color={repeatMode === 'off' ? 'default' : 'primary'} onClick={() => setRepeatMode(nextRepeat)} aria-label="Repeat">
-						{repeatMode === 'one' ? <RepeatOneRoundedIcon /> : <RepeatRoundedIcon />}
-					</IconButton>
-				</Tooltip>
-			) : null}
-		</Stack>
+		<IconButton
+			label={t(mode === 'one' ? 'player_repeat_one' : 'player_repeat')}
+			icon={mode === 'one' ? RepeatOneGlyph : RepeatGlyph}
+			pressed={mode !== 'off'}
+			onClick={() => setRepeatMode(nextRepeatMode[mode])}
+		/>
+	);
+}
+
+export function TransportControls({ size = 'medium' }: { size?: TransportSize }) {
+	return (
+		<div className={styles.transport} data-size={size}>
+			<ShuffleButton />
+			<PreviousButton size={size} />
+			<PlayButton size={size} />
+			<NextButton size={size} />
+			<RepeatButton />
+		</div>
 	);
 }

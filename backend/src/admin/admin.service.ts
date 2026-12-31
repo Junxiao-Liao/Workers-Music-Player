@@ -1,13 +1,16 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import type { AuditTargetType } from '../audit/audit.type';
-import { auditLogs } from '../audit/audit.orm';
+import { insertAudit, type AuditActor, type AuditEntry } from '../audit/audit.query';
 import { hashPassword as defaultHashPassword } from '../auth/password';
 import { passwordMeetsPolicy } from '../auth/auth.service';
 import type { Db } from '../db';
 import { batchValues } from '../db/batch';
+import { isUniqueViolation } from '../db/sql-error';
 import { apiError } from '../http/api-error';
+import { createMembersRepository, type MembersRepository } from '../members/members.repository';
+import { createMembersService, lastOwner, type MembersService } from '../members/members.service';
 import { playlistTracks, playlists } from '../playlists/playlists.orm';
 import { createId } from '../shared/id';
+import { decodeOffsetCursor, encodeOffsetCursor } from '../shared/cursor';
 import type { Id } from '../shared/shared.type';
 import { toTenantDto, toTenantMembershipDto } from '../tenants/tenants.dto';
 import { memberships, tenants } from '../tenants/tenants.orm';
@@ -34,9 +37,9 @@ import type {
 	AdminUserListQuery
 } from './admin.type';
 
-export type AdminActor = {
-	id: Id<'user'>;
-};
+const MEMBER_ROWS_PER_INSERT = 14;
+
+export type AdminActor = AuditActor;
 
 export type AdminService = {
 	readonly adminRepository: AdminRepository;
@@ -91,6 +94,8 @@ export type AdminService = {
 
 export type AdminServiceDependencies = {
 	adminRepository: AdminRepository;
+	membersRepository: MembersRepository;
+	membersService: MembersService;
 	hashPassword?: (password: string) => Promise<string>;
 	now?: () => Date;
 };
@@ -99,27 +104,7 @@ export function createAdminService(deps: AdminServiceDependencies): AdminService
 	const hashPassword = deps.hashPassword ?? defaultHashPassword;
 	const now = deps.now ?? (() => new Date());
 
-	const audit = (
-		db: Db,
-		input: {
-			actor: AdminActor;
-			action: string;
-			targetType: AuditTargetType;
-			targetId: string;
-			tenantId: Id<'tenant'> | null;
-			body: unknown;
-		}
-	) =>
-		db.insert(auditLogs).values({
-			id: createId('aud_'),
-			actorId: input.actor.id,
-			action: input.action,
-			targetType: input.targetType,
-			targetId: input.targetId,
-			tenantId: input.tenantId,
-			meta: { request: redactSecrets(input.body) },
-			createdAt: now()
-		});
+	const audit = (db: Db, entry: Omit<AuditEntry, 'now'>) => insertAudit(db, { ...entry, now: now() });
 
 	return {
 		adminRepository: deps.adminRepository,
@@ -245,71 +230,65 @@ export function createAdminService(deps: AdminServiceDependencies): AdminService
 			if (actor.id === userId) {
 				throw apiError(422, 'cannot_self_delete', 'You cannot delete yourself.');
 			}
-			const detail = await deps.adminRepository.getUserDetail(userId);
-			if (!detail) throw apiError(404, 'user_not_found', 'User not found.');
-			for (const membership of detail.memberships) {
-				if (membership.role === 'owner') {
-					await assertNotLastOwner(deps.adminRepository, membership.tenantId);
-				}
-			}
-			const db = deps.adminRepository.db;
-			const n = now();
-			const results = await deps.adminRepository.batch([
-				db.update(users)
-					.set({ isActive: false, deletedAt: n, updatedAt: n })
-					.where(and(eq(users.id, userId), isNull(users.deletedAt)))
-					.returning(),
-				db.update(memberships)
-					.set({ deletedAt: n, updatedAt: n })
-					.where(and(eq(memberships.userId, userId), isNull(memberships.deletedAt))),
-				audit(db, {
+			await requireUser(deps.adminRepository, userId);
+			const deleted = await deps.membersRepository.deleteUserKeepingOwners({
+				userId,
+				now: now(),
+				audit: {
 					actor,
 					action: 'user.delete',
 					targetType: 'user',
 					targetId: userId,
 					tenantId: null,
-					body: {}
-				})
-			] as const);
-			await deps.adminRepository.revokeUserSessions(userId);
-			const userRows = results[0] as unknown as (typeof users.$inferSelect)[];
-			if (userRows.length === 0) throw apiError(404, 'user_not_found', 'User not found.');
+					body: {},
+					now: now()
+				}
+			});
+			if (!deleted) {
+				await requireUser(deps.adminRepository, userId);
+				throw lastOwner();
+			}
 		},
 		listTenants: (query) => deps.adminRepository.listTenants(query),
 		getTenant: async (tenantId) => requireTenant(deps.adminRepository, tenantId),
 		createTenant: async ({ actor, body }) => {
-			await requireUser(deps.adminRepository, body.ownerUserId);
+			const people = [{ userId: body.ownerUserId, role: 'owner' as const }, ...body.members];
+			await requireUsers(deps.adminRepository, people.map((person) => person.userId));
 			const db = deps.adminRepository.db;
 			const n = now();
 			const tenantId = createId('tnt_') as Id<'tenant'>;
-			const results = await deps.adminRepository.batch([
-				db.insert(tenants).values({ id: tenantId, name: body.name, createdAt: n, updatedAt: n }).returning(),
-				db.insert(memberships).values({
-					id: createId('mem_') as Id<'membership'>,
-					tenantId,
-					userId: body.ownerUserId,
-					role: 'owner',
-					createdAt: n,
-					updatedAt: n
-				}).returning(),
-				audit(db, {
-					actor,
-					action: 'tenant.create',
-					targetType: 'tenant',
-					targetId: tenantId,
-					tenantId,
-					body
-				})
-			] as const);
-			const tenantRow = (results[0] as unknown as (typeof tenants.$inferSelect)[])[0]!;
-			const membershipRow = (results[1] as unknown as (typeof memberships.$inferSelect)[])[0]!;
-			return { tenant: toTenantDto(tenantRow), ownership: toTenantMembershipDto(membershipRow, tenantRow) };
+			const memberRows = people.map((person) => ({
+				id: createId('mem_'),
+				tenantId,
+				...person,
+				createdAt: n,
+				updatedAt: n
+			}));
+			await rejectingDuplicateName(
+				db.batch([
+					db.insert(tenants).values({ id: tenantId, name: body.name, createdAt: n, updatedAt: n }),
+					...batchValues(memberRows, MEMBER_ROWS_PER_INSERT).map((rows) => db.insert(memberships).values(rows)),
+					audit(db, {
+						actor,
+						action: 'tenant.create',
+						targetType: 'tenant',
+						targetId: tenantId,
+						tenantId,
+						body
+					})
+				])
+			);
+			const tenant = await requireTenant(deps.adminRepository, tenantId);
+			return {
+				tenant,
+				ownership: toTenantMembershipDto(memberRows[0]!, tenant)
+			};
 		},
 		updateTenant: async ({ actor, tenantId, body }) => {
 			await requireTenant(deps.adminRepository, tenantId);
 			const db = deps.adminRepository.db;
 			const n = now();
-			const results = await deps.adminRepository.batch([
+			const results = await rejectingDuplicateName(deps.adminRepository.batch([
 				db.update(tenants)
 					.set({ name: body.name, updatedAt: n })
 					.where(and(eq(tenants.id, tenantId), isNull(tenants.deletedAt)))
@@ -322,7 +301,7 @@ export function createAdminService(deps: AdminServiceDependencies): AdminService
 					tenantId,
 					body
 				})
-			] as const);
+			] as const));
 			const tenantRows = results[0] as unknown as (typeof tenants.$inferSelect)[];
 			if (!tenantRows[0]) throw apiError(404, 'tenant_not_found', 'Tenant not found.');
 			return toTenantDto(tenantRows[0]);
@@ -390,123 +369,45 @@ export function createAdminService(deps: AdminServiceDependencies): AdminService
 				if (tenantRows.length === 0) throw apiError(404, 'tenant_not_found', 'Tenant not found.');
 			}
 		},
-		listTenantMembers: async (input) => {
-			await requireTenant(deps.adminRepository, input.tenantId);
-			return deps.adminRepository.listTenantMembers(input);
+		listTenantMembers: async ({ tenantId, limit, cursor }) => {
+			await requireTenant(deps.adminRepository, tenantId);
+			const offset = decodeOffsetCursor(cursor);
+			const rows = await deps.membersRepository.list({ tenantId, limit: limit + 1, offset });
+			return {
+				items: rows.slice(0, limit).map(({ membership, tenant, user }) => ({
+					...toTenantMembershipDto(membership, tenant),
+					user: toUserDto(user)
+				})),
+				nextCursor: rows.length > limit ? encodeOffsetCursor(offset + limit) : null
+			};
 		},
 		createMembership: async ({ actor, tenantId, body }) => {
-			await requireTenant(deps.adminRepository, tenantId);
+			const tenant = await requireTenant(deps.adminRepository, tenantId);
 			await requireUser(deps.adminRepository, body.userId);
-			if (await deps.adminRepository.findActiveMembership({ tenantId, userId: body.userId })) {
-				throw apiError(409, 'already_member', 'User is already a member.');
-			}
-			const db = deps.adminRepository.db;
-			const n = now();
-			const tenantRows = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-			const results = await deps.adminRepository.batch([
-				db.insert(memberships).values({
-					id: createId('mem_') as Id<'membership'>,
-					tenantId,
-					userId: body.userId,
-					role: body.role,
-					createdAt: n,
-					updatedAt: n
-				}).returning(),
-				audit(db, {
-					actor,
-					action: 'membership.create',
-					targetType: 'membership',
-					targetId: `${tenantId}:${body.userId}`,
-					tenantId,
-					body
-				})
-			] as const);
-			return toTenantMembershipDto(
-				(results[0] as unknown as (typeof memberships.$inferSelect)[])[0]!,
-				tenantRows[0]!
-			);
+			return toTenantMembershipDto(await deps.membersService.add({ actor, tenantId, ...body }), tenant);
 		},
 		updateMembership: async ({ actor, tenantId, userId, body }) => {
-			const existing = await requireMembership(deps.adminRepository, tenantId, userId);
-			if (existing.role === 'owner' && body.role !== 'owner') {
-				await assertNotLastOwner(deps.adminRepository, tenantId);
-			}
-			const db = deps.adminRepository.db;
-			const n = now();
-			const tenantRows = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-			const results = await deps.adminRepository.batch([
-				db.update(memberships)
-					.set({ role: body.role, updatedAt: n })
-					.where(
-						and(
-							eq(memberships.tenantId, tenantId),
-							eq(memberships.userId, userId),
-							isNull(memberships.deletedAt)
-						)
-					)
-					.returning(),
-				audit(db, {
-					actor,
-					action: 'membership.update',
-					targetType: 'membership',
-					targetId: `${tenantId}:${userId}`,
-					tenantId,
-					body
-				})
-			] as const);
-			const membershipRows = results[0] as unknown as (typeof memberships.$inferSelect)[];
-			if (!membershipRows[0]) throw apiError(404, 'tenant_not_found', 'Membership not found.');
-			return toTenantMembershipDto(membershipRows[0], tenantRows[0]!);
+			const tenant = await requireTenant(deps.adminRepository, tenantId);
+			await requireUser(deps.adminRepository, userId);
+			const membership = await deps.membersService.changeRole({ actor, tenantId, userId, role: body.role });
+			if (!membership) throw membershipNotFound();
+			return toTenantMembershipDto(membership, tenant);
 		},
 		deleteMembership: async ({ actor, tenantId, userId }) => {
-			const existing = await requireMembership(deps.adminRepository, tenantId, userId);
-			if (existing.role === 'owner') {
-				await assertNotLastOwner(deps.adminRepository, tenantId);
-			}
-			const db = deps.adminRepository.db;
-			const n = now();
-			const results = await deps.adminRepository.batch([
-				db.update(memberships)
-					.set({ deletedAt: n, updatedAt: n })
-					.where(
-						and(
-							eq(memberships.tenantId, tenantId),
-							eq(memberships.userId, userId),
-							isNull(memberships.deletedAt)
-						)
-					)
-					.returning(),
-				audit(db, {
-					actor,
-					action: 'membership.delete',
-					targetType: 'membership',
-					targetId: `${tenantId}:${userId}`,
-					tenantId,
-					body: {}
-				})
-			] as const);
-			await deps.adminRepository.clearActiveTenantSessions({ tenantId, userId });
-			const membershipRows = results[0] as unknown as (typeof memberships.$inferSelect)[];
-			if (membershipRows.length === 0) throw apiError(404, 'tenant_not_found', 'Membership not found.');
+			await requireTenant(deps.adminRepository, tenantId);
+			await requireUser(deps.adminRepository, userId);
+			if (!(await deps.membersService.remove({ actor, tenantId, userId }))) throw membershipNotFound();
 		}
 	};
 }
 
 export function createAdminServiceForDb(db: Db): AdminService {
-	return createAdminService({ adminRepository: createAdminRepository(db) });
-}
-
-export function redactSecrets(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map(redactSecrets);
-	if (!value || typeof value !== 'object') return value;
-	return Object.fromEntries(
-		Object.entries(value).map(([key, child]) => [
-			key,
-			key.toLowerCase().includes('password') || key.toLowerCase().includes('token')
-				? '[REDACTED]'
-				: redactSecrets(child)
-		])
-	);
+	const membersRepository = createMembersRepository(db);
+	return createAdminService({
+		adminRepository: createAdminRepository(db),
+		membersRepository,
+		membersService: createMembersService({ membersRepository })
+	});
 }
 
 async function requireUser(repository: AdminRepository, userId: Id<'user'>): Promise<UserDto> {
@@ -515,31 +416,31 @@ async function requireUser(repository: AdminRepository, userId: Id<'user'>): Pro
 	return user;
 }
 
+async function requireUsers(repository: AdminRepository, userIds: Id<'user'>[]): Promise<void> {
+	const existing = await repository.findExistingUserIds(userIds);
+	if (!userIds.every((userId) => existing.has(userId))) {
+		throw apiError(404, 'user_not_found', 'User not found.');
+	}
+}
+
 async function requireTenant(repository: AdminRepository, tenantId: Id<'tenant'>): Promise<TenantDto> {
 	const tenant = await repository.findTenantById(tenantId);
 	if (!tenant) throw apiError(404, 'tenant_not_found', 'Tenant not found.');
 	return tenant;
 }
 
-async function requireMembership(
-	repository: AdminRepository,
-	tenantId: Id<'tenant'>,
-	userId: Id<'user'>
-): Promise<TenantMembershipDto> {
-	await requireTenant(repository, tenantId);
-	await requireUser(repository, userId);
-	const membership = await repository.findActiveMembership({ tenantId, userId });
-	if (!membership) throw apiError(404, 'tenant_not_found', 'Membership not found.');
-	return membership;
+function membershipNotFound() {
+	return apiError(404, 'tenant_not_found', 'Membership not found.');
 }
 
-async function assertNotLastOwner(repository: AdminRepository, tenantId: Id<'tenant'>): Promise<void> {
-	if ((await repository.countTenantOwners(tenantId)) <= 1) {
-		throw apiError(
-			422,
-			'cannot_remove_last_owner',
-			'Cannot remove or demote the last tenant owner.'
-		);
+async function rejectingDuplicateName<T>(write: Promise<T>): Promise<T> {
+	try {
+		return await write;
+	} catch (error) {
+		if (isUniqueViolation(error, 'tenants.name')) {
+			throw apiError(409, 'tenant_name_conflict', 'A library with this name already exists.');
+		}
+		throw error;
 	}
 }
 

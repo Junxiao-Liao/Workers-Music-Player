@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePlayerStore } from '../stores/player/player-store';
 import { api, parseApiResponse, type TrackDto } from '../api/client';
 
 export type UpdateTrackInput = {
@@ -35,7 +36,10 @@ export function useDeleteTrackMutation(id: string) {
 	const invalidate = useTrackInvalidation();
 	return useMutation({
 		mutationFn: () => api.tracks[':id'].$delete({ param: { id } }).then((response) => parseApiResponse<undefined>(response)),
-		onSuccess: invalidate
+		onSuccess: () => {
+			usePlayerStore.getState().removeTracks([id]);
+			invalidate();
+		}
 	});
 }
 

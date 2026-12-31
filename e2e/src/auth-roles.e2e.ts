@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signInThroughWorkspace } from './helpers/api';
+import { e2ePassword, signInThroughForm } from './helpers/api';
 
 async function persistedLibraryQueryCount(page: Page) {
 	return page.evaluate(async () => {
@@ -36,13 +36,16 @@ test('invalid credentials are rejected and demo listening is viewer-only', async
 	await page.getByRole('button', { name: 'Try Demo' }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Upload', exact: true })).toBeHidden();
+	await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(0);
+	await page.goto('/library');
+	await expect(page.getByRole('heading', { name: 'Songs' })).toBeAttached();
+	await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(0);
 	await page.goto('/upload');
-	await expect(page.getByText('Viewers cannot upload tracks.')).toBeVisible();
+	await expect(page.getByText("You can't add songs to this library.")).toBeVisible();
 });
 
 test('members can sign out and are returned to sign-in', async ({ page }) => {
-	await signInThroughWorkspace(page, 'member');
+	await signInThroughForm(page, 'member');
 	await page.goto('/library');
 	await expect.poll(() => persistedLibraryQueryCount(page)).toBeGreaterThan(0);
 	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).not.toBeNull();
@@ -52,4 +55,21 @@ test('members can sign out and are returned to sign-in', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'R Listener' })).toBeVisible();
 	await expect.poll(() => persistedLibraryQueryCount(page)).toBe(0);
 	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).toBeNull();
+});
+
+test('an expired session settles on sign-in', async ({ page, context }) => {
+	await signInThroughForm(page, 'member');
+	await context.clearCookies();
+	const checks: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().endsWith('/api/auth/session')) checks.push(request.url());
+	});
+	await page.goto('/library');
+	await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+	await page.getByLabel('Username').fill('member');
+	await page.getByLabel('Password').fill(e2ePassword);
+	await expect(page.getByLabel('Username')).toHaveValue('member');
+	expect(checks.length).toBeLessThanOrEqual(3);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page).toHaveURL(/\/library/);
 });

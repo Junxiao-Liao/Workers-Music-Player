@@ -49,14 +49,12 @@ export async function authenticatePage(page: Page, user: SessionUser = 'admin') 
 	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 }
 
-export async function signInThroughWorkspace(page: Page, username: string, password = e2ePassword) {
+export async function signInThroughForm(page: Page, username: string, password = e2ePassword) {
 	await page.goto('/signin');
 	await page.getByLabel('Username').fill(username);
 	await page.getByLabel('Password').fill(password);
 	await page.getByRole('button', { name: 'Sign in' }).click();
 	await expect(page).toHaveURL(/\/$/);
-	await page.getByRole('button', { name: /Default/ }).click();
-	await page.getByRole('button', { name: 'Continue' }).click();
 	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 }
 
@@ -112,7 +110,7 @@ export async function uploadTrack(
 	input: {
 		title: string;
 		artist?: string;
-		album?: string;
+		album?: string | null;
 		seconds?: number;
 		lyricsLrc?: string;
 		trackNumber?: number;
@@ -130,7 +128,7 @@ export async function uploadTrack(
 			},
 			title: input.title,
 			artistNames: input.artist ?? 'E2E Artist',
-			album: input.album ?? 'E2E Album'
+			...(input.album === null ? {} : { album: input.album ?? 'E2E Album' })
 		}
 	});
 	expect(create.status(), await create.text()).toBe(201);

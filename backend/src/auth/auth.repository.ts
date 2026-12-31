@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import type { Id } from '../shared/shared.type';
 import type { UserId } from '../users/users.type';
 import type { Db } from '../db';
@@ -18,6 +18,11 @@ export type AuthRepository = {
 		sessionTokenHash: string;
 		tenantId: Id<'tenant'>;
 	}): Promise<void>;
+	moveSession(input: {
+		sessionTokenHash: string;
+		from: Id<'tenant'> | null;
+		to: Id<'tenant'> | null;
+	}): Promise<Id<'tenant'> | null>;
 	deleteSiblingSessions(input: {
 		userId: UserId;
 		currentSessionTokenHash: string;
@@ -50,6 +55,22 @@ export function createAuthRepository(db: Db): AuthRepository {
 				.update(sessions)
 				.set({ activeTenantId: tenantId })
 				.where(eq(sessions.tokenHash, sessionTokenHash));
+		},
+		moveSession: async ({ sessionTokenHash, from, to }) => {
+			const isCurrentSession = eq(sessions.tokenHash, sessionTokenHash);
+			const [, rows] = await db.batch([
+				db
+					.update(sessions)
+					.set({ activeTenantId: to })
+					.where(
+						and(
+							isCurrentSession,
+							from === null ? isNull(sessions.activeTenantId) : eq(sessions.activeTenantId, from)
+						)
+					),
+				db.select({ activeTenantId: sessions.activeTenantId }).from(sessions).where(isCurrentSession)
+			]);
+			return (rows[0]?.activeTenantId ?? null) as Id<'tenant'> | null;
 		},
 		deleteSiblingSessions: async ({ userId, currentSessionTokenHash }) => {
 			await db

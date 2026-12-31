@@ -8,6 +8,7 @@ export type TrackDto = {
 	id: Id<'track'>;
 	tenantId: Id<'tenant'>;
 	title: string;
+	initial: string;
 	artists: ArtistDto[];
 	album: string | null;
 	trackNumber: number | null;

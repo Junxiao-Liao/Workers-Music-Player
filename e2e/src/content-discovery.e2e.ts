@@ -28,38 +28,48 @@ test('playlists can be created, filled, reordered, edited, emptied, and deleted'
 	await page.getByRole('button', { name: 'Add music' }).click();
 	const addDialog = page.getByRole('dialog');
 	for (const track of tracks.slice(0, 2)) {
-		await addDialog.getByLabel('Search tracks').fill(track.title);
+		await addDialog.getByLabel('Search songs').fill(track.title);
 		await expect(addDialog.getByText(track.title)).toBeVisible();
 		await addDialog.getByText(track.title).click();
 	}
 	await addDialog.getByRole('button', { name: /Add selected/ }).click();
-	await expect(page.getByText('2 tracks')).toBeVisible();
+	await expect(page.getByText(/^2 songs/)).toBeVisible();
 	await expect(page.getByText(tracks[0]!.title).first()).toBeVisible();
 	await expect(page.getByText(tracks[1]!.title).first()).toBeVisible();
 	await expect(page.getByText(`Playlist Artist ${stamp}`).first()).toBeVisible();
 
-	const firstRow = page.locator('li').filter({ hasText: tracks[0]!.title }).first();
-	const secondRow = page.locator('li').filter({ hasText: tracks[1]!.title }).first();
+	const firstRow = page.getByRole('listitem').filter({ hasText: tracks[0]!.title }).first();
+	const secondRow = page.getByRole('listitem').filter({ hasText: tracks[1]!.title }).first();
+	const playlistPath = `/api/playlists/${page.url().split('/').pop()}`;
+	const isPlaylist = (url: URL) => url.pathname === playlistPath;
+	const refreshes = Promise.withResolvers<void>();
+	await page.route(isPlaylist, async (route) => {
+		if (route.request().method() === 'GET') await refreshes.promise;
+		await route.continue();
+	});
 	await secondRow.dragTo(firstRow);
 	await expect.poll(async () => {
-		const response = await page.request.get(apiUrl(`/api/playlists/${page.url().split('/').pop()}/tracks`));
+		const response = await page.request.get(apiUrl(`${playlistPath}/tracks`));
 		if (!response.ok()) return [];
 		const body = await response.json();
 		return body.items.map((item: { track: { title: string } }) => item.track.title);
 	}).toEqual([tracks[1]!.title, tracks[0]!.title]);
 
-	await page.getByRole('button', { name: 'Edit' }).click();
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	const editDialog = page.getByRole('dialog');
 	await editDialog.getByLabel('Name').fill(renamed);
+	const refreshed = page.waitForResponse((response) => isPlaylist(new URL(response.url())) && response.request().method() === 'GET');
+	refreshes.resolve();
+	await refreshed;
 	await editDialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: renamed })).toBeVisible();
 
-	await page.locator('li').filter({ hasText: tracks[0]!.title }).getByLabel('Remove from playlist').click();
+	await page.getByRole('listitem').filter({ hasText: tracks[0]!.title }).getByLabel('Remove from playlist').click();
 	await expect(page.getByText(tracks[0]!.title)).toBeHidden();
-	await expect(page.getByText('1 track')).toBeVisible();
+	await expect(page.getByText(/^1 song /)).toBeVisible();
 
 	await page.getByRole('button', { name: 'Delete playlist' }).click();
-	const deleteDialog = page.getByRole('dialog');
+	const deleteDialog = page.getByRole('alertdialog');
 	await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/playlists$/);
 	await expect(page.getByText(renamed)).toBeHidden();
@@ -107,15 +117,14 @@ test('home, artists, and global search expose the same library graph', async ({ 
 
 	await page.goto('/artists');
 	await page.getByLabel('Search artists').fill(artist);
-	await expect(page.getByText(artist)).toBeVisible();
-	await page.getByText(artist).click();
+	await page.getByRole('link', { name: artist }).click();
 	await expect(page.getByRole('heading', { name: artist })).toBeVisible();
-	await expect(page.getByText(track!.title)).toBeVisible();
-	await expect(page.getByText('1 track')).toBeVisible();
+	await expect(page.getByRole('button', { name: track!.title })).toBeVisible();
+	await expect(page.getByText('1 song')).toBeVisible();
 
 	await page.goto('/search');
-	await page.getByPlaceholder('Search tracks and playlists').fill('Discovery');
-	await expect(page.getByRole('heading', { name: 'Tracks' })).toBeVisible();
+	await page.getByPlaceholder('Search songs, artists and playlists').fill('Discovery');
+	await expect(page.getByRole('heading', { name: 'Songs' })).toBeVisible();
 	await expect(page.getByText(track!.title).first()).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Artists' })).toBeVisible();
 	await expect(page.getByText(artist).first()).toBeVisible();

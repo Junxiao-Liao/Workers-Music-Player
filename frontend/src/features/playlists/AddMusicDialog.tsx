@@ -21,8 +21,8 @@ export function AddMusicDialog({ playlistId, existingTrackIds, open, onClose }: 
 			for (const trackId of selected) await add.mutateAsync({ trackId });
 			setSelected(new Set());
 			onClose();
-		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Unable to add tracks.');
+		} catch {
+			setError(t('edit_track_error_generic'));
 		}
 	}
 

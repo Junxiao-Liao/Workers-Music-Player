@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { initialOf } from '../shared/sort-key';
 import type { artists } from './artists.orm';
-import type { ArtistAggregateDto, ArtistDto } from './artists.type';
+import type { ArtistAggregateDto, ArtistDto, ListedArtistDto } from './artists.type';
 
 export const artistDtoSchema = z.object({
 	id: z.string(),
@@ -23,6 +24,10 @@ export function toArtistDto(row: typeof artists.$inferSelect): ArtistDto {
 		id: row.id as ArtistDto['id'],
 		name: row.name
 	};
+}
+
+export function toListedArtistDto(row: typeof artists.$inferSelect): ListedArtistDto {
+	return { ...toArtistDto(row), initial: initialOf(row.sortKey) };
 }
 
 export function toArtistAggregateDto(

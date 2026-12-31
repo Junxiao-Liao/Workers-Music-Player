@@ -6,8 +6,12 @@ export type ArtistDto = {
 	name: string;
 };
 
+export type ListedArtistDto = ArtistDto & {
+	initial: string;
+};
+
 export type ListArtistsResult = {
-	items: ArtistDto[];
+	items: ListedArtistDto[];
 };
 
 export type ArtistAggregateDto = ArtistDto & {

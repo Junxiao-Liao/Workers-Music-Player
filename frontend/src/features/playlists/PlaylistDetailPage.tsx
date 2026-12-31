@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from '@mui/material';
+import { Box, Button, Divider, IconButton, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import DragIndicatorRoundedIcon from '@mui/icons-material/DragIndicatorRounded';
@@ -14,11 +14,13 @@ import { QueryState } from '../../components/QueryState';
 import { TrackListSkeleton } from '../../components/skeletons';
 import { CoverArt } from '../../components/player/CoverArt';
 import { formatDuration } from '../../components/player/format';
+import { ConfirmDialog, EmptyState } from '../../ui';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { useDeletePlaylistMutation, useMovePlaylistTrackMutation, usePlaylistQuery, usePlaylistTracksQuery, useRemovePlaylistTrackMutation } from '../../queries/playlists';
 import { PlaylistFormDialog } from './PlaylistFormDialog';
 import { AddMusicDialog } from './AddMusicDialog';
-import { useCanEditActiveTenant } from '../../hooks/useCanEdit';
+import { canEdit as canEditLibrary } from '../../domain/permissions';
+import { useLibraryAccess } from '../../hooks/useLibraryAccess';
 
 export function PlaylistDetailPage() {
 	const { t } = useTranslation();
@@ -30,7 +32,7 @@ export function PlaylistDetailPage() {
 	const move = useMovePlaylistTrackMutation(playlistId);
 	const deletePlaylist = useDeletePlaylistMutation(playlistId);
 	const playTracks = usePlayerStore((state) => state.playTracks);
-	const canEdit = useCanEditActiveTenant();
+	const canEdit = canEditLibrary(useLibraryAccess());
 	const [editOpen, setEditOpen] = useState(false);
 	const [addOpen, setAddOpen] = useState(false);
 	const [deleteOpen, setDeleteOpen] = useState(false);
@@ -51,15 +53,13 @@ export function PlaylistDetailPage() {
 	return (
 		<Stack spacing={{ xs: 2.5, md: 4 }}>
 			<BackButton fallback="/playlists" />
-			<QueryState isPending={playlist.isPending} isError={playlist.isError} error={playlist.error} data={playlist.data} loading={<TrackListSkeleton rows={2} />} onRetry={() => void playlist.refetch()}>
+			<QueryState isPending={playlist.isPending} isError={playlist.isError} data={playlist.data} loading={<TrackListSkeleton rows={2} />} onRetry={() => void playlist.refetch()}>
 				{(detail) => (
 					<MediaHero
-						accentSeed={detail.id}
-						accentKind="playlist"
-						artwork={<PlaylistArtwork id={detail.id} name={detail.name} size={132} mobileSize={96} />}
+						artwork={<PlaylistArtwork name={detail.name} size={132} mobileSize={96} />}
 						title={detail.name}
 						description={detail.description}
-						meta={`${t('playlists_track_count', { count: detail.trackCount })} · ${t('playlist_detail_total_duration', { duration: formatDuration(detail.totalDurationMs) })}`}
+						meta={`${t('songs_count', { count: detail.trackCount })} · ${t('playlist_detail_total_duration', { duration: formatDuration(detail.totalDurationMs) })}`}
 						actions={(
 							<>
 								<Button variant="contained" startIcon={<PlayArrowRoundedIcon />} disabled={playableTracks.length === 0} onClick={() => playTracks(playableTracks)}>{t('playlist_detail_play')}</Button>
@@ -71,10 +71,9 @@ export function PlaylistDetailPage() {
 					/>
 				)}
 			</QueryState>
-			<QueryState isPending={tracks.isPending} isError={tracks.isError} error={tracks.error} data={items} loading={<TrackListSkeleton rows={7} />} empty={items.length === 0} emptyState={<Alert severity="info">{t('playlist_detail_empty')}</Alert>} onRetry={() => void tracks.refetch()}>
+			<QueryState isPending={tracks.isPending} isError={tracks.isError} data={items} loading={<TrackListSkeleton rows={7} />} empty={items.length === 0} emptyState={<EmptyState message={t('playlist_detail_empty')} />} onRetry={() => void tracks.refetch()}>
 				{(list) => (
 					<Box>
-						{canEdit ? <Typography variant="body2" color="text.secondary" sx={{ mb: 1, display: { xs: 'none', sm: 'block' } }}>{t('playlist_reorder_hint')}</Typography> : null}
 						<List disablePadding>
 							{list.map((item, index) => (
 								<Box key={item.trackId}>
@@ -93,7 +92,7 @@ export function PlaylistDetailPage() {
 											setOverTrackId(null);
 										}}
 										sx={{
-											borderRadius: 3,
+											borderRadius: 0.5,
 											bgcolor: dragTrackId === item.trackId ? 'action.selected' : overTrackId === item.trackId && dragTrackId !== item.trackId ? 'action.hover' : undefined,
 											boxShadow: overTrackId === item.trackId && dragTrackId !== item.trackId ? 'inset 0 2px 0 var(--rl-accent)' : 'none',
 											opacity: dragTrackId === item.trackId ? 0.58 : 1,
@@ -107,7 +106,7 @@ export function PlaylistDetailPage() {
 									>
 										<ListItemButton onClick={() => playTracks(playableTracks, index)} sx={{ py: { xs: 1, sm: 1.5 }, pr: { xs: 6, sm: 8 }, alignItems: 'center' }}>
 											{canEdit ? <DragIndicatorRoundedIcon color="disabled" sx={{ mr: 1, cursor: 'grab', opacity: { xs: 0.72, sm: 0 }, transition: 'opacity 130ms ease', '@media (hover: none)': { opacity: 0.72 }, '.MuiListItem-root:hover &, .MuiListItem-root:focus-within &': { opacity: 0.72 } }} /> : null}
-											<CoverArt url={item.track.coverUrl} title={item.track.title} seed={item.track.id} size={46} />
+											<CoverArt track={item.track} size={46} />
 											<ListItemText
 												sx={{ ml: 1.5, minWidth: 0 }}
 												primary={item.track.title}
@@ -124,16 +123,16 @@ export function PlaylistDetailPage() {
 					</Box>
 				)}
 			</QueryState>
-			{playlist.data ? <PlaylistFormDialog playlist={playlist.data} open={editOpen} onClose={() => setEditOpen(false)} /> : null}
+			{playlist.data ? <PlaylistFormDialog playlist={playlist.data} open={editOpen} onOpenChange={setEditOpen} /> : null}
 			<AddMusicDialog playlistId={playlistId} existingTrackIds={trackIds} open={addOpen} onClose={() => setAddOpen(false)} />
-			<Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)}>
-				<DialogTitle>{t('playlist_edit_delete_confirm')}</DialogTitle>
-				<DialogContent><Typography color="text.secondary">{t('playlist_edit_delete_confirm_body')}</Typography></DialogContent>
-				<DialogActions>
-					<Button onClick={() => setDeleteOpen(false)}>{t('playlist_edit_delete_no')}</Button>
-					<Button color="error" variant="contained" disabled={deletePlaylist.isPending} onClick={() => void deletePlaylist.mutateAsync().then(() => navigate('/playlists'))}>{t('playlist_edit_delete_yes')}</Button>
-				</DialogActions>
-			</Dialog>
+			<ConfirmDialog
+				open={deleteOpen}
+				onOpenChange={setDeleteOpen}
+				title={t('playlist_edit_delete_confirm')}
+				confirmLabel={t('action_delete')}
+				pending={deletePlaylist.isPending}
+				onConfirm={() => void deletePlaylist.mutateAsync().then(() => navigate('/playlists'))}
+			/>
 		</Stack>
 	);
 }

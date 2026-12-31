@@ -1,0 +1,67 @@
+.songs {
+	--ui-sticky-top: calc(var(--shell-top, 0px) + 60px);
+}
+
+.songs:has([data-letter-index]) {
+	padding-right: var(--ui-space-3);
+}
+
+.toolbar {
+	position: sticky;
+	top: var(--shell-top, 0);
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	gap: var(--ui-space-2);
+	height: 60px;
+	background: var(--ui-page);
+}
+
+.filter {
+	flex: 1;
+	min-width: 0;
+}
+
+.count {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.artistLink {
+	position: relative;
+	z-index: 1;
+	color: inherit;
+	text-decoration: none;
+}
+
+.artistLink:hover {
+	color: var(--ui-text);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.artistLink:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: -1px;
+}
+
+@media (min-width: 640px) {
+	.filter {
+		flex: 0 1 280px;
+		order: 1;
+	}
+
+	.count {
+		position: static;
+		width: auto;
+		height: auto;
+		margin: 0 auto 0 var(--ui-space-2);
+		clip-path: none;
+		color: var(--ui-muted);
+		font-variant-numeric: tabular-nums;
+	}
+}

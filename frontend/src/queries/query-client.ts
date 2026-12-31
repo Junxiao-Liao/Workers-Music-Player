@@ -1,9 +1,10 @@
 import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { del, get, set } from 'idb-keyval';
-import { isAuthError } from '../api/client';
+import { isApiError, isAuthError } from '../api/client';
 import { clearSessionSnapshot, isSessionSnapshot, readSessionSnapshot, sessionQueryKey, writeSessionSnapshot } from './session-snapshot';
 
+const libraryIndependentKeys: ReadonlySet<unknown> = new Set([sessionQueryKey, 'tracks']);
 const cacheDurationMs = 1000 * 60 * 60 * 24 * 7;
 
 type InfiniteQueryData = {
@@ -53,12 +54,17 @@ const indexedDbStorage = {
 	}
 };
 
+const lostLibraryAccess = (error: unknown) => isApiError(error) && error.code === 'no_active_tenant';
+
+const maxRetries = 3;
+
 export const queryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
 			staleTime: 30_000,
 			gcTime: cacheDurationMs,
-			refetchOnWindowFocus: false
+			refetchOnWindowFocus: false,
+			retry: (failures, error) => !lostLibraryAccess(error) && failures < maxRetries
 		}
 	}
 });
@@ -73,14 +79,31 @@ const persistedSession = readSessionSnapshot();
 
 if (persistedSession) queryClient.setQueryData([sessionQueryKey], persistedSession, { updatedAt: 0 });
 
+let activeLibraryId: string | null | undefined = persistedSession?.activeTenantId;
+
+function followActiveLibrary(nextLibraryId: string | null) {
+	const switched = activeLibraryId !== undefined && activeLibraryId !== nextLibraryId;
+	activeLibraryId = nextLibraryId;
+	if (switched) void queryClient.resetQueries({ predicate: ({ queryKey }) => !libraryIndependentKeys.has(queryKey[0]) });
+}
+
 queryClient.getQueryCache().subscribe((event) => {
-	if (event.query.queryKey[0] !== sessionQueryKey) return;
+	if (event.query.queryKey[0] !== sessionQueryKey) {
+		if (event.type === 'updated' && event.action.type === 'error' && lostLibraryAccess(event.action.error)) {
+			void queryClient.invalidateQueries({ queryKey: [sessionQueryKey] });
+		}
+		return;
+	}
 	if (event.type === 'removed') {
+		activeLibraryId = undefined;
 		clearSessionSnapshot();
 		return;
 	}
 	if (event.type !== 'updated') return;
-	if (event.action.type === 'success' && isSessionSnapshot(event.query.state.data)) writeSessionSnapshot(event.query.state.data);
+	if (event.action.type === 'success' && isSessionSnapshot(event.query.state.data)) {
+		writeSessionSnapshot(event.query.state.data);
+		followActiveLibrary(event.query.state.data.activeTenantId);
+	}
 	if (event.action.type === 'error' && isAuthError(event.action.error)) clearSessionSnapshot();
 });
 
@@ -89,7 +112,7 @@ export const clearPersistedQueryCache = () => libraryCachePersister.removeClient
 export const queryPersistence = {
 	persister: libraryCachePersister,
 	maxAge: cacheDurationMs,
-	buster: 'library-cache-v2',
+	buster: 'library-cache-v4',
 	dehydrateOptions: {
 		serializeData: serializePageParams,
 		shouldDehydrateQuery: (query: Parameters<typeof defaultShouldDehydrateQuery>[0]) => query.meta?.['persist'] === 'library' && query.state.data !== undefined

@@ -28,13 +28,16 @@ export type PlayerStore = {
 	playTracks(tracks: TrackDto[], startIndex?: number, startPositionMs?: number): void;
 	setQueue(tracks: TrackDto[], startIndex?: number, autoplay?: boolean, startPositionMs?: number): void;
 	enqueueTracks(tracks: TrackDto[], position?: 'next' | 'end'): void;
+	insertTrack(track: TrackDto, index: number): void;
 	playItem(itemId: string): void;
 	removeItem(itemId: string): void;
+	removeTracks(trackIds: readonly string[]): void;
 	moveItem(itemId: string, targetIndex: number): void;
 	clearQueue(): void;
 	play(): void;
 	pause(): void;
 	togglePlay(): void;
+	resumeAt(positionMs: number): void;
 	next(userInitiated?: boolean): void;
 	previous(): void;
 	seek(positionMs: number): void;
@@ -129,6 +132,16 @@ export const usePlayerStore = create<PlayerStore>()(
 					scheduleServerSync();
 				},
 
+				insertTrack: (track, index) => {
+					markLocalQueueControl();
+					const queue = [...get().queue];
+					queue.splice(index, 0, ...makeItems([track]));
+					set({ queue });
+					if (!get().currentItemId) transitionTo(0, false);
+					refreshNextPreparation();
+					scheduleServerSync();
+				},
+
 				playItem: (itemId) => {
 					const index = get().queue.findIndex((item) => item.id === itemId);
 					if (index >= 0) transitionTo(index, true);
@@ -154,6 +167,14 @@ export const usePlayerStore = create<PlayerStore>()(
 						transitionTo(Math.min(index, queue.length - 1), state.status === 'playing');
 					}
 					scheduleServerSync();
+				},
+
+				removeTracks: (trackIds) => {
+					const removed = new Set(trackIds);
+					const { queue, currentItemId, removeItem } = get();
+					const doomed = queue.filter((item) => removed.has(item.track.id));
+					doomed.filter((item) => item.id !== currentItemId).forEach((item) => removeItem(item.id));
+					doomed.filter((item) => item.id === currentItemId).forEach((item) => removeItem(item.id));
 				},
 
 				moveItem: (itemId, targetIndex) => {
@@ -196,6 +217,12 @@ export const usePlayerStore = create<PlayerStore>()(
 					else get().play();
 				},
 
+				resumeAt: (positionMs) => {
+					if (audioElement && audioElement.readyState > HTMLMediaElement.HAVE_NOTHING) get().seek(positionMs);
+					else set({ positionMs, pendingSeekMs: positionMs });
+					get().play();
+				},
+
 				next: (userInitiated = true) => {
 					advance(1, userInitiated);
 				},
@@ -211,7 +238,7 @@ export const usePlayerStore = create<PlayerStore>()(
 				seek: (positionMs) => {
 					if (!audioElement) return;
 					const item = getCurrentItem();
-					if (item) {
+					if (item && !audioElement.paused) {
 						telemetry.bufferEvent(item.track, 'progress', audioElement.currentTime * 1000);
 						void telemetry.flush();
 					}

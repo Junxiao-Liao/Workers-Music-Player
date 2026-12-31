@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
+import { usePlayerStore } from '../stores/player/player-store';
 import { api, parseApiResponse } from '../api/client';
 
 export type AdminUsersPage = InferResponseType<typeof api.admin.users.$get, 200>;
@@ -128,7 +129,10 @@ export function useAdminBulkDeleteTracksMutation() {
 	return useMutation({
 		mutationFn: (trackIds: string[]) =>
 			api.admin.tracks['bulk-delete'].$post({ json: { trackIds } }).then((response) => parseApiResponse(response)),
-		onSuccess: invalidate
+		onSuccess: (_result, trackIds) => {
+			usePlayerStore.getState().removeTracks(trackIds);
+			invalidate();
+		}
 	});
 }
 

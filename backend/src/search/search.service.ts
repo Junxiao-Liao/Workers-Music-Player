@@ -25,19 +25,18 @@ export function createSearchService(deps: {
 					q: query.q,
 					includePending: false,
 					sort: 'title:asc',
-					limit: query.limit,
-					offset: 0
+					limit: query.limit
 				}),
-				deps.artistsRepository.listArtists({ tenantId, q: query.q }),
-				deps.playlistsRepository.listPlaylists({ tenantId, q: query.q })
+				deps.artistsRepository.listArtists({ tenantId, q: query.q, limit: query.limit }),
+				deps.playlistsRepository.listPlaylists({ tenantId, q: query.q, limit: query.limit })
 			]);
 
 			return {
 				tracks: tracks.items,
-				artists: artists.items.slice(0, query.limit),
-				playlists: playlists.items
-					.slice(0, query.limit)
-					.map((playlist) => toPlaylistDto(playlist.row, playlist.trackCount, playlist.totalDurationMs))
+				artists: artists.items,
+				playlists: playlists.items.map((playlist) =>
+					toPlaylistDto(playlist.row, playlist.trackCount, playlist.totalDurationMs)
+				)
 			};
 		}
 	};

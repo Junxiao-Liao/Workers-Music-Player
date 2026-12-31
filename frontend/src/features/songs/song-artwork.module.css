@@ -1,0 +1,49 @@
+.frame {
+	position: relative;
+	display: block;
+	flex-shrink: 0;
+}
+
+.mark,
+.action {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	border-radius: var(--ui-radius-sm);
+	background: rgb(14 15 16 / 72%);
+}
+
+.frame:has([data-initial]) > :is(.mark, .action) {
+	background: #26282a;
+}
+
+.mark {
+	--ui-accent-mark: var(--ui-accent);
+}
+
+.action {
+	color: #e8e6e1;
+	opacity: 0;
+}
+
+.frame[data-fill] > .mark,
+.frame[data-fill] > .action {
+	inset: auto var(--ui-space-2) var(--ui-space-2) auto;
+	width: 36px;
+	height: 36px;
+	border-radius: var(--ui-radius-md);
+	background: rgb(14 15 16 / 88%);
+}
+
+@media (hover: hover) {
+	[data-song]:hover .action,
+	[role='row']:hover .action {
+		opacity: 1;
+	}
+
+	[data-song]:hover .mark,
+	[role='row']:hover .mark {
+		opacity: 0;
+	}
+}

@@ -1,0 +1,195 @@
+.button,
+.iconButton {
+	box-sizing: border-box;
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	border: 1px solid transparent;
+	border-radius: var(--ui-radius-md);
+	background: transparent;
+	color: var(--ui-text);
+	font-family: var(--ui-font-sans);
+	font-size: var(--ui-text-md);
+	font-weight: 500;
+	line-height: 1;
+	letter-spacing: 0;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		background-color var(--ui-fast) linear,
+		border-color var(--ui-fast) linear,
+		color var(--ui-fast) linear;
+}
+
+.button {
+	position: relative;
+	gap: var(--ui-space-2);
+	min-height: var(--ui-control);
+	padding: 0 var(--ui-space-4);
+}
+
+.button:has(> svg:first-child) {
+	padding-left: var(--ui-space-3);
+}
+
+.button:has(> svg:last-child) {
+	padding-right: var(--ui-space-3);
+}
+
+.small {
+	min-height: var(--ui-control-sm);
+	padding: 0 var(--ui-space-3);
+	font-size: var(--ui-text-sm);
+}
+
+.wide {
+	width: 100%;
+}
+
+.button:focus-visible,
+.iconButton:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: 2px;
+}
+
+.button:active,
+.iconButton:active,
+.iconButton[data-popup-open] {
+	background: var(--ui-active);
+}
+
+.primary {
+	background: var(--ui-accent);
+	color: var(--ui-on-accent);
+	font-weight: 600;
+}
+
+.primary:active {
+	background: var(--ui-accent-hover);
+}
+
+.secondary {
+	border-color: var(--ui-line-control);
+}
+
+.danger {
+	border-color: currentColor;
+	color: var(--ui-danger);
+}
+
+.dangerSolid {
+	background: var(--ui-danger);
+	color: var(--ui-on-danger);
+	font-weight: 600;
+}
+
+.dangerSolid:active {
+	background: var(--ui-danger);
+}
+
+@media (hover: hover) {
+	.button:hover,
+	.iconButton:hover {
+		background: var(--ui-hover);
+	}
+
+	.primary:hover {
+		background: var(--ui-accent-hover);
+	}
+
+	.dangerSolid:hover {
+		background: color-mix(in srgb, var(--ui-danger) 88%, var(--ui-text));
+	}
+}
+
+.button[data-disabled],
+.iconButton[data-disabled] {
+	opacity: 0.42;
+	cursor: default;
+	pointer-events: none;
+}
+
+.button[data-pending] {
+	opacity: 1;
+	color: transparent;
+}
+
+.spinner {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+}
+
+.spinner::before {
+	content: '';
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--ui-line-control);
+	border-top-color: var(--ui-text);
+	border-radius: 50%;
+	animation: turn 700ms linear infinite;
+}
+
+.primary .spinner::before {
+	border-color: rgb(26 18 0 / 30%);
+	border-top-color: var(--ui-on-accent);
+}
+
+.dangerSolid .spinner::before {
+	border-color: color-mix(in srgb, var(--ui-on-danger) 35%, transparent);
+	border-top-color: var(--ui-on-danger);
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+.iconButton {
+	width: var(--ui-control);
+	height: var(--ui-control);
+	padding: 0;
+	color: var(--ui-muted);
+}
+
+.iconButton.small {
+	width: var(--ui-control-sm);
+	height: var(--ui-control-sm);
+	min-height: 0;
+	padding: 0;
+}
+
+.iconButton.large {
+	width: 52px;
+	height: 52px;
+}
+
+.iconButton.primary {
+	color: var(--ui-on-accent);
+}
+
+.iconButton.secondary {
+	color: var(--ui-text);
+}
+
+.iconButton[aria-pressed='true'] {
+	background: var(--ui-active);
+	color: var(--ui-text);
+}
+
+.button[aria-pressed='true'] {
+	background: var(--ui-active);
+}
+
+@media (hover: hover) {
+	.iconButton:not(.primary, [aria-pressed='true']):hover {
+		color: var(--ui-text);
+	}
+}

@@ -1,114 +1,55 @@
-import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
-import LibraryMusicRoundedIcon from '@mui/icons-material/LibraryMusicRounded';
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import UploadRoundedIcon from '@mui/icons-material/UploadRounded';
-import { alphaCss } from '../../theme/color-mix';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router';
+import type { HomeDto } from '../../api/client';
 import { QueryState } from '../../components/QueryState';
-import { CardRailSkeleton } from '../../components/skeletons';
-import { formatDuration } from '../../components/player/format';
 import { useHomeQuery } from '../../queries/home';
-import { useSessionQuery } from '../../queries/session';
-import { TrackRail } from './TrackRail';
-import { PlaylistRail } from './PlaylistRail';
+import { EmptyState } from '../../ui';
+import page from '../../styles/page.module.css';
+import { AddMusicLink } from '../songs/AddMusicLink';
+import { ContinueListening } from './ContinueListening';
+import { PageSection } from '../../components/PageSection';
+import { PlaylistLinks } from './PlaylistLinks';
+import { SongTiles } from './SongTiles';
+
+const shown = { resumes: 6, songs: 12, playlists: 6 };
+
+function HomeSections({ home }: { home: HomeDto }) {
+	const { t } = useTranslation();
+	return (
+		<>
+			{home.continueListening.length > 0 ? (
+				<PageSection title={t('home_continue_listening')}>
+					<ContinueListening entries={home.continueListening.slice(0, shown.resumes)} />
+				</PageSection>
+			) : null}
+			{home.recentlyAdded.length > 0 ? (
+				<PageSection title={t('settings_sort_recent')} to="/library?sort=createdAt:desc">
+					<SongTiles songs={home.recentlyAdded} />
+				</PageSection>
+			) : null}
+			{home.playlists.length > 0 ? (
+				<PageSection title={t('nav_playlists')} to="/playlists">
+					<PlaylistLinks playlists={home.playlists.slice(0, shown.playlists)} />
+				</PageSection>
+			) : null}
+		</>
+	);
+}
 
 export function HomePage() {
 	const { t } = useTranslation();
-	const query = useHomeQuery(8);
-	const session = useSessionQuery();
-	const hour = new Date().getHours();
-	const greetingKey = hour < 12 ? 'home_greeting_morning' : hour < 18 ? 'home_greeting_afternoon' : 'home_greeting_evening';
-	const activeTenant = session.data?.tenants.find((tenant) => tenant.tenantId === session.data.activeTenantId);
-	const canEdit = Boolean(session.data?.user.isAdmin || activeTenant?.role === 'owner' || activeTenant?.role === 'member');
-	const empty = query.data
-		? query.data.continueListening.length + query.data.recentlyPlayed.length + query.data.recentlyAdded.length + query.data.playlists.length === 0
-		: false;
-
+	const query = useHomeQuery(shown.songs);
+	const empty = [query.data?.continueListening, query.data?.recentlyAdded, query.data?.playlists].every((items) => !items?.length);
 	return (
-		<Stack spacing={{ xs: 3, md: 5 }}>
-			<Paper
-				elevation={0}
-				sx={(theme) => ({
-					position: 'relative',
-					overflow: 'hidden',
-					borderRadius: { xs: '22px', md: '28px' },
-					p: { xs: 2.5, md: 4 },
-					border: '1px solid var(--rl-hairline)',
-					bgcolor: alphaCss(theme.vars.palette.background.paper, 0.78),
-					backgroundImage: 'radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--rl-accent) 9%, transparent) 0%, transparent 32rem)'
-				})}
-			>
-				<Typography variant="overline" color="primary" sx={{ fontWeight: 800, letterSpacing: '0.11em' }}>
-					{t(greetingKey)}{session.data?.user.username ? `, ${session.data.user.username}` : ''}
-				</Typography>
-				<Typography variant="h4" sx={{ mt: 0.5 }}>{t('nav_home')}</Typography>
-				<Typography color="text.secondary" sx={{ mt: 1, maxWidth: 620 }}>
-					{t('home_hero_subtitle')}
-				</Typography>
-				<Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 2.5 }}>
-					<Button component={RouterLink} to="/library" variant="contained" startIcon={<LibraryMusicRoundedIcon />}>
-						{t('home_open_library')}
-					</Button>
-					<Button component={RouterLink} to="/search" variant="outlined" startIcon={<SearchRoundedIcon />}>
-						{t('search_title')}
-					</Button>
-					{canEdit ? (
-						<Button component={RouterLink} to="/upload" startIcon={<UploadRoundedIcon />}>
-							{t('home_upload_shortcut')}
-						</Button>
-					) : null}
-				</Stack>
-			</Paper>
+		<div className={page.page}>
+			<h1 className={page.hidden}>{t('nav_home')}</h1>
 			<QueryState
-				isPending={query.isPending}
-				isError={query.isError}
-				error={query.error}
-				data={query.data}
-				loading={<CardRailSkeleton cards={5} />}
+				{...query}
 				empty={empty}
-				emptyState={
-					<Alert severity="info" action={canEdit ? <Button component={RouterLink} to="/upload">Upload music</Button> : undefined}>
-						Your listening surface appears here once your workspace has music.
-					</Alert>
-				}
+				emptyState={<EmptyState message={t('songs_empty')} action={<AddMusicLink primary />} />}
 				onRetry={() => void query.refetch()}
 			>
-				{(home) => (
-					<Stack spacing={{ xs: 3.5, md: 5 }}>
-						{home.continueListening.length > 0 ? (
-							<Box component="section">
-								<Typography variant="h6" sx={{ mb: 1.5 }}>Continue listening</Typography>
-								<TrackRail
-									items={home.continueListening.map((entry) => ({
-										track: entry.track,
-										positionMs: entry.lastPositionMs,
-										subtitle: `Resume at ${formatDuration(entry.lastPositionMs)}`
-									}))}
-								/>
-							</Box>
-						) : null}
-						{home.recentlyPlayed.length > 0 ? (
-							<Box component="section">
-								<Typography variant="h6" sx={{ mb: 1.5 }}>Recently played</Typography>
-								<TrackRail items={home.recentlyPlayed.map((entry) => ({ track: entry.track }))} />
-							</Box>
-						) : null}
-						{home.recentlyAdded.length > 0 ? (
-							<Box component="section">
-								<Typography variant="h6" sx={{ mb: 1.5 }}>Recently added</Typography>
-								<TrackRail items={home.recentlyAdded.map((track) => ({ track }))} />
-							</Box>
-						) : null}
-						{home.playlists.length > 0 ? (
-							<Box component="section">
-								<Typography variant="h6" sx={{ mb: 1.5 }}>{t('nav_playlists')}</Typography>
-								<PlaylistRail playlists={home.playlists} />
-							</Box>
-						) : null}
-					</Stack>
-				)}
+				{(home) => <HomeSections home={home} />}
 			</QueryState>
-		</Stack>
+		</div>
 	);
 }

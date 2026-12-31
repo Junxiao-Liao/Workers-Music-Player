@@ -1,23 +1,27 @@
 import type { PropsWithChildren } from 'react';
-import { CssBaseline, InitColorSchemeScript } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
+import { Outlet } from 'react-router';
 import { theme } from './theme';
-import { modeStorageManager } from './mode-storage';
+import { modeStorageManager, muiModeKey } from './mode-storage';
 
 export function AppThemeProvider({ children }: PropsWithChildren) {
 	return (
-		<>
-			<InitColorSchemeScript defaultMode="system" modeStorageKey="r-listener-mui-mode" />
-			<ThemeProvider
-				theme={theme}
-				defaultMode="system"
-				modeStorageKey="r-listener-mui-mode"
-				storageManager={modeStorageManager}
-				disableTransitionOnChange
-			>
-				<CssBaseline enableColorScheme />
-				{children}
-			</ThemeProvider>
-		</>
+		<ThemeProvider
+			theme={theme}
+			defaultMode="system"
+			modeStorageKey={muiModeKey}
+			storageManager={modeStorageManager}
+			disableTransitionOnChange
+		>
+			{children}
+		</ThemeProvider>
+	);
+}
+
+export function MaterialRoutes() {
+	return (
+		<AppThemeProvider>
+			<Outlet />
+		</AppThemeProvider>
 	);
 }

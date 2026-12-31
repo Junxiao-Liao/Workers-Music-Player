@@ -1,0 +1,17 @@
+.avatar {
+	display: inline-grid;
+	place-items: center;
+	flex-shrink: 0;
+	overflow: hidden;
+	border-radius: var(--ui-radius-md);
+	background: var(--ui-active);
+	color: var(--ui-text);
+	font-family: var(--ui-font-sans);
+	font-weight: 600;
+	line-height: 1;
+	user-select: none;
+}
+
+.avatar::before {
+	content: attr(data-initials);
+}

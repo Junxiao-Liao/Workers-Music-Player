@@ -1,8 +1,8 @@
 import type { Db } from '../db';
 import type { Id } from '../shared/shared.type';
 import { createId } from '../shared/id';
-import { apiError, validationError } from '../http/api-error';
-import { decodeBase64Cursor, encodeBase64Cursor } from '../shared/cursor';
+import { apiError } from '../http/api-error';
+import { decodeTrackCursor, encodeTrackCursor } from './track-cursor';
 import type { CreateTrackInput, FinalizeTrackInput, LyricsInput, TrackQuery, UpdateTrackInput } from './tracks.dto';
 import type { TracksRepository } from './tracks.repository';
 import { createTracksRepository } from './tracks.repository';
@@ -161,21 +161,18 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 				throw apiError(403, 'insufficient_role', 'Editor role required to view pending uploads.');
 			}
 
-			const offset = input.query.cursor ? decodeTrackOffset(input.query.cursor, input.query) : 0;
 			const page = await deps.tracksRepository.listTracks({
 				tenantId: input.tenantId,
 				q: input.query.q || undefined,
 				includePending: input.query.includePending,
 				sort: input.query.sort,
 				limit: input.query.limit,
-				offset
+				after: input.query.cursor ? decodeTrackCursor(input.query.cursor, input.query) : undefined
 			});
 
 			return {
 				items: page.items,
-				nextCursor: page.hasMore
-					? encodeTrackCursor(input.query, offset + input.query.limit)
-					: null
+				nextCursor: page.next ? encodeTrackCursor(input.query, page.next) : null
 			};
 		},
 
@@ -357,47 +354,6 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 			return { type: 'full', object, totalSize };
 		}
 	};
-}
-
-type TrackCursorPayload = {
-	v: 1;
-	q: string | null;
-	includePending: boolean;
-	sort: TrackQuery['sort'];
-	offset: number;
-};
-
-function encodeTrackCursor(query: TrackQuery, offset: number): string {
-	return encodeBase64Cursor({
-		v: 1,
-		q: query.q ?? null,
-		includePending: query.includePending,
-		sort: query.sort,
-		offset
-	} satisfies TrackCursorPayload);
-}
-
-function decodeTrackOffset(cursor: string, query: TrackQuery): number {
-	let payload: TrackCursorPayload;
-	try {
-		payload = decodeBase64Cursor<TrackCursorPayload>(cursor);
-	} catch {
-		throw validationError({ cursor: 'Invalid cursor.' });
-	}
-
-	const matchesQuery =
-		payload.v === 1 &&
-		payload.q === (query.q ?? null) &&
-		payload.includePending === query.includePending &&
-		payload.sort === query.sort &&
-		Number.isInteger(payload.offset) &&
-		payload.offset >= 0;
-
-	if (!matchesQuery) {
-		throw validationError({ cursor: 'Invalid cursor.' });
-	}
-
-	return payload.offset;
 }
 
 export function createTracksServiceForDb(db: Db, r2: R2Bucket): TracksService {

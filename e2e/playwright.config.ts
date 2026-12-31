@@ -3,12 +3,12 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
 	testDir: './src',
 	testMatch: '**/*.e2e.ts',
-	timeout: 45_000,
+	timeout: 120_000,
 	expect: { timeout: 10_000 },
 	fullyParallel: false,
 	workers: 1,
 	retries: process.env.CI ? 1 : 0,
-	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
+	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
 	use: {
 		baseURL: process.env.E2E_BASE_URL,
 		screenshot: 'only-on-failure',

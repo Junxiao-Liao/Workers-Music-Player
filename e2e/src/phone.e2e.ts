@@ -1,0 +1,42 @@
+import { expect, test, type Page } from '@playwright/test';
+import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
+
+async function expectInsideViewport(page: Page) {
+	const { content, viewport } = await page.evaluate(() => ({
+		content: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+		viewport: window.innerWidth
+	}));
+	expect(content).toBeLessThanOrEqual(viewport);
+}
+
+for (const width of [320, 390]) {
+	test.describe(`phone ${width}px wide`, () => {
+		test.use({ viewport: { width, height: 740 }, isMobile: true, hasTouch: true });
+
+		test('Home and Songs fit the screen and a tapped song plays', async ({ page }) => {
+			await authenticatePage(page, 'member');
+			await page.request.delete(apiUrl('/api/queue'));
+			const stamp = Date.now();
+			const [latin, chinese] = await uploadTracks(page.request, [
+				{ title: `An unusually long song title that never seems to reach its end ${stamp}`, artist: 'An orchestra with an equally long name', album: `Phone Latin ${stamp}`, seconds: 20 },
+				{ title: `一首名字特别特别长的歌曲用来检查手机屏幕上的排版${stamp}`, artist: '万能青年旅店', album: `Phone Chinese ${stamp}`, seconds: 20 }
+			]);
+
+			await page.goto('/');
+			await expect(page.getByText(latin!.title).first()).toBeVisible();
+			await expectInsideViewport(page);
+
+			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Songs' }).tap();
+			await expect(page).toHaveURL(/\/library/);
+			await expect(page.getByRole('button', { name: chinese!.title })).toBeVisible();
+			await expectInsideViewport(page);
+
+			await page.getByRole('button', { name: chinese!.title }).tap();
+			const player = page.getByRole('region', { name: 'Player' });
+			await expect(player.getByText(chinese!.title)).toBeVisible();
+			await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeInViewport({ ratio: 1 });
+			await expect(page.locator('audio')).toHaveJSProperty('paused', false);
+			await expectInsideViewport(page);
+		});
+	});
+}

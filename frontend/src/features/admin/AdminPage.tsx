@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, List, ListItem, ListItemText, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, List, ListItem, ListItemText, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
 import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
 import { useTranslation } from 'react-i18next';
+import { errorKeyOf } from '../../domain/error-key';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { QueryState } from '../../components/QueryState';
 import { TrackListSkeleton } from '../../components/skeletons';
@@ -74,36 +75,39 @@ export function AdminPage() {
 					fontVariantNumeric: 'tabular-nums',
 					fontSize: '0.72rem'
 				},
-				'& .MuiTab-root': { minHeight: 40, py: 0.75 },
-				'& .MuiChip-root': { height: 20 }
+				'& .MuiTab-root': { minHeight: 40, py: 0.75 }
 			}}
 		>
 			<Box sx={{ display: 'flex', gap: 2, alignItems: { xs: 'stretch', md: 'center' }, flexDirection: { xs: 'column', md: 'row' } }}>
-				<Box sx={{ flex: 1 }}><Typography variant="h4">{t('admin_dashboard_title')}</Typography></Box>
+				<Box sx={{ flex: 1 }}><Typography variant="h4" component="h1">{t('admin_dashboard_title')}</Typography></Box>
 				<TextField label={t('admin_search')} value={filter} onChange={(event) => setFilter(event.target.value)} sx={{ width: { xs: '100%', md: 320 } }} />
 			</Box>
-			{error ? <Alert severity="error">{error.message}</Alert> : null}
+			{error ? <Alert severity="error">{t(errorKeyOf(error))}</Alert> : null}
 			<Tabs value={tab} onChange={(_, value) => setTab(value)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
 				<Tab label={t('admin_users')} />
 				<Tab label={t('admin_tenants')} />
-				<Tab label={t('admin_tracks')} />
+				<Tab label={t('songs_title')} />
 			</Tabs>
-			{tab === 0 ? <Button variant="contained" sx={{ alignSelf: 'flex-start' }} onClick={() => setCreateUserOpen(true)}>Create user</Button> : null}
+			{tab === 0 ? <Button variant="contained" sx={{ alignSelf: 'flex-start' }} onClick={() => setCreateUserOpen(true)}>{t('admin_create_user')}</Button> : null}
 			{tab === 1 ? <Button variant="contained" sx={{ alignSelf: 'flex-start' }} onClick={() => setCreateTenantOpen(true)}>{t('admin_create_tenant')}</Button> : null}
 			{tab === 2 && selectedTracks.size > 0 ? (
 				<Button color="error" variant="contained" sx={{ alignSelf: 'flex-start' }} disabled={bulkDeleteTracks.isPending} onClick={() => setConfirmTrackDelete(true)}>
 					{t('admin_tracks_delete')} ({selectedTracks.size})
 				</Button>
 			) : null}
-			<QueryState isPending={activeQuery.isPending} isError={activeQuery.isError} error={activeQuery.error} data={activeQuery.data} loading={<TrackListSkeleton rows={8} />} onRetry={() => void activeQuery.refetch()}>
+			<QueryState isPending={activeQuery.isPending} isError={activeQuery.isError} data={activeQuery.data} loading={<TrackListSkeleton rows={8} />} onRetry={() => void activeQuery.refetch()}>
 				{() => tab === 0 ? (
 					<List>
 						{userItems.map((user) => (
 							<ListItem key={user.id} sx={{ flexDirection: 'row', alignItems: 'center', gap: 1, py: 1.5 }}>
 								<Box sx={{ flex: 1, minWidth: 0 }}>
 									<ListItemText
-										primary={<>{user.username} {user.isAdmin ? <Chip size="small" color="primary" label="admin" /> : null} {!user.isActive ? <Chip size="small" label="inactive" /> : null}</>}
-										secondary={t('admin_user_summary', { count: user.workspaceCount, status: user.isActive ? t('admin_user_status_active') : t('admin_user_status_inactive') })}
+										primary={user.username}
+										secondary={[
+											user.isAdmin ? t('admin_role_admin') : null,
+											t('admin_libraries_count', { count: user.workspaceCount }),
+											user.isActive ? null : t('admin_user_disabled')
+										].filter(Boolean).join(' · ')}
 									/>
 								</Box>
 								<Stack direction="row" sx={{ justifyContent: 'flex-end', flexShrink: 0 }}>
@@ -141,8 +145,14 @@ export function AdminPage() {
 								})} />
 								<ListItemText
 									sx={{ minWidth: 0 }}
-									primary={<>{track.title} {track.isDeleted ? <Chip size="small" color="error" label={t('admin_track_soft_deleted')} /> : null}</>}
-									secondary={`${track.tenantName} · ${track.artists.map((artist) => artist.name).join(', ')} · ${formatDuration(track.durationMs)} · ${Math.round(track.sizeBytes / 1024 / 1024 * 10) / 10} MB`}
+									primary={track.title}
+									secondary={[
+										track.tenantName,
+										track.artists.map((artist) => artist.name).join(', '),
+										formatDuration(track.durationMs),
+										`${Math.round(track.sizeBytes / 1024 / 1024 * 10) / 10} MB`,
+										track.isDeleted ? t('admin_track_soft_deleted') : null
+									].filter(Boolean).join(' · ')}
 								/>
 							</ListItem>
 						))}
@@ -151,12 +161,12 @@ export function AdminPage() {
 			</QueryState>
 			{activeQuery.hasNextPage ? <Button onClick={() => void activeQuery.fetchNextPage()} disabled={activeQuery.isFetchingNextPage}>{t('admin_load_more')}</Button> : null}
 			<Dialog open={createUserOpen} onClose={() => setCreateUserOpen(false)} fullWidth maxWidth="xs">
-				<DialogTitle>Create user</DialogTitle>
+				<DialogTitle>{t('admin_create_user')}</DialogTitle>
 				<DialogContent>
 					<Stack spacing={2} sx={{ pt: 1 }}>
-						<TextField label={t('settings_username')} value={userForm.username} onChange={(event) => setUserForm({ ...userForm, username: event.target.value })} />
-						<TextField label="Password" type="password" value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} />
-						<FormControlLabel control={<Checkbox checked={userForm.isAdmin} onChange={(event) => setUserForm({ ...userForm, isAdmin: event.target.checked })} />} label="Platform admin" />
+						<TextField label={t('auth_username')} value={userForm.username} onChange={(event) => setUserForm({ ...userForm, username: event.target.value })} />
+						<TextField label={t('auth_password')} type="password" value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} />
+						<FormControlLabel control={<Checkbox checked={userForm.isAdmin} onChange={(event) => setUserForm({ ...userForm, isAdmin: event.target.checked })} />} label={t('admin_role_admin')} />
 					</Stack>
 				</DialogContent>
 				<DialogActions>
@@ -187,25 +197,22 @@ export function AdminPage() {
 			</Dialog>
 			<UserEditDialog user={editingUser} open={editingUser !== null} onClose={() => setEditingUser(null)} />
 			<TenantMembersDialog tenant={membersTenant} open={membersTenant !== null} onClose={() => setMembersTenant(null)} />
-			<Dialog open={deleteUserTarget !== null} onClose={() => setDeleteUserTarget(null)}>
-				<DialogTitle>{t('admin_delete_user')}</DialogTitle>
-				<DialogContent><Typography>{t('admin_delete_user_description')}</Typography></DialogContent>
+			<Dialog open={deleteUserTarget !== null} transitionDuration={{ exit: 0 }} onClose={() => setDeleteUserTarget(null)}>
+				<DialogTitle>{t('admin_delete_confirm', { name: deleteUserTarget?.username })}</DialogTitle>
 				<DialogActions>
 					<Button onClick={() => setDeleteUserTarget(null)}>{t('action_cancel')}</Button>
 					<Button color="error" variant="contained" disabled={deleteUser.isPending} onClick={() => { if (deleteUserTarget) void deleteUser.mutateAsync(deleteUserTarget.id).then(() => setDeleteUserTarget(null)); }}>{t('admin_delete_user')}</Button>
 				</DialogActions>
 			</Dialog>
-			<Dialog open={deleteTenantTarget !== null} onClose={() => setDeleteTenantTarget(null)}>
-				<DialogTitle>{t('admin_delete_tenant')}</DialogTitle>
-				<DialogContent><Typography>{t('admin_delete_tenant_description')}</Typography></DialogContent>
+			<Dialog open={deleteTenantTarget !== null} transitionDuration={{ exit: 0 }} onClose={() => setDeleteTenantTarget(null)}>
+				<DialogTitle>{t('admin_delete_confirm', { name: deleteTenantTarget?.name })}</DialogTitle>
 				<DialogActions>
 					<Button onClick={() => setDeleteTenantTarget(null)}>{t('action_cancel')}</Button>
 					<Button color="error" variant="contained" disabled={deleteTenant.isPending} onClick={() => { if (deleteTenantTarget) void deleteTenant.mutateAsync(deleteTenantTarget.id).then(() => setDeleteTenantTarget(null)); }}>{t('admin_delete_tenant')}</Button>
 				</DialogActions>
 			</Dialog>
 			<Dialog open={confirmTrackDelete} onClose={() => setConfirmTrackDelete(false)}>
-				<DialogTitle>{t('admin_tracks_delete_confirm_title')}</DialogTitle>
-				<DialogContent><Typography>{t('admin_tracks_delete_confirm_description', { count: selectedTracks.size, size: selectedTrackSize })}</Typography></DialogContent>
+				<DialogTitle>{t('admin_tracks_delete_confirm', { count: selectedTracks.size, size: selectedTrackSize })}</DialogTitle>
 				<DialogActions>
 					<Button onClick={() => setConfirmTrackDelete(false)}>{t('action_cancel')}</Button>
 					<Button color="error" variant="contained" disabled={bulkDeleteTracks.isPending} onClick={() => void bulkDeleteTracks.mutateAsync(Array.from(selectedTracks)).then(() => { setSelectedTracks(new Set()); setConfirmTrackDelete(false); })}>{t('admin_tracks_delete')}</Button>
@@ -213,7 +220,7 @@ export function AdminPage() {
 			</Dialog>
 			<Dialog open={resetUserId !== null} onClose={() => setResetUserId(null)} fullWidth maxWidth="xs">
 				<DialogTitle>{t('admin_reset_password')}</DialogTitle>
-				<DialogContent><TextField fullWidth type="password" label="New password" value={password} onChange={(event) => setPassword(event.target.value)} sx={{ mt: 1 }} /></DialogContent>
+				<DialogContent><TextField fullWidth type="password" label={t('change_password_new')} value={password} onChange={(event) => setPassword(event.target.value)} sx={{ mt: 1 }} /></DialogContent>
 				<DialogActions>
 					<Button onClick={() => setResetUserId(null)}>{t('action_cancel')}</Button>
 					<Button variant="contained" disabled={!password || resetPassword.isPending} onClick={() => { if (resetUserId) void resetPassword.mutateAsync({ id: resetUserId, newPassword: password }).then(() => setResetUserId(null)); }}>{t('admin_save')}</Button>

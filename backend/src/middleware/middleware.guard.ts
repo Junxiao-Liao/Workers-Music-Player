@@ -1,9 +1,13 @@
 import { getCookie } from 'hono/cookie';
+import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import type { Id } from '../shared/shared.type';
 import { SESSION_COOKIE } from '../auth/session';
 import { setSessionCookie } from '../auth/session.cookie';
 import type { BackendEnv } from '../app.type';
 import { apiError } from '../http/api-error';
+import { canEditLibrary, canManagePeople } from '../tenants/permissions';
+import { isDemoUser } from '../users/demo-user';
 import { getClientIp } from './request-context';
 import { DEMO_API_RATE_LIMIT_MAX } from './rate-limit.service';
 
@@ -52,11 +56,10 @@ export const requireSession = () =>
 		}
 
 		if (!sessionContext.user.isAdmin) {
-			const isDemoUser = sessionContext.user.username === 'demo';
 			const apiLimitResult = await c.var.middlewareService.checkApiRateLimit({
 				userId: sessionContext.user.id,
 				now: new Date(),
-				max: isDemoUser
+				max: isDemoUser(sessionContext.user)
 					? Math.min(DEMO_API_RATE_LIMIT_MAX, positiveInt(c.env.API_RATE_LIMIT_MAX, 60))
 					: positiveInt(c.env.API_RATE_LIMIT_MAX, 60)
 			});
@@ -68,9 +71,13 @@ export const requireSession = () =>
 		await next();
 	});
 
-export const requireTenant = () =>
+type SelectTenant = (c: Context<BackendEnv>) => Id<'tenant'> | null;
+
+const activeTenant: SelectTenant = (c) => c.var.session.activeTenantId;
+
+export const requireTenant = (selectTenant = activeTenant) =>
 	createMiddleware<BackendEnv>(async (c, next) => {
-		const session = c.var.session;
+		const session = { ...c.var.session, activeTenantId: selectTenant(c) };
 		if (!session.activeTenantId) {
 			throw apiError(403, 'no_active_tenant', 'No active tenant selected.');
 		}
@@ -95,9 +102,17 @@ export const requireTenant = () =>
 
 export const requireTenantEditor = () =>
 	createMiddleware<BackendEnv>(async (c, next) => {
-		const session = c.var.session;
-		if (!session.user.isAdmin && session.role !== 'owner' && session.role !== 'member') {
+		if (!canEditLibrary(c.var.session)) {
 			throw apiError(403, 'insufficient_role', 'Editor role required.');
+		}
+
+		await next();
+	});
+
+export const requireLibraryOwner = () =>
+	createMiddleware<BackendEnv>(async (c, next) => {
+		if (!canManagePeople(c.var.session)) {
+			throw apiError(403, 'insufficient_role', 'Owner role required.');
 		}
 
 		await next();
