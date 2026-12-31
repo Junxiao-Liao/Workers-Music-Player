@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { workerAssets, workerOptions } from './vite.worker.ts';
 
 export default defineConfig({
+	worker: workerOptions,
 	plugins: [
 		react(),
 		VitePWA({
@@ -26,7 +28,8 @@ export default defineConfig({
 			},
 			workbox: {
 				navigateFallback: '/index.html',
-				globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
+				globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+				globIgnores: [`${workerAssets}/**`]
 			}
 		})
 	],
