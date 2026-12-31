@@ -6,11 +6,14 @@ import { indexOfLetter, letterIndexThreshold, lettersOf } from '../../components
 import { QueryState } from '../../components/QueryState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useArtistsQuery } from '../../queries/artists';
+import { AddMusicLink } from '../songs/AddMusicLink';
+import { useLibraryIsEmpty } from '../songs/useLibraryIsEmpty';
 import { Artwork, EmptyState, SearchField } from '../../ui';
 import styles from './artists.module.css';
 
 export function ArtistsPage() {
 	const { t } = useTranslation();
+	const libraryEmpty = useLibraryIsEmpty();
 	const [filter, setFilter] = useState('');
 	const q = useDebouncedValue(filter.trim());
 	const query = useArtistsQuery(q);
@@ -18,6 +21,8 @@ export function ArtistsPage() {
 	const letters = useMemo(() => lettersOf(artists), [artists]);
 	const list = useRef<HTMLUListElement>(null);
 	const jumpTo = (letter: string) => list.current?.children[indexOfLetter(artists, letter)]?.scrollIntoView({ block: 'start' });
+
+	if (libraryEmpty) return <EmptyState message={t('songs_empty')} action={<AddMusicLink primary />} />;
 
 	return (
 		<>

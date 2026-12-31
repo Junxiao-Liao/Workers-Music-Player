@@ -1,45 +1,131 @@
-import { expect, test } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, uploadTrack } from './helpers/api';
-import { createAccount } from './helpers/libraries';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { apiUrl, authenticatePage, createApiSession, e2ePassword, signInThroughForm, uploadTrack } from './helpers/api';
+import { bodyOf, createAccount, createLibrary, signIn, uniqueName } from './helpers/libraries';
 
-test('settings persist preferences and password validation is enforced', async ({ page }) => {
-	await authenticatePage(page, 'admin');
-	const reset = await page.request.patch(apiUrl('/api/me/preferences'), {
-		data: { language: 'en', theme: 'system', autoPlayNext: true, defaultLibrarySort: 'createdAt:desc' }
-	});
-	expect(reset.status(), await reset.text()).toBe(200);
+type Preferences = { language: string; theme: string; autoPlayNext: boolean; defaultLibrarySort: string };
+
+const row = (scope: Page | Locator, name: string) => scope.getByRole('listitem').filter({ hasText: name });
+const actionsFor = (page: Page, name: string) => page.getByRole('button', { name: `Actions for ${name}`, exact: true });
+
+async function act(page: Page, name: string, action: string) {
+	await actionsFor(page, name).click();
+	await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+async function choose(page: Page, field: Locator, query: string, option = query) {
+	await field.fill(query);
+	await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+const preferencesOf = async (page: Page) =>
+	(await bodyOf<{ preferences: Preferences }>(await page.request.get(apiUrl('/api/auth/session')), 200)).preferences;
+
+test('each setting is saved and applied as soon as it changes', async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const person = await createAccount(admin, 'settings');
+	await createLibrary(admin, person);
+	await admin.dispose();
+	await page.emulateMedia({ colorScheme: 'light' });
+	await signInThroughForm(page, person.username);
 	await page.goto('/settings');
-	await page.getByRole('combobox', { name: 'Language' }).click();
-	await page.getByRole('option', { name: '中文' }).click();
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /save/i })).toHaveCount(0);
+
 	await page.getByRole('combobox', { name: 'Theme' }).click();
 	await page.getByRole('option', { name: 'Dark' }).click();
-	await page.getByRole('switch', { name: 'Auto-play next song' }).click();
-	await page.getByRole('combobox', { name: 'Default sort order' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await page.getByRole('combobox', { name: 'Sort songs by' }).click();
 	await page.getByRole('option', { name: 'Title' }).click();
-	await page.getByRole('button', { name: 'Save preferences' }).click();
-	await expect(page.getByText('偏好已保存。')).toBeVisible();
+	await page.getByRole('switch', { name: 'Play next song automatically' }).click();
+	await page.getByRole('switch', { name: 'Lyrics on lock screen' }).click();
+	await page.getByRole('combobox', { name: 'Language' }).click();
+	await page.getByRole('option', { name: '中文' }).click();
+	await expect(page.getByRole('heading', { name: '设置' })).toBeVisible();
+	await expect.poll(() => preferencesOf(page)).toMatchObject({ language: 'zh', theme: 'dark', autoPlayNext: false, defaultLibrarySort: 'title:asc' });
 
-	const sessionResponse = await page.request.get(apiUrl('/api/auth/session'));
-	const session = await sessionResponse.json();
-	expect(session.preferences.language).toBe('zh');
-	expect(session.preferences.theme).toBe('dark');
-	expect(session.preferences.autoPlayNext).toBe(false);
-	expect(session.preferences.defaultLibrarySort).toBe('title:asc');
-
-	const restore = await page.request.patch(apiUrl('/api/me/preferences'), {
-		data: { language: 'en', theme: 'system', autoPlayNext: true, defaultLibrarySort: 'createdAt:desc' }
-	});
-	expect(restore.status(), await restore.text()).toBe(200);
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: '设置' })).toBeVisible();
+	await expect(page.getByRole('switch', { name: '自动播放下一首' })).not.toBeChecked();
+	await expect(page.getByRole('switch', { name: '在锁屏显示歌词' })).not.toBeChecked();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
 
-	await page.goto('/settings/change-password');
-	await page.getByLabel('Current password').fill('SeedAdmin123!');
-	await page.getByRole('textbox', { name: 'New password', exact: true }).fill('weak');
-	await page.getByRole('textbox', { name: 'Confirm new password' }).fill('different');
-	await expect(page.getByText('Password is too weak.')).toBeVisible();
+test('a setting that cannot be saved returns to its previous value', async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const person = await createAccount(admin, 'settings');
+	await createLibrary(admin, person);
+	await admin.dispose();
+	await signInThroughForm(page, person.username);
+	await page.goto('/settings');
+	await page.route('**/api/me/preferences', (route) => route.abort());
+	const autoPlay = page.getByRole('switch', { name: 'Play next song automatically' });
+	await expect(autoPlay).toBeChecked();
+	await autoPlay.click();
+	await expect(page.getByRole('alert')).toHaveText("Couldn't save.");
+	await expect(autoPlay).toBeChecked();
+
+	await page.unroute('**/api/me/preferences');
+	await autoPlay.click();
+	await expect(autoPlay).not.toBeChecked();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect.poll(() => preferencesOf(page)).toMatchObject({ autoPlayNext: false });
+});
+
+test('playback stops after a song when the next one should not play', async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const person = await createAccount(admin, 'settings');
+	await createLibrary(admin, person);
+	await admin.dispose();
+	const session = await signIn(person);
+	const stamp = Date.now();
+	for (const title of [`A first ${stamp}`, `B second ${stamp}`]) await uploadTrack(session.api, { title, seconds: 2 });
+	await bodyOf(await session.api.patch('/api/me/preferences', { data: { autoPlayNext: false, defaultLibrarySort: 'title:asc' } }), 200);
+	await session.api.dispose();
+
+	await signInThroughForm(page, person.username);
+	await page.goto('/library');
+	await page.getByRole('button', { name: `A first ${stamp}` }).click();
+	const player = page.getByRole('region', { name: 'Player' });
+	await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+	await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+	await expect(player.getByText(`A first ${stamp}`)).toBeVisible();
+});
+
+test('a person changes their password and signs in with it', async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const person = await createAccount(admin, 'password');
+	await createLibrary(admin, person);
+	await admin.dispose();
+	const nextPassword = 'BrandNewSecret42!';
+	await signInThroughForm(page, person.username);
+	await page.goto('/settings');
+	await page.getByRole('link', { name: 'Change password' }).click();
+	await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible();
+	const current = page.getByLabel('Current password');
+	const next = page.getByRole('textbox', { name: 'New password', exact: true });
+	const confirmation = page.getByLabel('Confirm new password');
+	const save = page.getByRole('button', { name: 'Save' });
+	await expect(save).toBeDisabled();
+
+	await current.fill('not-the-password');
+	await next.fill('weak');
+	await confirmation.fill('different');
+	await save.click();
+	await expect(page.getByText('Use at least 12 characters with capitals, numbers and symbols.')).toBeVisible();
 	await expect(page.getByText('Passwords do not match.')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+	await next.fill(nextPassword);
+	await confirmation.fill(nextPassword);
+	await save.click();
+	await expect(page.getByText('Current password is incorrect.')).toBeVisible();
+	await current.fill(e2ePassword);
+	await save.click();
+	await expect(page.getByText('Password updated.')).toBeVisible();
+	await expect(page).toHaveURL(/\/settings$/);
+
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page).toHaveURL(/\/signin/);
+	await signInThroughForm(page, person.username, nextPassword);
 });
 
 test('libraries switch from the header and keep the current section', async ({ page }) => {
@@ -64,104 +150,185 @@ test('libraries switch from the header and keep the current section', async ({ p
 	await expect(song).toBeVisible();
 });
 
-test('admin creates, renames, resets and deletes an account', async ({ page }) => {
+test('an admin adds a person who can listen straight away, then manages the account', async ({ page, browser }) => {
+	const admin = await createApiSession('admin');
+	const owner = await createAccount(admin, 'owner');
+	const library = await createLibrary(admin, owner);
+	await admin.dispose();
 	await authenticatePage(page, 'admin');
-	const stamp = Date.now();
-	const username = `e2e-user-${stamp}`;
-	const renamed = `e2e-user-renamed-${stamp}`;
-	const password = `E2eUser${stamp}!`;
-
 	await page.goto('/admin');
-	await expect(page.getByRole('heading', { name: 'Admin' })).toBeVisible();
-	await page.getByRole('button', { name: 'Create user' }).click();
-	const createUserDialog = page.getByRole('dialog');
-	await createUserDialog.getByLabel('Username').fill(username);
-	await createUserDialog.getByLabel('Password').fill(password);
-	await createUserDialog.getByRole('button', { name: 'Create' }).click();
-	await page.getByRole('textbox', { name: 'Search' }).fill(username);
-	await expect(page.getByText(username)).toBeVisible();
+	await expect(page).toHaveURL(/\/admin\/people$/);
 
-	const userRow = page.getByRole('listitem').filter({ hasText: username }).first();
-	await userRow.getByRole('button', { name: 'Edit user' }).click();
-	const editUserDialog = page.getByRole('dialog');
-	await editUserDialog.getByLabel('Username').fill(renamed);
-	await editUserDialog.getByRole('button', { name: 'Save' }).click();
-	await page.getByRole('textbox', { name: 'Search' }).fill(renamed);
-	await expect(page.getByText(renamed)).toBeVisible();
+	const username = uniqueName('new_person');
+	await page.getByRole('button', { name: 'Add person' }).click();
+	const form = page.getByRole('dialog', { name: 'Add person' });
+	await form.getByLabel('Username').fill('not a name');
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(form.getByText('Use 3–32 letters, numbers, - or _.')).toBeVisible();
+	await form.getByLabel('Username').fill(owner.username);
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(form.getByText('This username is taken.')).toBeVisible();
+	await form.getByLabel('Username').fill(username);
+	const password = await form.getByLabel('Temporary password').inputValue();
+	await choose(page, form.getByRole('combobox', { name: 'Library' }), library.name);
+	await form.getByRole('combobox', { name: 'Access' }).click();
+	await page.getByRole('option', { name: 'Can edit' }).click();
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(form).toContainText(username);
+	await expect(form).toContainText(password);
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await form.getByRole('button', { name: 'Copy password' }).click();
+	await expect(form.getByRole('button', { name: 'Copied' })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(password);
+	await form.getByRole('button', { name: 'Done' }).click();
+	await expect(form).toBeHidden();
+	await expect(page.getByRole('searchbox', { name: 'Search people' })).toHaveValue(username);
 
-	await page.getByRole('listitem').filter({ hasText: renamed }).getByRole('button', { name: 'Reset password' }).click();
-	const resetDialog = page.getByRole('dialog');
-	await resetDialog.getByLabel('New password').fill(`Reset${stamp}!`);
-	await resetDialog.getByRole('button', { name: 'Save' }).click();
-	await expect(resetDialog).toBeHidden();
+	const personContext = await browser.newContext();
+	const personPage = await personContext.newPage();
+	await signInThroughForm(personPage, username, password);
+	await expect(personPage.getByText(library.name)).toBeVisible();
+	await personPage.goto('/library');
+	await expect(personPage.getByRole('link', { name: 'Add music' }).first()).toBeVisible();
 
-	await page.getByRole('listitem').filter({ hasText: renamed }).getByRole('button', { name: 'Delete user' }).click();
-	const deleteUserDialog = page.getByRole('dialog');
-	await deleteUserDialog.getByRole('button', { name: 'Delete user', exact: true }).click();
-	await expect(page.getByRole('listitem').filter({ hasText: renamed })).toHaveCount(0);
+	await expect(row(page, username)).toContainText(`${library.name} · Can edit`);
+	await expect(page.getByRole('list', { name: 'People' }).getByRole('listitem')).toHaveCount(1);
+	await act(page, username, 'Deactivate');
+	await expect(row(page, username)).toContainText('Deactivated');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(row(page, username)).not.toContainText('Deactivated');
+	await act(page, username, 'Make admin');
+	await expect(row(page, username)).toContainText('Admin');
+	await act(page, username, 'Remove admin access');
+	await expect(row(page, username)).not.toContainText('Admin');
+
+	await act(page, username, 'Reset password');
+	const reset = page.getByRole('dialog', { name: `Reset password for ${username}` });
+	await reset.getByLabel('Temporary password').fill('weak');
+	await reset.getByRole('button', { name: 'Reset', exact: true }).click();
+	await expect(reset.getByText('Use at least 12 characters with capitals, numbers and symbols.')).toBeVisible();
+	await reset.getByLabel('Temporary password').fill('Handed-Over-2027');
+	await reset.getByRole('button', { name: 'Reset', exact: true }).click();
+	await expect(reset).toContainText('Handed-Over-2027');
+	await reset.getByRole('button', { name: 'Done' }).click();
+	await expect(reset).toBeHidden();
+	await signInThroughForm(personPage, username, 'Handed-Over-2027');
+	await personContext.close();
+
+	const renamed = uniqueName('renamed');
+	await act(page, username, 'Change username');
+	const rename = page.getByRole('dialog', { name: 'Change username' });
+	await rename.getByLabel('Username').fill(renamed);
+	await rename.getByRole('button', { name: 'Save' }).click();
+	await expect(rename).toBeHidden();
+	await page.getByRole('searchbox', { name: 'Search people' }).fill(renamed);
+	await act(page, renamed, 'Remove');
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(row(page, renamed)).toHaveCount(0);
 });
 
-test('admin creates, renames, staffs and deletes a library', async ({ page }) => {
+test('an admin cannot lock themselves out from the people list', async ({ page }) => {
 	await authenticatePage(page, 'admin');
-	const stamp = Date.now();
-	const tenantName = `Admin Tenant ${stamp}`;
-	const renamedTenant = `Admin Tenant Renamed ${stamp}`;
-	const api = await createApiSession('admin');
-	const owner = await createAccount(api, 'library-owner');
-	await api.dispose();
+	await page.goto('/admin/people');
+	await page.getByRole('searchbox', { name: 'Search people' }).fill('admin');
+	await actionsFor(page, 'admin').click();
+	await expect(page.getByRole('menuitem', { name: 'Change username' })).toBeVisible();
+	for (const action of ['Deactivate', 'Remove admin access', 'Remove']) {
+		await expect(page.getByRole('menuitem', { name: action, exact: true })).toHaveCount(0);
+	}
+});
 
-	await page.goto('/admin');
-	await page.getByRole('tab', { name: 'Libraries' }).click();
+test('an admin creates, staffs, renames and deletes a library by name alone', async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const owner = await createAccount(admin, 'library_owner');
+	const listener = await createAccount(admin, 'listener');
+	const editor = await createAccount(admin, 'editor');
+	await authenticatePage(page, 'admin');
+	await page.goto('/admin/libraries');
+
+	const name = uniqueName('Family');
 	await page.getByRole('button', { name: 'Create library' }).click();
-	const tenantDialog = page.getByRole('dialog');
-	await tenantDialog.getByLabel('Library name').fill(tenantName);
-	await tenantDialog.getByLabel('Owner user ID').fill(owner.id);
-	await tenantDialog.getByRole('button', { name: 'Create' }).click();
-	await page.getByRole('textbox', { name: 'Search' }).fill(tenantName);
-	const createdTenantRow = page.getByRole('listitem').filter({ hasText: tenantName }).first();
-	await expect(createdTenantRow).toBeVisible();
-	await createdTenantRow.getByRole('button', { name: 'Edit library' }).click();
-	const editTenantDialog = page.getByRole('dialog');
-	await editTenantDialog.getByLabel('Library name').fill(renamedTenant);
-	await editTenantDialog.getByRole('button', { name: 'Save' }).click();
-	await page.getByRole('textbox', { name: 'Search' }).fill(renamedTenant);
-	const tenantRow = page.getByRole('listitem').filter({ hasText: renamedTenant }).first();
-	await expect(tenantRow).toBeVisible();
-	await tenantRow.getByRole('button', { name: 'Manage people' }).click();
-	const membersDialog = page.getByRole('dialog');
-	await membersDialog.getByRole('combobox', { name: 'Add person' }).click();
-	await page.getByRole('option', { name: 'member' }).click();
-	await membersDialog.getByRole('combobox', { name: 'Access' }).click();
-	await page.getByRole('option', { name: 'Can listen' }).click();
-	await membersDialog.getByRole('button', { name: 'Add' }).click();
-	const memberRow = membersDialog.getByRole('listitem').filter({ hasText: 'member' }).first();
-	await expect(memberRow).toBeVisible();
-	await memberRow.getByRole('combobox').click();
-	await page.getByRole('option', { name: 'Can edit', exact: true }).click();
-	await memberRow.getByRole('button', { name: 'Remove person' }).click();
-	await expect(memberRow).toBeHidden();
-	await membersDialog.getByRole('button', { name: 'Cancel' }).click();
-	await tenantRow.getByRole('button', { name: 'Delete library' }).click();
-	const deleteTenantDialog = page.getByRole('dialog');
-	await deleteTenantDialog.getByRole('button', { name: 'Delete library', exact: true }).click();
-	await expect(page.getByRole('listitem').filter({ hasText: renamedTenant })).toHaveCount(0);
+	const form = page.getByRole('dialog', { name: 'Create library' });
+	const ownerPicker = form.getByRole('combobox', { name: 'Owner' });
+	await expect(ownerPicker).toHaveValue('admin');
+	await form.getByLabel('Name').fill('Default');
+	await form.getByRole('button', { name: 'Create' }).click();
+	await expect(form.getByText('A library with this name already exists.')).toBeVisible();
+	await form.getByLabel('Name').fill(name);
+	await choose(page, ownerPicker, owner.username);
+	const peoplePicker = form.getByRole('combobox', { name: 'Add people' });
+	await choose(page, peoplePicker, listener.username);
+	await expect(peoplePicker).toHaveValue('');
+	await choose(page, peoplePicker, editor.username);
+	await form.getByRole('button', { name: `Access for ${editor.username}` }).click();
+	await page.getByRole('menuitem', { name: 'Can edit' }).click();
+	await form.getByRole('button', { name: 'Create' }).click();
+	await expect(form).toBeHidden();
+
+	await page.getByRole('searchbox', { name: 'Search libraries' }).fill(name);
+	await expect(row(page, name)).toContainText('3 people');
+	await expect(page.getByText(/tnt_|usr_/)).toHaveCount(0);
+	const { items } = await bodyOf<{ items: { id: string; name: string }[] }>(await admin.get(`/api/admin/tenants?q=${name}`), 200);
+	const members = await bodyOf<{ items: { role: string; user: { username: string } }[] }>(await admin.get(`/api/admin/tenants/${items[0]!.id}/members`), 200);
+	expect(Object.fromEntries(members.items.map(({ role, user }) => [user.username, role]))).toEqual({
+		[owner.username]: 'owner',
+		[listener.username]: 'viewer',
+		[editor.username]: 'member'
+	});
+
+	await page.getByRole('button', { name, exact: true }).click();
+	const people = page.getByRole('dialog', { name: `People in ${name}` });
+	await choose(page, people.getByRole('combobox', { name: 'Person' }), 'member', 'member');
+	await people.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(people.getByRole('button', { name: 'Access for member: Can listen' })).toBeVisible();
+	await people.getByRole('button', { name: 'Access for member: Can listen' }).click();
+	await page.getByRole('menuitem', { name: 'Remove' }).click();
+	await expect(people.getByRole('button', { name: /Access for member/ })).toHaveCount(0);
+	await people.getByRole('button', { name: 'Close' }).click();
+	await expect(row(page, name)).toContainText('3 people');
+
+	const renamed = uniqueName('Renamed');
+	await act(page, name, 'Rename');
+	const rename = page.getByRole('dialog', { name: 'Rename library' });
+	await rename.getByLabel('Name').fill(renamed);
+	await rename.getByRole('button', { name: 'Save' }).click();
+	await expect(rename).toBeHidden();
+	await page.getByRole('searchbox', { name: 'Search libraries' }).fill(renamed);
+	await act(page, renamed, 'Delete');
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete library' }).click();
+	await expect(page.getByText('No matches')).toBeVisible();
+	await admin.dispose();
 });
 
-test('admin permanently deletes selected songs', async ({ page }) => {
+test("an admin sees and changes a person's libraries from the people list", async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const owner = await createAccount(admin, 'owner');
+	const [first, second] = [await createLibrary(admin, owner), await createLibrary(admin, owner)];
+	const person = await createAccount(admin, 'moved', { tenantId: first.id, role: 'viewer' });
+	await admin.dispose();
 	await authenticatePage(page, 'admin');
-	const api = await createApiSession('admin');
-	const track = await uploadTrack(api, { title: `Admin Cleanup ${Date.now()}`, artist: 'Cleanup Artist' });
-	await api.dispose();
+	await page.goto('/admin/people');
+	await page.getByRole('searchbox', { name: 'Search people' }).fill(person.username);
+	await expect(row(page, person.username)).toContainText(`${first.name} · Can listen`);
+	await page.getByRole('button', { name: person.username, exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: `Libraries for ${person.username}` });
+	await choose(page, dialog.getByRole('combobox', { name: 'Library' }), second.name);
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	await dialog.getByRole('button', { name: `Access for ${second.name}: Can listen` }).click();
+	await page.getByRole('menuitem', { name: 'Can edit' }).click();
+	await expect(dialog.getByRole('button', { name: `Access for ${second.name}: Can edit` })).toBeVisible();
+	await dialog.getByRole('button', { name: `Access for ${first.name}: Can listen` }).click();
+	await page.getByRole('menuitem', { name: 'Remove' }).click();
+	await expect(row(dialog, first.name)).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(row(page, person.username)).toContainText(`${second.name} · Can edit`);
+});
 
-	await page.goto('/admin');
-	await page.getByRole('tab', { name: 'Songs' }).click();
-	await page.getByRole('textbox', { name: 'Search' }).fill(track.title);
-	const trackRow = page.getByRole('listitem').filter({ hasText: track.title }).first();
-	await trackRow.getByRole('checkbox', { name: 'Select song' }).check();
-	await page.getByRole('button', { name: /Delete for good/ }).click();
-	const deleteDialog = page.getByRole('dialog');
-	await deleteDialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
-	await expect(page.getByText(track.title)).toBeHidden();
-	const gone = await page.request.get(apiUrl(`/api/tracks/${track.id}`));
-	expect(gone.status()).toBe(404);
+test('Admin does not open for anyone else', async ({ page }) => {
+	await authenticatePage(page, 'member');
+	for (const path of ['/admin', '/admin/people', '/admin/storage']) {
+		await page.goto(path);
+		await expect(page.getByText('Page not found')).toBeVisible();
+		await expect(page.getByRole('tab')).toHaveCount(0);
+	}
 });

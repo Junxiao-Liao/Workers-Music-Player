@@ -8,7 +8,8 @@ import { ChevronDownGlyph } from '../../ui/icon/glyphs';
 import { memberErrorKey } from './member-error';
 
 type MemberRowProps = {
-	member: LibraryMember;
+	title?: string;
+	member: Pick<LibraryMember, 'userId' | 'username' | 'role'>;
 	libraryId: string;
 	libraryName: string;
 	locked: boolean;
@@ -19,7 +20,7 @@ type MemberRowProps = {
 
 type OwnChange = Exclude<MemberChange, { kind: 'add' }>;
 
-export function MemberRow({ member, libraryId, libraryName, locked, own, losesControl, onControlLost }: MemberRowProps) {
+export function MemberRow({ member, title = member.username, libraryId, libraryName, locked, own, losesControl, onControlLost }: MemberRowProps) {
 	const { t } = useTranslation();
 	const undoable = useUndoToast();
 	const change = useMemberMutation(libraryId);
@@ -58,8 +59,8 @@ export function MemberRow({ member, libraryId, libraryName, locked, own, losesCo
 	return (
 		<>
 			<ListRow
-				start={<Avatar name={username} />}
-				title={username}
+				start={<Avatar name={title} />}
+				title={title}
 				end={
 					locked ? (
 						roleLabel(t, shownRole)
@@ -70,7 +71,7 @@ export function MemberRow({ member, libraryId, libraryName, locked, own, losesCo
 									size="small"
 									variant="ghost"
 									iconEnd={ChevronDownGlyph}
-									aria-label={t('share_access_of', { name: username, access: roleLabel(t, shownRole) })}
+									aria-label={t('share_access_of', { name: title, access: roleLabel(t, shownRole) })}
 									disabled={change.isPending}
 								>
 									{roleLabel(t, shownRole)}

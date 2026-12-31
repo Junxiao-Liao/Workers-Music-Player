@@ -114,6 +114,7 @@
 	margin: 0 calc(var(--ui-space-4) * -1);
 	padding: 0 var(--ui-space-4);
 	overflow-x: auto;
+	overflow-anchor: none;
 	overscroll-behavior-x: contain;
 	scroll-padding: 0 var(--ui-space-4);
 	scroll-snap-type: x proximity;

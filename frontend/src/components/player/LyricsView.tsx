@@ -1,54 +1,41 @@
-import { useMemo } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TrackDto } from '../../api/client';
-import { useTrackQuery } from '../../queries/tracks';
-import { usePlayerStore } from '../../stores/player/player-store';
-import { EmptyState, ErrorLine, SkeletonRows } from '../../ui';
-import { activeLineIndex, parseSyncedLrc, type LrcLine } from './lyrics';
+import { loadSongLyrics, useSongLyricsStore } from '../../stores/player/song-lyrics';
+import { Button, EmptyState, SkeletonRows } from '../../ui';
 import styles from './lyrics.module.css';
-import { useFollowedLine } from './useFollowedLine';
+import { SyncedLyrics } from './SyncedLyrics';
 
-function SyncedLyrics({ lines }: { lines: readonly LrcLine[] }) {
-	const activeIndex = usePlayerStore((state) => activeLineIndex(lines, state.positionMs));
-	const { scroller, holdFollowing, resumeFollowing } = useFollowedLine(activeIndex);
-	const jump = (timeMs: number) => {
-		const { seek, status, play } = usePlayerStore.getState();
-		resumeFollowing();
-		seek(timeMs);
-		if (status !== 'playing') play();
-	};
-	return (
-		<div ref={scroller} className={styles.synced} onWheel={holdFollowing} onTouchMove={holdFollowing}>
-			{lines.map((line, index) =>
-				line.text.trim() ? (
-					<button
-						key={`${line.timeMs}-${index}`}
-						type="button"
-						className={styles.line}
-						data-line={index}
-						aria-current={index === activeIndex || undefined}
-						onClick={() => jump(line.timeMs)}
-					>
-						{line.text}
-					</button>
-				) : (
-					<span key={`${line.timeMs}-${index}`} aria-hidden className={styles.gap} data-line={index} />
-				)
-			)}
-		</div>
-	);
+function useSongLyrics(song: TrackDto) {
+	const entry = useSongLyricsStore((entries) => entries[song.id]);
+	const missing = entry === undefined;
+	useEffect(() => {
+		if (missing) loadSongLyrics(song);
+	}, [missing, song]);
+	return entry;
 }
 
 export function LyricsView({ song }: { song: TrackDto }) {
 	const { t } = useTranslation();
-	const missing = !song.lyricsLrc && song.lyricsStatus !== 'none';
-	const detail = useTrackQuery(song.id, missing);
-	const { lyricsLrc, lyricsStatus } = song.lyricsLrc ? song : (detail.data ?? song);
-	const lines = useMemo(() => (lyricsStatus === 'synced' && lyricsLrc ? parseSyncedLrc(lyricsLrc) : []), [lyricsStatus, lyricsLrc]);
-
-	if (missing && detail.isPending) return <SkeletonRows count={5} />;
-	if (missing && detail.isError) return <ErrorLine message={t('state_error')} onRetry={() => void detail.refetch()} />;
-	if (!lyricsLrc) return <EmptyState message={t('lyrics_status_none')} />;
-	if (lines.length > 0) return <SyncedLyrics lines={lines} />;
-	return <p className={styles.plain}>{lyricsLrc}</p>;
+	const entry = useSongLyrics(song);
+	if (!entry || entry.phase === 'loading') return <SkeletonRows count={5} />;
+	if (entry.phase === 'failed') {
+		return (
+			<div role="alert" className={styles.failed}>
+				<EmptyState message={t('lyrics_failed')} action={<Button onClick={() => loadSongLyrics(song)}>{t('state_retry')}</Button>} />
+			</div>
+		);
+	}
+	switch (entry.lyrics.kind) {
+		case 'none':
+			return <EmptyState message={t('lyrics_status_none')} />;
+		case 'plain':
+			return (
+				<div className={styles.plain} tabIndex={0} role="region" aria-label={t('lyrics_title')}>
+					<p className={styles.verses}>{entry.lyrics.text}</p>
+				</div>
+			);
+		case 'synced':
+			return <SyncedLyrics cues={entry.lyrics.cues} />;
+	}
 }

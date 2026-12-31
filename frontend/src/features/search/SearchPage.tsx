@@ -24,7 +24,9 @@ export function SearchPage() {
 
 	return (
 		<div className={page.page}>
-			<h1 className={page.title}>{t('search_title')}</h1>
+			<div className={page.header}>
+				<h1 className={page.title}>{t('search_title')}</h1>
+			</div>
 			<SearchField label={t('search_placeholder')} value={input} onValueChange={setInput} autoFocus />
 			{q ? (
 				<QueryState

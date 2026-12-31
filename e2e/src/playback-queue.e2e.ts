@@ -169,11 +169,13 @@ test('a deleted song leaves the queue everywhere it stands', async ({ page }) =>
 	await expect(queue.getByRole('listitem')).toHaveCount(3);
 	await page.getByRole('row').filter({ hasText: gone!.title }).getByRole('button', { name: 'More actions' }).click();
 	await page.getByRole('menuitem', { name: 'Delete' }).click();
-	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 	await expect(queue.getByRole('listitem')).toHaveCount(1);
 	await expect(queue.getByText(kept!.title)).toBeVisible();
 	await expect.poll(async () => {
 		const { items } = (await (await page.request.get(apiUrl('/api/queue'))).json()) as { items: { track: { id: string } }[] };
 		return items.map(({ track }) => track.id);
 	}).toEqual([kept!.id]);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(queue.getByRole('listitem')).toHaveCount(3);
+	await expect(queue.getByRole('listitem').first()).toContainText(gone!.title);
 });

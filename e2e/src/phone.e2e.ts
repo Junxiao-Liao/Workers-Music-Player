@@ -40,3 +40,22 @@ for (const width of [320, 390]) {
 		});
 	});
 }
+
+test.describe('new songs on Home', () => {
+	test.use({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
+
+	test('a song added since the last visit is the first one in view', async ({ page }) => {
+		await authenticatePage(page, 'member');
+		const stamp = Date.now();
+		await uploadTracks(page.request, Array.from({ length: 6 }, (_, index) => ({ title: `Earlier ${index} ${stamp}`, seconds: 1 })));
+		await page.reload();
+		const newest = (title: string) => page.getByRole('button', { name: title });
+		await expect(newest(`Earlier 5 ${stamp}`)).toBeInViewport({ ratio: 1 });
+		await uploadTracks(page.request, [{ title: `Newest ${stamp}`, seconds: 1 }]);
+		await page.clock.install();
+		await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Search' }).tap();
+		await page.clock.fastForward(60_000);
+		await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Home' }).tap();
+		await expect(newest(`Newest ${stamp}`)).toBeInViewport({ ratio: 1 });
+	});
+});

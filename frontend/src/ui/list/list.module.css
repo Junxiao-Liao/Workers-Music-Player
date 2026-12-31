@@ -48,3 +48,9 @@
 		background: var(--ui-hover);
 	}
 }
+
+@media (max-width: 639px) {
+	.row {
+		padding-inline: 0;
+	}
+}

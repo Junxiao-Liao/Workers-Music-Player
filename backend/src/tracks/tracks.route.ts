@@ -2,9 +2,10 @@ import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import type { Db } from '../db';
 import { formValidator, jsonValidator, queryValidator } from '../http/validation';
-import { requireSession, requireTenant, requireTenantEditor } from '../middleware/middleware.guard';
+import { limitBody, requireSession, requireTenant, requireTenantEditor } from '../middleware/middleware.guard';
 import { apiError } from '../http/api-error';
 import {
+	coverFormSchema,
 	finalizeTrackInputSchema,
 	lyricsInputSchema,
 	trackQuerySchema,
@@ -14,11 +15,15 @@ import {
 import { createTracksServiceForDb, type TracksService } from './tracks.service';
 import { createStreamTicketPayload, signStreamTicket } from './stream-auth';
 import { resolveStreamTenant } from './stream-access';
+import type { StorageEnv } from '../storage/storage.type';
+import { createTrashService } from '../storage/trash.service';
 import type { Id } from '../shared/shared.type';
 import { canEditLibrary } from '../tenants/permissions';
 
+const MAX_FORM_BYTES = 30_000_000;
+
 export type TracksRouteDeps = {
-	createTracksService?: (db: Db, r2: R2Bucket) => TracksService;
+	createTracksService?: (db: Db, env: StorageEnv) => TracksService;
 };
 
 export function createTracksRoute(deps: TracksRouteDeps = {}) {
@@ -27,7 +32,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 	return new Hono<Env>()
 		.get('/tracks', requireSession(), requireTenant(), queryValidator(trackQuerySchema), async (c) => {
 			const query = c.req.valid('query');
-			const service = serviceFactory(c.var.db, c.env.R2);
+			const service = serviceFactory(c.var.db, c.env);
 
 			return c.json(
 				await service.listTracks({
@@ -38,7 +43,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 			);
 		})
 		.get('/tracks/:id', requireSession(), requireTenant(), async (c) => {
-			const service = serviceFactory(c.var.db, c.env.R2);
+			const service = serviceFactory(c.var.db, c.env);
 			const track = await service.getTrack(
 				c.req.param('id') as Id<'track'>,
 				c.var.session.activeTenantId!
@@ -53,7 +58,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.get('/tracks/:id/stream-ticket', requireSession(), requireTenant(), async (c) => {
 			const trackId = c.req.param('id') as Id<'track'>;
 			const tenantId = c.var.session.activeTenantId!;
-			const service = serviceFactory(c.var.db, c.env.R2);
+			const service = serviceFactory(c.var.db, c.env);
 			const track = await service.getTrack(trackId, tenantId);
 			if (!track) {
 				throw apiError(404, 'track_not_found', 'Track not found.');
@@ -76,19 +81,21 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		})
 		.post(
 			'/tracks',
-			requireSession(),
+			requireSession('adding'),
 			requireTenant(),
 			requireTenantEditor(),
+			limitBody(MAX_FORM_BYTES),
 			formValidator(uploadTrackFormSchema),
 			async (c) => {
 				const form = c.req.valid('form');
-				const service = serviceFactory(c.var.db, c.env.R2);
-				const { file, cover, ...metadata } = form;
+				const service = serviceFactory(c.var.db, c.env);
+				const { file, cover, originalSha256, ...metadata } = form;
 				const track = await service.createTrack({
 					tenantId: c.var.session.activeTenantId!,
-					uploaderId: c.var.session.user.id,
-					file,
+					uploader: c.var.session.user,
+					audio: { kind: 'file', file },
 					coverFile: cover,
+					originalSha256,
 					metadata
 				});
 
@@ -97,12 +104,12 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		)
 		.post(
 			'/tracks/:id/finalize',
-			requireSession(),
+			requireSession('adding'),
 			requireTenant(),
 			requireTenantEditor(),
 			jsonValidator(finalizeTrackInputSchema),
 			async (c) => {
-				const service = serviceFactory(c.var.db, c.env.R2);
+				const service = serviceFactory(c.var.db, c.env);
 				const track = await service.finalizeTrack({
 					trackId: c.req.param('id') as Id<'track'>,
 					tenantId: c.var.session.activeTenantId!,
@@ -119,7 +126,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 			requireTenantEditor(),
 			jsonValidator(updateTrackInputSchema),
 			async (c) => {
-				const service = serviceFactory(c.var.db, c.env.R2);
+				const service = serviceFactory(c.var.db, c.env);
 				const track = await service.updateTrack({
 					trackId: c.req.param('id') as Id<'track'>,
 					tenantId: c.var.session.activeTenantId!,
@@ -136,7 +143,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 			requireTenantEditor(),
 			jsonValidator(lyricsInputSchema),
 			async (c) => {
-				const service = serviceFactory(c.var.db, c.env.R2);
+				const service = serviceFactory(c.var.db, c.env);
 				const track = await service.setLyrics({
 					trackId: c.req.param('id') as Id<'track'>,
 					tenantId: c.var.session.activeTenantId!,
@@ -152,7 +159,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 			requireTenant(),
 			requireTenantEditor(),
 			async (c) => {
-				const service = serviceFactory(c.var.db, c.env.R2);
+				const service = serviceFactory(c.var.db, c.env);
 				await service.clearLyrics(
 					c.req.param('id') as Id<'track'>,
 					c.var.session.activeTenantId!
@@ -167,21 +174,63 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 			requireTenant(),
 			requireTenantEditor(),
 			async (c) => {
-				const service = serviceFactory(c.var.db, c.env.R2);
-				const deleted = await service.softDeleteTrack(
-					c.req.param('id') as Id<'track'>,
-					c.var.session.activeTenantId!
-				);
-
-				if (!deleted) {
-					throw apiError(404, 'track_not_found', 'Track not found.');
-				}
+				const service = serviceFactory(c.var.db, c.env);
+				await service.softDeleteTrack({
+					trackId: c.req.param('id') as Id<'track'>,
+					tenantId: c.var.session.activeTenantId!,
+					actorId: c.var.session.user.id
+				});
 
 				return c.body(null, 204);
 			}
 		)
-		.get('/tracks/:id/cover', requireSession(), requireTenant(), async (c) => {
-			const service = serviceFactory(c.var.db, c.env.R2);
+		.post(
+			'/tracks/:id/restore',
+			requireSession(),
+			requireTenant(),
+			requireTenantEditor(),
+			async (c) => {
+				await createTrashService(c.var.db, c.env).restore({
+					trackId: c.req.param('id') as Id<'track'>,
+					tenantId: c.var.session.activeTenantId!,
+					actorId: c.var.session.user.id
+				});
+
+				return c.body(null, 204);
+			}
+		)
+		.put(
+			'/tracks/:id/cover',
+			requireSession('adding'),
+			requireTenant(),
+			requireTenantEditor(),
+			limitBody(MAX_FORM_BYTES),
+			formValidator(coverFormSchema),
+			async (c) => {
+				const service = serviceFactory(c.var.db, c.env);
+				return c.json(
+					await service.setCover({
+						trackId: c.req.param('id') as Id<'track'>,
+						tenantId: c.var.session.activeTenantId!,
+						editor: c.var.session.user,
+						coverFile: c.req.valid('form').cover
+					})
+				);
+			}
+		)
+		.delete('/tracks/:id/cover', requireSession('adding'), requireTenant(), requireTenantEditor(), async (c) => {
+			const service = serviceFactory(c.var.db, c.env);
+			return c.json(
+				await service.setCover({
+					trackId: c.req.param('id') as Id<'track'>,
+					tenantId: c.var.session.activeTenantId!,
+					editor: c.var.session.user,
+					coverFile: null
+				})
+			);
+		})
+		.get('/tracks/:id/cover', requireSession('covers'), requireTenant(), async (c) => {
+			const service = serviceFactory(c.var.db, c.env);
 			const object = await service.getCover({
 				trackId: c.req.param('id') as Id<'track'>,
 				tenantId: c.var.session.activeTenantId!
@@ -202,7 +251,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 				throw apiError(401, 'unauthenticated', 'Authentication required.');
 			}
 
-			const service = serviceFactory(c.var.db, c.env.R2);
+			const service = serviceFactory(c.var.db, c.env);
 			const result = await service.getStream({
 				trackId,
 				tenantId,

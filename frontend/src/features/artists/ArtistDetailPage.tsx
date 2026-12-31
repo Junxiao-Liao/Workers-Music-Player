@@ -2,6 +2,7 @@ import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { BackButton } from '../../components/navigation/BackButton';
 import { formatDuration } from '../../components/player/format';
+import { isMissing, NotFoundState } from '../../components/NotFoundState';
 import { QueryState } from '../../components/QueryState';
 import { useArtistQuery, useArtistTracksQuery } from '../../queries/artists';
 import page from '../../styles/page.module.css';
@@ -18,6 +19,8 @@ export function ArtistDetailPage() {
 	const songsQuery = useArtistTracksQuery(artistId);
 	const songs = songsQuery.data?.items ?? [];
 	const { play, shuffle } = usePlayAll(songs);
+
+	if (isMissing(artist)) return <NotFoundState message={t('artist_not_found')} to="/artists" label={t('artists_title')} />;
 
 	return (
 		<div className={page.page}>

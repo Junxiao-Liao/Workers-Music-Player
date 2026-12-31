@@ -1,0 +1,13 @@
+.header {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: var(--ui-space-5);
+}
+
+.text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-3);
+	max-width: 480px;
+}

@@ -1,0 +1,109 @@
+.header {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: 1fr auto;
+	column-gap: var(--ui-space-6);
+	row-gap: var(--ui-space-4);
+}
+
+.header > :first-child {
+	grid-row: 1 / -1;
+}
+
+.headerText {
+	display: flex;
+	flex-direction: column;
+	align-self: end;
+	gap: var(--ui-space-2);
+	min-width: 0;
+}
+
+.artists {
+	overflow-wrap: anywhere;
+}
+
+.album {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ui-space-1) var(--ui-space-4);
+	color: var(--ui-muted);
+	font-size: var(--ui-text-sm);
+	overflow-wrap: anywhere;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ui-space-2);
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: var(--ui-space-4) var(--ui-space-6);
+	margin: 0;
+	padding: var(--ui-space-4) 0;
+	border-block: 1px solid var(--ui-line);
+}
+
+.fact {
+	min-width: 0;
+}
+
+.fact dt {
+	color: var(--ui-muted);
+	font-size: var(--ui-text-xs);
+	font-weight: 500;
+}
+
+.fact dd {
+	margin: 2px 0 0;
+	overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums;
+}
+
+.lyrics {
+	max-width: 60ch;
+	margin: 0;
+	line-height: 1.7;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.verse {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	line-height: 1.5;
+}
+
+.verse + .verse {
+	margin-top: var(--ui-space-3);
+}
+
+.verse + .verse[data-spaced] {
+	margin-top: var(--ui-space-8);
+}
+
+.translation {
+	color: var(--ui-muted);
+	font-size: var(--ui-text-sm);
+}
+
+@media (max-width: 639px) {
+	.header {
+		column-gap: var(--ui-space-4);
+	}
+
+	.header > :first-child {
+		grid-row: 1;
+	}
+
+	.headerText {
+		align-self: center;
+	}
+
+	.actions {
+		grid-column: 1 / -1;
+	}
+}

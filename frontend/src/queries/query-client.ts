@@ -54,6 +54,10 @@ const indexedDbStorage = {
 	}
 };
 
+const settledStatuses: ReadonlySet<number> = new Set([403, 404]);
+
+const isSettled = (error: unknown) => isApiError(error) && settledStatuses.has(error.status);
+
 const lostLibraryAccess = (error: unknown) => isApiError(error) && error.code === 'no_active_tenant';
 
 const maxRetries = 3;
@@ -64,7 +68,7 @@ export const queryClient = new QueryClient({
 			staleTime: 30_000,
 			gcTime: cacheDurationMs,
 			refetchOnWindowFocus: false,
-			retry: (failures, error) => !lostLibraryAccess(error) && failures < maxRetries
+			retry: (failures, error) => !lostLibraryAccess(error) && !isSettled(error) && failures < maxRetries
 		}
 	}
 });

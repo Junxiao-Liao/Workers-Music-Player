@@ -1,21 +1,15 @@
-import { useEffect, useRef } from 'react';
-import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
+import { useEffect, useMemo, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../../stores/player/player-store';
 import type { PlayerQueueItem } from '../../stores/player/types';
-import { Button, EmptyState, IconButton, Numeric, useUndoToast } from '../../ui';
+import { Button, elementScroller, EmptyState, IconButton, Numeric, rangeKeeping, rowShift, useRowReorder, useUndoToast } from '../../ui';
 import { CloseGlyph } from '../../ui/icon/glyphs';
 import { isPlayingOf } from './playback';
 import { QueueRow } from './QueueRow';
 import styles from './queue.module.css';
-import { rowOffset, useQueueReorder } from './useQueueReorder';
 
 const rowHeight = 56;
-
-const rangeKeeping = (kept: number | undefined) => (range: Range) => {
-	const visible = defaultRangeExtractor(range);
-	return kept === undefined || visible.includes(kept) ? visible : [...visible, kept].sort((a, b) => a - b);
-};
 
 function QueueList({ queue }: { queue: readonly PlayerQueueItem[] }) {
 	const { t } = useTranslation();
@@ -24,7 +18,8 @@ function QueueList({ queue }: { queue: readonly PlayerQueueItem[] }) {
 	const playing = usePlayerStore(isPlayingOf);
 	const { playItem, togglePlay, removeItem, insertTrack, moveItem } = usePlayerStore.getState();
 	const scroller = useRef<HTMLDivElement>(null);
-	const { drag, handleProps } = useQueueReorder({ scroller, count: queue.length, rowHeight, onMove: moveItem });
+	const queueScroller = useMemo(() => elementScroller(scroller), []);
+	const { drag, handleProps } = useRowReorder({ scroller: queueScroller, count: queue.length, rowHeight, onMove: moveItem });
 	const currentIndex = queue.findIndex((item) => item.id === currentItemId);
 	const virtualizer = useVirtualizer({
 		count: queue.length,
@@ -64,7 +59,7 @@ function QueueList({ queue }: { queue: readonly PlayerQueueItem[] }) {
 							item={item}
 							index={index}
 							count={queue.length}
-							offset={rowOffset(index, drag, rowHeight)}
+							offset={index * rowHeight + rowShift(index, drag, rowHeight)}
 							current={current}
 							playing={playing}
 							dragging={drag?.id === item.id}

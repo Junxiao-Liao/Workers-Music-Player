@@ -1,4 +1,3 @@
-import type { IPicture } from 'music-metadata';
 import type { CoverImage } from '../domain';
 
 const maximumEdge = 640;
@@ -21,10 +20,8 @@ const render = async (bitmap: ImageBitmap): Promise<CoverImage | null> => {
 	return { blob, contentType: blob.type, width, height };
 };
 
-export const prepareCover = async (picture: IPicture | null): Promise<CoverImage | null> => {
-	if (!picture) return null;
+export const prepareCover = async (original: Blob): Promise<CoverImage | null> => {
 	try {
-		const original = new Blob([new Uint8Array(picture.data)], { type: picture.format });
 		const bitmap = await createImageBitmap(original);
 		const rendered = await render(bitmap);
 		const { width, height } = bitmap;

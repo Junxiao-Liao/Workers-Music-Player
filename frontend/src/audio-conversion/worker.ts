@@ -1,17 +1,22 @@
-import { prepareSong } from './prepare-song';
-import { toFailure, type ConversionResult } from './domain';
-import type { ConversionMessage, ConversionRequest } from './protocol';
+import { toFailure } from './domain';
+import { identifySource, prepareSong } from './prepare-song';
+import type { ConversionMessage, WorkerRequest } from './protocol';
 
 const post = (message: ConversionMessage): void => {
 	self.postMessage(message);
 };
 
-const settle = (request: ConversionRequest): Promise<ConversionResult> =>
-	prepareSong(request, (progress) => post({ type: 'progress', progress })).then(
-		(song) => ({ ok: true, song }),
-		(cause: unknown) => ({ ok: false, failure: toFailure(cause) })
+const attempt = <Song>(work: Promise<Song>) =>
+	work.then(
+		(song) => ({ ok: true as const, song }),
+		(cause: unknown) => ({ ok: false as const, failure: toFailure(cause) })
 	);
 
-self.addEventListener('message', (event: MessageEvent<ConversionRequest>) => {
-	void settle(event.data).then((result) => post({ type: 'settled', result }));
+const answer = async (request: WorkerRequest): Promise<ConversionMessage> =>
+	request.task === 'identify'
+		? { type: 'identified', result: await attempt(identifySource(request.file)) }
+		: { type: 'settled', result: await attempt(prepareSong(request, (progress) => post({ type: 'progress', progress }))) };
+
+self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
+	void answer(event.data).then(post);
 });

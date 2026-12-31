@@ -1,8 +1,14 @@
 import { hc } from 'hono/client';
 import type { InferResponseType } from 'hono/client';
 import type { AppType } from '../../../backend/src/app';
+import { patientFetch } from './patient-fetch';
 
-export const api = hc<AppType>('/api');
+export const api = hc<AppType>('/api', { fetch: patientFetch });
+
+export const inLibrary = (libraryId: string, signal?: AbortSignal) => ({
+	headers: { 'X-Library-Id': libraryId },
+	init: signal ? { signal } : {}
+});
 
 export type ApiFieldErrors = Record<string, string>;
 
@@ -78,12 +84,10 @@ export async function parseApiResponse<T>(response: ApiResponseLike): Promise<T>
 
 export type SessionDto = InferResponseType<typeof api.auth.session.$get, 200>;
 export type PreferencesDto = SessionDto['preferences'];
-export type UserDto = SessionDto['user'];
 export type TenantMembershipDto = SessionDto['tenants'][number];
 export type TrackListPage = InferResponseType<typeof api.tracks.$get, 200>;
 export type TrackDto = TrackListPage['items'][number];
 export type ArtistListResult = InferResponseType<typeof api.artists.$get, 200>;
-export type ArtistDto = ArtistListResult['items'][number];
 export type ArtistAggregateDto = InferResponseType<(typeof api.artists)[':id']['$get'], 200>;
 export type PlaylistListResult = InferResponseType<typeof api.playlists.$get, 200>;
 export type PlaylistDto = PlaylistListResult['items'][number];
@@ -91,7 +95,5 @@ export type PlaylistDetailDto = InferResponseType<(typeof api.playlists)[':id'][
 export type PlaylistTracksResult = InferResponseType<(typeof api.playlists)[':id']['tracks']['$get'], 200>;
 export type PlaylistTrackDto = PlaylistTracksResult['items'][number];
 export type QueueStateDto = InferResponseType<typeof api.queue.$get, 200>;
-export type QueueItemDto = QueueStateDto['items'][number];
 export type HomeDto = InferResponseType<typeof api.home.$get, 200>;
 export type SearchResultsDto = InferResponseType<typeof api.search.$get, 200>;
-export type RecentTracksPage = InferResponseType<(typeof api.me)['recent-tracks']['$get'], 200>;

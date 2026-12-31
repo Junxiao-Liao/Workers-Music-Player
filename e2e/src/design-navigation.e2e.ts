@@ -86,7 +86,7 @@ test('viewer accounts see playback actions without library mutation controls', a
 	await expect(page.getByRole('button', { name: 'Add to queue' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Lyrics' })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeHidden();
-	await expect(page.getByRole('button', { name: 'Delete' })).toBeHidden();
+	await expect(page.getByRole('main').getByRole('button', { name: 'More actions' })).toBeHidden();
 
 	await page.goto('/library');
 	await fillAndWait(page, 'Search songs', track.title, '/api/tracks');
@@ -101,8 +101,10 @@ test('viewer accounts see playback actions without library mutation controls', a
 	await expect(page.getByRole('button', { name: 'Create playlist' })).toHaveCount(0);
 	await page.goto(`/playlists/${playlist.id}`);
 	await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Add music' })).toBeHidden();
-	await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeHidden();
-	await expect(page.getByRole('button', { name: 'Delete playlist' })).toBeHidden();
-	await expect(page.getByLabel('Remove from playlist')).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Add songs' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Playlist options' })).toBeHidden();
+	await expect(page.getByRole('button', { name: /^Move / })).toHaveCount(0);
+	await page.getByRole('row').filter({ hasText: track.title }).getByRole('button', { name: 'More actions' }).click();
+	await expect(page.getByRole('menuitem', { name: 'Details' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Remove from playlist' })).toHaveCount(0);
 });

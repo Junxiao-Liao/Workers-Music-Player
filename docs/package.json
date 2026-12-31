@@ -1,0 +1,16 @@
+{
+	"name": "r-listener-docs",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"dev": "vitepress dev",
+		"build": "vitepress build",
+		"preview": "vitepress preview"
+	},
+	"devDependencies": {
+		"@fontsource/ibm-plex-mono": "6.0.2",
+		"@fontsource/ibm-plex-sans": "6.0.2",
+		"vitepress": "1.6.4"
+	}
+}

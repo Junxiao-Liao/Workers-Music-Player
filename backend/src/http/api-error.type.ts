@@ -31,6 +31,10 @@ export type ApiErrorCode =
 	| 'cannot_self_delete'
 	| 'cannot_remove_last_owner'
 	| 'upload_missing'
+	| 'upload_damaged'
+	| 'not_enough_space'
+	| 'already_in_library'
+	| 'library_deleted'
 	| 'rate_limited'
 	| 'internal_error';
 

@@ -5,6 +5,7 @@ import { jsonValidator, queryValidator } from '../http/validation';
 import { requireSession, requireTenant, requireTenantEditor } from '../middleware/middleware.guard';
 import type { Id } from '../shared/shared.type';
 import {
+	addPlaylistSongsInputSchema,
 	addPlaylistTrackInputSchema,
 	createPlaylistInputSchema,
 	movePlaylistTrackInputSchema,
@@ -122,6 +123,21 @@ export function createPlaylistsRoute(deps: PlaylistsRouteDeps = {}) {
 					201
 				);
 			}
+		)
+		.post(
+			'/playlists/:id/songs',
+			requireSession(),
+			requireTenant(),
+			requireTenantEditor(),
+			jsonValidator(addPlaylistSongsInputSchema),
+			async (c) =>
+				c.json(
+					await serviceFactory(c.var.db).addSongs({
+						tenantId: c.var.session.activeTenantId!,
+						playlistId: c.req.param('id') as Id<'playlist'>,
+						input: c.req.valid('json')
+					})
+				)
 		)
 		.patch(
 			'/playlists/:id/tracks/:trackId',

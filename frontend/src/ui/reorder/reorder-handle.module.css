@@ -1,0 +1,36 @@
+.handle {
+	display: grid;
+	flex-shrink: 0;
+	align-self: stretch;
+	place-items: center;
+	width: 32px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--ui-muted);
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.handle:active {
+	cursor: grabbing;
+}
+
+.handle:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) {
+	.handle:hover {
+		color: var(--ui-text);
+	}
+}
+
+@media (pointer: coarse) {
+	.handle {
+		width: 44px;
+	}
+}

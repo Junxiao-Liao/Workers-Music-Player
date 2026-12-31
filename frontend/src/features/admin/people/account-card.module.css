@@ -1,0 +1,20 @@
+.account {
+	margin: 0;
+}
+
+.account dt {
+	color: var(--ui-muted);
+	font-size: var(--ui-text-sm);
+}
+
+.account dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--ui-font-mono);
+	font-size: var(--ui-text-lg);
+	user-select: all;
+}
+
+.account dd + dt {
+	margin-top: var(--ui-space-3);
+}

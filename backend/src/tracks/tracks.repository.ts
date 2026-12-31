@@ -4,7 +4,7 @@ import { sortKeyOf } from '../shared/sort-key';
 import type { Id } from '../shared/shared.type';
 import { artists, trackArtists } from '../artists/artists.orm';
 import { loadArtistsByTrackIds, replaceTrackArtists } from '../artists/track-artists.repository';
-import { toTrackDto, toTrackListItemDto } from './tracks.dto';
+import { coverUrlForTrack, toTrackDto, toTrackListItemDto } from './tracks.dto';
 import { tracks } from './tracks.orm';
 import type { LyricsStatus, TrackDto, TrackStatus } from './tracks.type';
 import type { TrackSort } from './tracks.dto';
@@ -40,6 +40,7 @@ export type TracksRepository = {
 	updateTrack(input: UpdateTrackRepoInput): Promise<TrackDto>;
 	setLyrics(input: SetLyricsRepoInput): Promise<TrackDto>;
 	clearLyrics(trackId: Id<'track'>, tenantId: Id<'tenant'>, now: Date): Promise<TrackDto>;
+	setCover(trackId: Id<'track'>, tenantId: Id<'tenant'>, coverR2Key: string | null, now: Date): Promise<TrackDto | null>;
 	softDelete(trackId: Id<'track'>, tenantId: Id<'tenant'>, now: Date): Promise<TrackDto | null>;
 };
 
@@ -52,7 +53,9 @@ export type CreateTrackInput = {
 	album: string | null;
 	contentType: string;
 	sizeBytes: number;
-	audioHash: string;
+	durationMs?: number | null;
+	audioHash: string | null;
+	originalSha256: string | null;
 	audioR2Key: string;
 	coverR2Key: string | null;
 	now: Date;
@@ -161,7 +164,9 @@ export function createTracksRepository(db: Db): TracksRepository {
 				album: input.album,
 				contentType: input.contentType,
 				sizeBytes: input.sizeBytes,
+				durationMs: input.durationMs ?? null,
 				audioHash: input.audioHash,
+				originalSha256: input.originalSha256,
 				audioR2Key: input.audioR2Key,
 				coverR2Key: input.coverR2Key,
 				status: 'pending',
@@ -269,6 +274,15 @@ export function createTracksRepository(db: Db): TracksRepository {
 			return (await toDtos(updated))[0]!;
 		},
 
+		setCover: async (trackId, tenantId, coverR2Key, now) => {
+			const rows = await db
+				.update(tracks)
+				.set({ coverR2Key, updatedAt: now })
+				.where(and(eq(tracks.id, trackId), eq(tracks.tenantId, tenantId), isNull(tracks.deletedAt)))
+				.returning();
+			return rows[0] ? (await toDtos([rows[0]]))[0]! : null;
+		},
+
 		softDelete: async (trackId, tenantId, now) => {
 			const rows = await db
 				.update(tracks)
@@ -283,12 +297,8 @@ export function createTracksRepository(db: Db): TracksRepository {
 		const artistMap = await loadArtistsByTrackIds(db, rows.map((row) => row.id));
 		return rows.map((row) => {
 			const artists = artistMap.get(row.id) ?? [];
-			const coverUrl = trackCoverUrl(row);
+			const coverUrl = coverUrlForTrack(row);
 			return listItems ? toTrackListItemDto(row, coverUrl, artists) : toTrackDto(row, coverUrl, artists);
 		});
-	}
-
-	function trackCoverUrl(row: TrackRow): string | null {
-		return row.coverR2Key ? `/api/tracks/${row.id}/cover` : null;
 	}
 }

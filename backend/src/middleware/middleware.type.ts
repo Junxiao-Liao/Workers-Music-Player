@@ -42,8 +42,11 @@ export type AuthRateLimitResult = {
 	allowed: boolean;
 };
 
+export type ApiBudget = 'browsing' | 'adding' | 'covers';
+
 export type ApiRateLimitInput = {
 	userId: UserId;
+	budget: ApiBudget;
 	now: Date;
 	max?: number;
 };

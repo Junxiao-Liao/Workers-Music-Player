@@ -38,7 +38,7 @@ const withCover = (cover: string): string[] => [
 
 export type Fixtures = Record<
 	| 'wav44Stereo' | 'wav48Mono' | 'wav96Stereo' | 'wavTiny' | 'flacTagged' | 'flacDamaged' | 'flacTruncated' | 'wavTruncated'
-	| 'mp3High' | 'mp3Low' | 'm4aHigh' | 'm4aLow' | 'garbage',
+	| 'mp3High' | 'mp3Low' | 'm4aHigh' | 'm4aLow' | 'oggOpus' | 'webmOpus' | 'oggVorbis' | 'garbage',
 	string
 >;
 
@@ -84,6 +84,9 @@ export const createFixtures = (directory: string): Fixtures => {
 		mp3Low: encode('low.mp3', ...withCover(cover), '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '128k', '-write_id3v1', '1'),
 		m4aHigh: encode('high.m4a', ...withCover(cover), '-ar', '44100', '-c:a', 'aac', '-b:a', '256k'),
 		m4aLow: encode('low.m4a', ...withCover(cover), '-ar', '44100', '-c:a', 'aac', '-b:a', '128k'),
+		oggOpus: encode('small.opus', ...tagArguments, '-c:a', 'libopus', '-b:a', '96k', '-f', 'ogg'),
+		webmOpus: encode('small.webm', ...tagArguments, '-c:a', 'libopus', '-b:a', '96k'),
+		oggVorbis: encode('small.ogg', ...tagArguments, '-ar', '44100', '-c:a', 'libvorbis', '-b:a', '96k'),
 		garbage
 	};
 };

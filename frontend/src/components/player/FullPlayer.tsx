@@ -13,10 +13,11 @@ import { Artwork, Button, IconButton, type IconGlyph } from '../../ui';
 import { ChevronDownGlyph, LyricsGlyph, QueueGlyph } from '../../ui/icon/glyphs';
 import styles from './full-player.module.css';
 import { LyricsView } from './LyricsView';
-import { currentItemOf } from './playback';
+import { currentItemOf, isPlayingOf } from './playback';
 import { QueueView } from './QueueView';
 import { SeekBar } from './SeekBar';
 import { TransportControls } from './TransportControls';
+import { useScreenWake } from './useScreenWake';
 import { VolumeControl } from './VolumeControl';
 
 function Stage({ song, stage }: { song: TrackDto; stage: PlayerStage }) {
@@ -57,19 +58,30 @@ function StageButtons({ song, stage }: { song: TrackDto; stage: PlayerStage }) {
 	);
 }
 
-function Deck({ itemId, song, stage }: { itemId: string; song: TrackDto; stage: PlayerStage }) {
+function Identity({ song, compact = false }: { song: TrackDto; compact?: boolean }) {
+	return (
+		<div className={styles.identity} data-compact={compact || undefined}>
+			{compact ? (
+				<span className={styles.thumbnail}>
+					<Artwork src={song.coverUrl} name={artworkName(song)} size="fill" />
+				</span>
+			) : null}
+			<div className={styles.names}>
+				<Drawer.Title className={styles.title}>{song.title}</Drawer.Title>
+				<div className={styles.artists}>
+					<ArtistLinks artists={song.artists} />
+				</div>
+			</div>
+			<SongMenu song={song} />
+		</div>
+	);
+}
+
+function Deck({ itemId, song, stage, identified }: { itemId: string; song: TrackDto; stage: PlayerStage; identified: boolean }) {
 	const desktop = useDesktop();
 	return (
 		<div className={styles.deck}>
-			<div className={styles.identity}>
-				<div className={styles.names}>
-					<Drawer.Title className={styles.title}>{song.title}</Drawer.Title>
-					<div className={styles.artists}>
-						<ArtistLinks artists={song.artists} />
-					</div>
-				</div>
-				<SongMenu song={song} />
-			</div>
+			{identified ? <Identity song={song} /> : null}
 			<div className={styles.seek}>
 				<SeekBar key={itemId} large />
 			</div>
@@ -101,6 +113,9 @@ export function FullPlayer() {
 	const item = usePlayerStore(currentItemOf);
 	const stage = stageFor(item?.track, chosenStage);
 	const empty = item === null;
+	const playing = usePlayerStore(isPlayingOf);
+	const compact = !useDesktop() && stage === 'lyrics';
+	useScreenWake(open && playing && stage === 'lyrics');
 	useCloseOnNavigate(closePlayer);
 	useEffect(() => {
 		if (empty) closePlayer();
@@ -109,14 +124,15 @@ export function FullPlayer() {
 		<Drawer.Root open={open && !empty} onOpenChange={(next) => setOpen(next)}>
 			<Drawer.Portal>
 				<Drawer.Viewport className={styles.viewport}>
-					<Drawer.Popup data-player className={styles.popup} initialFocus={(openedBy) => openedBy !== 'touch'}>
+					<Drawer.Popup data-player data-stage={stage} className={styles.popup} initialFocus={(openedBy) => openedBy !== 'touch'}>
 						{item ? (
 							<>
 								<div className={styles.header}>
 									<Drawer.Close render={<IconButton label={t('player_close')} icon={ChevronDownGlyph} />} />
+									{compact ? <Identity song={item.track} compact /> : null}
 								</div>
 								<Stage song={item.track} stage={stage} />
-								<Deck itemId={item.id} song={item.track} stage={stage} />
+								<Deck itemId={item.id} song={item.track} stage={stage} identified={!compact} />
 							</>
 						) : null}
 					</Drawer.Popup>

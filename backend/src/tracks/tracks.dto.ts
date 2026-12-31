@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fromUnixTimestampSeconds } from '../shared/time';
 import { artistDtoSchema } from '../artists/artists.dto';
+import { sha256Schema } from '../storage/storage.dto';
 import { initialOf } from '../shared/sort-key';
 import type { TrackDto } from './tracks.type';
 import type { tracks } from './tracks.orm';
@@ -41,6 +42,7 @@ export type CreateTrackInput = z.infer<typeof createTrackInputSchema>;
 export const uploadTrackFormSchema = z.object({
 	file: z.instanceof(File),
 	cover: z.instanceof(File).optional(),
+	originalSha256: sha256Schema.optional(),
 	title: z.string().trim().min(1).optional(),
 	artistNames: z
 		.union([z.string(), z.array(z.string())])
@@ -107,12 +109,17 @@ export const lyricsInputSchema = z.object({
 	lyricsLrc: z.string().min(1)
 });
 
+export const coverFormSchema = z.object({
+	cover: z.instanceof(File)
+});
+
 export type LyricsInput = z.infer<typeof lyricsInputSchema>;
 
-
 export function coverUrlForTrack(track: typeof tracks.$inferSelect): string | null {
-	return track.coverR2Key ? `/api/tracks/${track.id}/cover` : null;
+	return track.coverR2Key ? `/api/tracks/${track.id}/cover?v=${coverVersion(track.coverR2Key)}` : null;
 }
+
+const coverVersion = (key: string): string => (key.split('/').at(-1) ?? '').slice(0, 12);
 
 export function toTrackListItemDto(
 	track: typeof tracks.$inferSelect,

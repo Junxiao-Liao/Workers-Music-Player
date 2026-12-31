@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { api, parseApiResponse, type SessionDto } from '../api/client';
 import { canShare, libraryAccess, type LibraryRole } from '../domain/permissions';
+import { adminKeys } from './admin-keys';
 import { sessionKeys } from './session';
 
 const memberKeys = {
@@ -41,6 +42,7 @@ export function useMemberMutation(libraryId: string) {
 	return useMutation({
 		mutationFn: (change: MemberChange) => changeMember(libraryId, change),
 		onSuccess: async (_result, change) => {
+			void queryClient.invalidateQueries({ queryKey: adminKeys.all });
 			const readSession = () => queryClient.getQueryData<SessionDto>(sessionKeys.session);
 			const own = change.kind !== 'add' && change.userId === readSession()?.user.id;
 			if (own) await queryClient.invalidateQueries({ queryKey: sessionKeys.session });

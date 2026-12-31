@@ -13,7 +13,9 @@ async function dropDuringFirstLoad(page: Page, asset: RegExp) {
 }
 
 for (const [part, asset] of [
-	['a shared script', /\/assets\/react-dom-[^/]+\.js$/],
+	['the main script', /\/assets\/index-[^/]+\.js$/],
+	['the app frame script', /\/assets\/AppShell-[^/]+\.js$/],
+	['the language script', /\/assets\/en-[^/]+\.js$/],
 	['a page script', /\/assets\/SongsPage-[^/]+\.js$/]
 ] as const) {
 	test(`the app still opens when ${part} drops during the first load`, async ({ page }) => {

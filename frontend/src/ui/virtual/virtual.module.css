@@ -9,3 +9,13 @@
 	left: 0;
 	width: 100%;
 }
+
+.row[data-settling] {
+	transition: transform var(--ui-fast) var(--ui-ease);
+}
+
+.row[data-dragging] {
+	z-index: 1;
+	background: var(--ui-raised);
+	outline: 1px solid var(--ui-line-control);
+}

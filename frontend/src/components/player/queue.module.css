@@ -70,7 +70,6 @@
 	background: var(--ui-raised);
 }
 
-.handle,
 .song {
 	align-self: stretch;
 	margin: 0;
@@ -83,20 +82,6 @@
 	-webkit-tap-highlight-color: transparent;
 }
 
-.handle {
-	display: grid;
-	flex-shrink: 0;
-	place-items: center;
-	width: 32px;
-	color: var(--ui-muted);
-	cursor: grab;
-	touch-action: none;
-}
-
-.row[data-dragging] .handle {
-	cursor: grabbing;
-}
-
 .song {
 	display: flex;
 	flex: 1;
@@ -106,7 +91,6 @@
 	cursor: pointer;
 }
 
-.handle:focus-visible,
 .song:focus-visible {
 	outline: 2px solid var(--ui-accent-mark);
 	outline-offset: -2px;
@@ -169,20 +153,10 @@
 	.row[data-dragging]:hover {
 		background: var(--ui-raised);
 	}
-
-	.handle:hover {
-		color: var(--ui-text);
-	}
 }
 
 @media (min-width: 1280px) {
 	:root:has(.panel) {
 		--shell-end: 360px;
-	}
-}
-
-@media (pointer: coarse) {
-	.handle {
-		width: 44px;
 	}
 }

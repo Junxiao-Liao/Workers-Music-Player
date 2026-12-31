@@ -34,21 +34,26 @@ export type TagStripping = 'stripped' | 'nothing-to-strip' | 'unsafe-for-format'
 
 export type ConversionOutcome =
 	| { kind: 'converted'; encoder: 'native' | 'bundled' }
+	| { kind: 'remuxed'; reason: KeepReason }
 	| { kind: 'kept'; reason: KeepReason; tagStripping: TagStripping };
 
 export type Verification = 'decoded' | 'structure-only';
 
-export type PreparedSong = {
+export type SongIdentity = {
+	originalSha256: Sha256Hex;
+	tags: SongTags;
+	cover: CoverImage | null;
+};
+
+export type PreparedSong = SongIdentity & {
 	file: File;
+	sha256: Sha256Hex;
 	contentType: string;
 	duration: Seconds;
 	originalSize: ByteCount;
 	size: ByteCount;
-	originalSha256: Sha256Hex;
 	outcome: ConversionOutcome;
 	verification: Verification;
-	tags: SongTags;
-	cover: CoverImage | null;
 };
 
 export type ConversionFailureKind =
@@ -56,6 +61,7 @@ export type ConversionFailureKind =
 	| 'unsupported-format'
 	| 'corrupt-audio'
 	| 'verification-failed'
+	| 'outdated'
 	| 'unexpected';
 
 export type ConversionFailure = {
@@ -63,9 +69,10 @@ export type ConversionFailure = {
 	detail: string;
 };
 
-export type ConversionResult =
-	| { ok: true; song: PreparedSong }
-	| { ok: false; failure: ConversionFailure };
+type Attempted<Song> = { ok: true; song: Song } | { ok: false; failure: ConversionFailure };
+
+export type ConversionResult = Attempted<PreparedSong>;
+export type IdentityResult = Attempted<SongIdentity>;
 
 export class ConversionError extends Error {
 	constructor(

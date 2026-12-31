@@ -31,7 +31,7 @@ function Identity({ song, artists }: { song: TrackDto; artists: ReactNode }) {
 				<span className={styles.songTitle}>{song.title}</span>
 				<span className={styles.songArtists}>{artists}</span>
 			</div>
-			<button type="button" className={styles.open} aria-label={t('player_open_full')} onClick={() => openPlayer('cover')} />
+			<button type="button" className={styles.open} aria-label={t('player_open_full')} onClick={() => openPlayer()} />
 		</div>
 	);
 }

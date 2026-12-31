@@ -12,6 +12,9 @@ const API_RATE_LIMIT_WINDOW_SECONDS = 60;
 
 export const DEMO_API_RATE_LIMIT_MAX = 20;
 
+export const secondsUntilNextWindow = (now: Date): number =>
+	API_RATE_LIMIT_WINDOW_SECONDS - (Math.floor(now.getTime() / 1000) % API_RATE_LIMIT_WINDOW_SECONDS);
+
 export async function checkAuthRateLimit(
 	db: Db,
 	input: AuthRateLimitInput
@@ -34,7 +37,7 @@ export async function checkApiRateLimit(
 ): Promise<ApiRateLimitResult> {
 	const max = input.max ?? API_RATE_LIMIT_MAX;
 	const windowStart = Math.floor(input.now.getTime() / (API_RATE_LIMIT_WINDOW_SECONDS * 1000));
-	const key = `rate:api:${input.userId}:${windowStart}`;
+	const key = `rate:api:${input.budget}:${input.userId}:${windowStart}`;
 
 	try {
 		const next = await incrementRateLimit(db, key, input.now, API_RATE_LIMIT_WINDOW_SECONDS);

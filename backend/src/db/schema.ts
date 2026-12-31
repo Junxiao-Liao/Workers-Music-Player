@@ -6,6 +6,7 @@ export { playlistTracks, playlists } from '../playlists/playlists.orm';
 export { userPreferences } from '../prefs/prefs.orm';
 export { queueItems } from '../queue/queue.orm';
 export { rateLimits } from '../middleware/rate-limit.orm';
+export { storageActivity, storageClaims, storageUsage, storedObjects } from '../storage/storage.orm';
 export { memberships, tenants } from '../tenants/tenants.orm';
 export { tracks } from '../tracks/tracks.orm';
 export { users } from '../users/users.orm';

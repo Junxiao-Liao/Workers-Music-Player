@@ -118,6 +118,37 @@ for (const fixture of ['mp3Low', 'm4aLow'] as const) {
 	});
 }
 
+for (const { fixture, tolerance } of [
+	{ fixture: 'oggOpus', tolerance: 0.001 },
+	{ fixture: 'webmOpus', tolerance: 0.021 }
+] as const) {
+	test(`${fixture} moves its Opus packets into MP4 without encoding them again`, async ({ page }) => {
+		const source = workbench.fixtures[fixture];
+		const { song, file } = await convertFixture(page, workbench, source);
+		expect(song.outcome).toEqual({ kind: 'remuxed', reason: 'already-small' });
+		expect(song).toMatchObject({ contentType: 'audio/mp4', verification: 'decoded', originalSha256: sha256OfFile(source) });
+		expect(song.tags).toMatchObject({ title: 'Harbour Lights', artists: ['Test Ensemble'], album: 'Synthetic Evenings' });
+		expect(file.name).toBe('small.m4a');
+		expect(probe(file.path).format.format_name).toContain('mp4');
+		expect(probe(file.path).streams).toEqual([expect.objectContaining({ codec_name: 'opus', channels: 2 })]);
+		expect(decodeErrors(file.path)).toBe('');
+		expect(Math.abs(song.duration - fixtureDuration)).toBeLessThanOrEqual(tolerance);
+		const [original, moved] = [decodePcm(source, 2), decodePcm(file.path, 2)];
+		const shared = fixtureDuration * analysisRate * 2;
+		expect(original.length).toBeGreaterThanOrEqual(shared);
+		expect(Buffer.from(moved.buffer, 0, shared * 4).equals(Buffer.from(original.buffer, 0, shared * 4))).toBe(true);
+	});
+}
+
+test('a small Ogg Vorbis song is converted because Safari cannot stream Ogg', async ({ page }) => {
+	const source = workbench.fixtures.oggVorbis;
+	const { song, file } = await convertFixture(page, workbench, source);
+	expect(song.outcome).toEqual({ kind: 'converted', encoder: 'native' });
+	expect(song.contentType).toBe('audio/mp4');
+	expect(probe(file.path).streams).toEqual([expect.objectContaining({ codec_name: 'opus', channels: 2 })]);
+	expect(Math.abs(song.duration - fixtureDuration)).toBeLessThan(0.03);
+});
+
 test('a song that conversion would not shrink is returned unchanged', async ({ page }) => {
 	const source = workbench.fixtures.wavTiny;
 	const { song, file } = await convertFixture(page, workbench, source);
@@ -136,7 +167,7 @@ test('unreadable, damaged and truncated songs are refused', async ({ page }) => 
 		const attempt = await attemptConversion(page, workbench, workbench.fixtures[fixture]);
 		kinds.push(attempt.ok ? 'accepted' : attempt.kind);
 	}
-	expect(kinds).toEqual(['unsupported-format', 'corrupt-audio', 'corrupt-audio', 'corrupt-audio']);
+	expect(kinds).toEqual(['corrupt-audio', 'corrupt-audio', 'corrupt-audio', 'corrupt-audio']);
 });
 
 test('cancelling stops the conversion and its worker', async ({ page }) => {
@@ -148,7 +179,7 @@ test('cancelling stops the conversion and its worker', async ({ page }) => {
 	await expect.poll(() => page.workers().length).toBe(0);
 });
 
-for (const fixture of ['wav44Stereo', 'wav48Mono', 'm4aLow'] as const) {
+for (const fixture of ['wav44Stereo', 'wav48Mono', 'm4aLow', 'oggOpus', 'webmOpus'] as const) {
 	test(`${fixture} plays, seeks by range and ends on time`, async ({ page }) => {
 		const { file, song } = await convertFixture(page, workbench, workbench.fixtures[fixture]);
 		const playback = await page.evaluate(async (url) => {

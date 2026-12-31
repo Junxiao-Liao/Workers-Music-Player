@@ -1,6 +1,6 @@
 import { BufferTarget, EncodedAudioPacketSource, EncodedPacket, Mp4OutputFormat, Output } from 'mediabunny';
 import type { SourceContainer } from '../source/domain';
-import { opusFrameSize, opusHead, opusSampleRate, type OpusStream } from './domain';
+import { opusHead, opusSampleRate, packetFrames, type OpusStream } from './domain';
 
 export type OpusMuxer = {
 	container: SourceContainer;
@@ -17,13 +17,14 @@ const muxMp4 = async (stream: OpusStream): Promise<Blob> => {
 		codec: 'opus',
 		sampleRate: opusSampleRate,
 		numberOfChannels: stream.channels,
-		description: opusHead(stream)
+		description: stream.head ?? opusHead(stream)
 	};
-	for (const [index, data] of stream.packets.entries()) {
-		const start = index * opusFrameSize - stream.preSkip;
-		const end = Math.min(start + opusFrameSize, stream.frameCount);
+	let start = -stream.preSkip;
+	for (const data of stream.packets) {
+		const end = Math.min(start + packetFrames(data), stream.frameCount);
 		const packet = new EncodedPacket(data, 'key', start / opusSampleRate, (end - start) / opusSampleRate);
 		await source.add(packet, { decoderConfig });
+		start = end;
 	}
 	await output.finalize();
 	if (!target.buffer) throw new Error('The muxer produced no data');

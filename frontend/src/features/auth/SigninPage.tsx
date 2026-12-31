@@ -30,10 +30,11 @@ export function SigninPage() {
 	const [password, setPassword] = useState('');
 	const error = signin.error ?? demo.error;
 	const enter = () => void navigate(from, { replace: true });
+	const isSignedIn = session.isSuccess && session.dataUpdatedAt > 0;
 
 	useEffect(() => {
-		if (session.isSuccess) void navigate(from, { replace: true });
-	}, [session.isSuccess, navigate, from]);
+		if (isSignedIn) void navigate(from, { replace: true });
+	}, [isSignedIn, navigate, from]);
 
 	const submit = (event: FormEvent) => {
 		event.preventDefault();

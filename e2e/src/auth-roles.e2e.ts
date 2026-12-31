@@ -57,6 +57,29 @@ test('members can sign out and are returned to sign-in', async ({ page }) => {
 	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).toBeNull();
 });
 
+test('typing on sign-in survives a remembered session that has ended', async ({ page, context }) => {
+	await signInThroughForm(page, 'member');
+	await context.clearCookies();
+	const { promise: typed, resolve: finishTyping } = Promise.withResolvers<void>();
+	await page.route('**/api/auth/session', async (route) => {
+		await typed;
+		await route.continue();
+	});
+	const checked = page.waitForResponse('**/api/auth/session');
+	await page.goto('/signin');
+	await page.getByLabel('Username').fill('member');
+	await page.getByLabel('Password').fill(e2ePassword);
+	finishTyping();
+	expect((await checked).status()).toBe(401);
+	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).toBeNull();
+	await expect(page.getByLabel('Username')).toHaveValue('member');
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page).toHaveURL(/\/$/);
+	await page.unrouteAll();
+	await page.goto('/signin');
+	await expect(page).toHaveURL(/\/$/);
+});
+
 test('an expired session settles on sign-in', async ({ page, context }) => {
 	await signInThroughForm(page, 'member');
 	await context.clearCookies();

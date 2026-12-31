@@ -6,6 +6,8 @@ export type EmbeddedMetadata = {
 	picture: IPicture | null;
 };
 
+export const pictureBlob = ({ data, format }: IPicture): Blob => new Blob([new Uint8Array(data)], { type: format });
+
 const noMetadata: EmbeddedMetadata = {
 	tags: { title: null, artists: [], album: null, trackNumber: null, year: null, genre: null, lyrics: null },
 	picture: null

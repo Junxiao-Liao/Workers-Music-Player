@@ -51,6 +51,31 @@ const mp4End = async (file: Blob): Promise<Seconds | null> => {
 	return moov && track ? editListEnd(moov, track.payload) : null;
 };
 
+const oggProbeSize = 65_536;
+const oggHeadProbeSize = 512;
+const oggGranuleRate = 48_000;
+const oggTolerance: Seconds = 0.15;
+
+const indexOfAscii = (bytes: Uint8Array, text: string, from: number, step: 1 | -1): number => {
+	const codes = [...text].map((character) => character.charCodeAt(0));
+	for (let index = from; index >= 0 && index + codes.length <= bytes.length; index += step) {
+		if (codes.every((code, offset) => bytes[index + offset] === code)) return index;
+	}
+	return -1;
+};
+
+export const opusOggEnd = async (file: Blob, packetEnd: Seconds): Promise<Seconds> => {
+	const head = await readBytes(file, 0, oggHeadProbeSize);
+	const tail = await readBytes(file, file.size - oggProbeSize, Math.min(file.size, oggProbeSize));
+	const identification = indexOfAscii(head, 'OpusHead', 0, 1);
+	const lastPage = indexOfAscii(tail, 'OggS', tail.length - 14, -1);
+	if (identification < 0 || identification + 12 > head.length || lastPage < 0) return packetEnd;
+	const preSkip = new DataView(head.buffer).getUint16(identification + 10, true);
+	const granule = Number(new DataView(tail.buffer).getBigInt64(lastPage + 6, true));
+	const end = (granule - preSkip) / oggGranuleRate;
+	return end > 0 && end <= packetEnd && packetEnd - end <= oggTolerance ? end : packetEnd;
+};
+
 export const gaplessEnd = async (file: Blob, container: SourceContainer): Promise<Seconds | null> => {
 	if (container === 'mp3') return mp3End(file);
 	return container === 'mp4' ? mp4End(file) : null;

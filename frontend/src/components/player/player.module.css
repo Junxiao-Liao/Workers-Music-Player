@@ -115,6 +115,7 @@
 }
 
 .transport[data-size='large'] {
+	gap: 0;
 	justify-content: space-between;
 	width: 100%;
 	max-width: 360px;

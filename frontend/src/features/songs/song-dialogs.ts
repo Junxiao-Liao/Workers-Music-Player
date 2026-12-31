@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { TrackDto } from '../../api/client';
 
-export type SongDialog = { kind: 'playlist'; songs: readonly TrackDto[] } | { kind: 'delete'; song: TrackDto };
+export type SongDialog = { kind: 'playlist'; songs: readonly TrackDto[] };
 
 type SongDialogStore = {
 	dialog: SongDialog | null;

@@ -36,8 +36,8 @@ export async function signIn({ username }: { username: string }) {
 	const anonymous = await playwrightRequest.newContext({ baseURL: apiOrigin });
 	const response = await anonymous.post(apiUrl('/api/auth/signin'), { data: { username, password: e2ePassword } });
 	const session = await bodyOf<Session>(response, 200);
-	const token = /session=([^;]+)/.exec(response.headers()['set-cookie'] ?? '')?.[1];
+	const token = /session=([^;]+)/.exec(response.headers()['set-cookie'] ?? '')?.[1] ?? '';
 	await anonymous.dispose();
 	const api = await playwrightRequest.newContext({ baseURL: apiOrigin, extraHTTPHeaders: { Cookie: `session=${token}` } });
-	return { api, session };
+	return { api, session, token };
 }

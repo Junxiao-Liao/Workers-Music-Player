@@ -13,6 +13,7 @@ import { collectInBatches } from '../db/batch';
 import { positionSource, type PositionUpdate } from '../db/positions';
 import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import type { Id } from '../shared/shared.type';
+import { toUnixTimestampSeconds } from '../shared/time';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import type {
@@ -88,6 +89,13 @@ export type InsertPlaylistTrackInput = {
 	now: Date;
 };
 
+export type AppendTracksInput = {
+	tenantId: Id<'tenant'>;
+	playlistId: Id<'playlist'>;
+	trackIds: readonly string[];
+	now: Date;
+};
+
 export type SetPositionsInput = {
 	playlistId: Id<'playlist'>;
 	updates: PositionUpdate[];
@@ -117,6 +125,7 @@ export type PlaylistsRepository = {
 	findPlaylistTrack(input: FindPlaylistTrackInput): Promise<PlaylistTrackRow | null>;
 	findTrack(trackId: Id<'track'>, tenantId: Id<'tenant'>): Promise<TrackRow | null>;
 	insertPlaylistTrack(input: InsertPlaylistTrackInput): Promise<PlaylistTrackRow>;
+	appendTracks(input: AppendTracksInput): Promise<number>;
 	setPositions(input: SetPositionsInput): Promise<void>;
 	softDeletePlaylistTrack(input: SoftDeletePlaylistTrackInput): Promise<PlaylistTrackRow | null>;
 	touchPlaylist(input: TouchPlaylistInput): Promise<void>;
@@ -337,6 +346,28 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 				.where(eq(playlistTracks.id, id))
 				.limit(1);
 			return rows[0]!;
+		},
+
+		appendTracks: async ({ tenantId, playlistId, trackIds, now }) => {
+			const rows = JSON.stringify([...new Set(trackIds)].map((trackId) => ({ id: `plt_${crypto.randomUUID()}`, trackId })));
+			const added = await db
+				.insert(playlistTracks)
+				.select(sql`
+					select added.value ->> 'id', ${playlistId}, added.value ->> 'trackId',
+						(select coalesce(max(position_frac), 0) from playlist_tracks where playlist_id = ${playlistId} and deleted_at is null) + added.key + 1,
+						${toUnixTimestampSeconds(now)}, null
+					from json_each(${rows}) as added
+					where exists (
+						select 1 from tracks
+						where tracks.id = added.value ->> 'trackId' and tracks.tenant_id = ${tenantId}
+							and tracks.status = 'ready' and tracks.deleted_at is null
+					) and not exists (
+						select 1 from playlist_tracks
+						where playlist_id = ${playlistId} and track_id = added.value ->> 'trackId' and deleted_at is null
+					)
+				`)
+				.returning({ id: playlistTracks.id });
+			return added.length;
 		},
 
 		setPositions: async (input) => {

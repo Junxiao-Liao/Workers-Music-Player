@@ -23,6 +23,13 @@ export const assertSourceComplete = ({ declaredDuration }: SourceAudio, decoded:
 		`Decoded ${decoded.toFixed(3)} s of ${declaredDuration?.toFixed(3) ?? 'an unknown number of'} s`
 	);
 
+export const assertSameLength = ({ duration }: SourceAudio, kept: Seconds): void =>
+	rejectUnless(
+		Math.abs(kept - duration) <= sourceTolerance(duration),
+		'verification-failed',
+		`Expected ${duration.toFixed(3)} s, kept ${kept.toFixed(3)} s`
+	);
+
 const measureBlocks = async (blocks: AsyncIterable<PlanarBlock>, onPosition: (position: Seconds) => void) => {
 	const signal = measureSignal();
 	let duration = 0;

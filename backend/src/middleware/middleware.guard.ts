@@ -9,7 +9,12 @@ import { apiError } from '../http/api-error';
 import { canEditLibrary, canManagePeople } from '../tenants/permissions';
 import { isDemoUser } from '../users/demo-user';
 import { getClientIp } from './request-context';
-import { DEMO_API_RATE_LIMIT_MAX } from './rate-limit.service';
+import { DEMO_API_RATE_LIMIT_MAX, secondsUntilNextWindow } from './rate-limit.service';
+import type { ApiBudget } from './middleware.type';
+
+const BUDGET_SHARES: Record<ApiBudget, number> = { browsing: 1, adding: 10, covers: 10 };
+
+const LIBRARY_HEADER = 'X-Library-Id';
 
 export const enforceAuthRateLimit = () =>
 	createMiddleware<BackendEnv>(async (c, next) => {
@@ -31,7 +36,7 @@ export const enforceAuthRateLimit = () =>
 		await next();
 	});
 
-export const requireSession = () =>
+export const requireSession = (budget: ApiBudget = 'browsing') =>
 	createMiddleware<BackendEnv>(async (c, next) => {
 		const token = getCookie(c, SESSION_COOKIE);
 		if (!token) {
@@ -56,14 +61,16 @@ export const requireSession = () =>
 		}
 
 		if (!sessionContext.user.isAdmin) {
+			const now = new Date();
+			const allowance = positiveInt(c.env.API_RATE_LIMIT_MAX, 60);
 			const apiLimitResult = await c.var.middlewareService.checkApiRateLimit({
 				userId: sessionContext.user.id,
-				now: new Date(),
-				max: isDemoUser(sessionContext.user)
-					? Math.min(DEMO_API_RATE_LIMIT_MAX, positiveInt(c.env.API_RATE_LIMIT_MAX, 60))
-					: positiveInt(c.env.API_RATE_LIMIT_MAX, 60)
+				budget,
+				now,
+				max: BUDGET_SHARES[budget] * (isDemoUser(sessionContext.user) ? Math.min(DEMO_API_RATE_LIMIT_MAX, allowance) : allowance)
 			});
 			if (!apiLimitResult.allowed) {
+				c.header('Retry-After', String(secondsUntilNextWindow(now)));
 				throw apiError(429, 'rate_limited', 'Too many API requests. Try again later.');
 			}
 		}
@@ -73,9 +80,9 @@ export const requireSession = () =>
 
 type SelectTenant = (c: Context<BackendEnv>) => Id<'tenant'> | null;
 
-const activeTenant: SelectTenant = (c) => c.var.session.activeTenantId;
+const intendedTenant: SelectTenant = (c) => (c.req.header(LIBRARY_HEADER) as Id<'tenant'> | undefined) ?? c.var.session.activeTenantId;
 
-export const requireTenant = (selectTenant = activeTenant) =>
+export const requireTenant = (selectTenant = intendedTenant) =>
 	createMiddleware<BackendEnv>(async (c, next) => {
 		const session = { ...c.var.session, activeTenantId: selectTenant(c) };
 		if (!session.activeTenantId) {
@@ -104,6 +111,15 @@ export const requireTenantEditor = () =>
 	createMiddleware<BackendEnv>(async (c, next) => {
 		if (!canEditLibrary(c.var.session)) {
 			throw apiError(403, 'insufficient_role', 'Editor role required.');
+		}
+
+		await next();
+	});
+
+export const limitBody = (maxBytes: number) =>
+	createMiddleware<BackendEnv>(async (c, next) => {
+		if (Number(c.req.header('Content-Length') ?? 0) > maxBytes) {
+			throw apiError(413, 'payload_too_large', 'This upload is too large.');
 		}
 
 		await next();

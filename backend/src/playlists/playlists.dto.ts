@@ -56,6 +56,12 @@ export const addPlaylistTrackInputSchema = z.object({
 
 export type AddPlaylistTrackInput = z.infer<typeof addPlaylistTrackInputSchema>;
 
+export const addPlaylistSongsInputSchema = z.object({
+	trackIds: z.array(z.string().min(1)).min(1).max(1000)
+});
+
+export type AddPlaylistSongsInput = z.infer<typeof addPlaylistSongsInputSchema>;
+
 export const movePlaylistTrackInputSchema = z.object({
 	position: z.number().int().positive()
 });

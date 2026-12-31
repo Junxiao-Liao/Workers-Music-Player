@@ -1,44 +1,78 @@
+.frame {
+	position: relative;
+	height: 100%;
+}
+
 .synced,
 .plain {
+	box-sizing: border-box;
 	height: 100%;
-	margin: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
 }
 
 .synced {
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
+	align-items: stretch;
 	scrollbar-width: none;
 }
 
 .synced::before,
 .synced::after {
 	content: '';
-	flex: 0 0 40%;
+	flex: 0 0 45%;
 }
 
 .line {
-	width: 100%;
-	min-height: 44px;
+	position: relative;
+	display: grid;
 	flex-shrink: 0;
+	gap: var(--ui-space-1);
+	min-height: 44px;
 	margin: 0;
-	padding: var(--ui-space-2) var(--ui-space-1);
+	padding: var(--ui-space-3) var(--ui-space-2) var(--ui-space-3) var(--ui-space-4);
 	border: 0;
 	background: transparent;
 	color: var(--ui-muted);
-	font: 500 var(--ui-text-xl) / 1.4 var(--ui-font-sans);
+	font: 600 1.5rem / 1.35 var(--ui-font-sans);
 	text-align: left;
+	text-wrap: pretty;
 	overflow-wrap: anywhere;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
 	transition: color var(--ui-slow) linear;
 }
 
+.line::before {
+	content: '';
+	position: absolute;
+	inset: var(--ui-space-3) auto var(--ui-space-3) 0;
+	width: 3px;
+	background: var(--ui-accent-mark);
+	opacity: 0;
+	transition: opacity var(--ui-slow) linear;
+}
+
 .line[aria-current] {
 	color: var(--ui-accent-ink);
+}
+
+.line[aria-current]::before {
+	opacity: 1;
+}
+
+.translation {
+	font-size: 0.7em;
+	font-weight: 400;
+	line-height: 1.45;
+	white-space: pre-line;
+}
+
+.line[aria-current] .translation {
+	color: var(--ui-text);
 }
 
 .line:focus-visible {
@@ -46,15 +80,79 @@
 	outline-offset: -2px;
 }
 
-.gap {
-	flex: 0 0 var(--ui-space-6);
+.rest {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: var(--ui-space-2);
+	height: 56px;
+	padding-left: var(--ui-space-4);
 }
 
-.plain {
-	font-size: var(--ui-text-lg);
-	line-height: 1.8;
+.rest i {
+	width: 6px;
+	height: 6px;
+	background: var(--ui-line-control);
+	transition: background-color var(--ui-slow) linear;
+}
+
+.rest[data-current] i {
+	background: var(--ui-accent-mark);
+}
+
+.rest[data-closing] {
+	visibility: hidden;
+}
+
+.follow {
+	position: absolute;
+	bottom: var(--ui-space-4);
+	left: 50%;
+	border-radius: var(--ui-radius-md);
+	background: var(--ui-raised);
+	transform: translateX(-50%);
+}
+
+.failed {
+	display: grid;
+	place-items: center;
+	height: 100%;
+}
+
+.plain:focus-visible {
+	outline: 2px solid var(--ui-accent-mark);
+	outline-offset: -2px;
+}
+
+.verses {
+	max-width: 36em;
+	margin: 0;
+	padding-block: var(--ui-space-4) var(--ui-space-8);
+	font-size: 1.125rem;
+	line-height: 1.75;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+	.line {
+		padding-block: 14px;
+		font-size: 2rem;
+	}
+
+	.translation {
+		font-size: 0.625em;
+	}
+
+	.verses {
+		font-size: 1.25rem;
+	}
+}
+
+@media (max-width: 899px) and (max-height: 520px) {
+	.line {
+		font-size: var(--ui-text-xl);
+	}
 }
 
 @media (hover: hover) {

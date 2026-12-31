@@ -25,7 +25,7 @@ export type Conversion = {
 		originalSize: number;
 		size: number;
 		originalSha256: string;
-		outcome: { kind: 'converted'; encoder: string } | { kind: 'kept'; reason: string; tagStripping: string };
+		outcome: { kind: 'converted'; encoder: string } | { kind: 'remuxed'; reason: string } | { kind: 'kept'; reason: string; tagStripping: string };
 		verification: string;
 		tags: Record<string, unknown>;
 	};

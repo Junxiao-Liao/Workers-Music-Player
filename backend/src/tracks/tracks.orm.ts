@@ -31,6 +31,7 @@ export const tracks = sqliteTable(
 			.notNull()
 			.default('none'),
 		audioHash: text('audio_hash'),
+		originalSha256: text('original_sha256'),
 		audioR2Key: text('audio_r2_key').notNull(),
 		coverR2Key: text('cover_r2_key'),
 		status: text('status', { enum: ['pending', 'ready'] }).notNull().default('pending'),
@@ -45,6 +46,12 @@ export const tracks = sqliteTable(
 		index('tracks_tenant_album_idx').on(t.tenantId, t.album),
 		index('tracks_pending_cleanup_idx').on(t.status, t.createdAt),
 		index('tracks_audio_hash_idx').on(t.audioHash),
+		index('tracks_original_sha256_idx').on(t.originalSha256),
+		index('tracks_audio_r2_key_idx').on(t.audioR2Key),
+		index('tracks_cover_r2_key_idx').on(t.coverR2Key),
+		index('tracks_trash_idx')
+			.on(t.deletedAt, t.id)
+			.where(sql`${t.deletedAt} IS NOT NULL`),
 		index('tracks_page_created_idx')
 			.on(t.tenantId, t.createdAt, t.id)
 			.where(sql`${t.deletedAt} IS NULL`),

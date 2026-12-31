@@ -18,7 +18,7 @@
 		"check": "npm run policy && npm run typecheck && npm run lint",
 		"build": "npm run build -w r-listener-frontend && npm run build -w backend",
 		"e2e": "node e2e/scripts/run.mjs",
-		"size": "node scripts/check-bundle-size.mjs 290",
+		"size": "node scripts/check-bundle-size.mjs 240",
 		"e2e:sharded": "node e2e/scripts/run-sharded.mjs"
 	}
 }

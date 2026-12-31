@@ -1,0 +1,32 @@
+.toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-2);
+	padding-block: var(--ui-space-3);
+}
+
+.search {
+	flex: 1;
+	min-width: 0;
+	max-width: 310px;
+}
+
+.more {
+	display: flex;
+	justify-content: center;
+	padding-top: var(--ui-space-4);
+}
+
+.pair {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 132px;
+	align-items: start;
+	gap: var(--ui-space-2);
+}
+
+@media (max-width: 379px) {
+	.pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

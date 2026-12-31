@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useWindowVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
 
 type WindowVirtualListOptions = {
 	count: number;
@@ -7,9 +7,15 @@ type WindowVirtualListOptions = {
 	itemKey: (index: number) => string;
 	overscan?: number;
 	stickyTop?: number;
+	kept?: number | undefined;
 };
 
-export function useWindowVirtualList({ count, rowHeight, itemKey, overscan = 10, stickyTop = 0 }: WindowVirtualListOptions) {
+export const rangeKeeping = (kept: number | undefined) => (range: Range) => {
+	const visible = defaultRangeExtractor(range);
+	return kept === undefined || visible.includes(kept) ? visible : [...visible, kept].sort((a, b) => a - b);
+};
+
+export function useWindowVirtualList({ count, rowHeight, itemKey, overscan = 10, stickyTop = 0, kept }: WindowVirtualListOptions) {
 	const listRef = useRef<HTMLDivElement>(null);
 	const [scrollMargin, setScrollMargin] = useState(0);
 
@@ -29,7 +35,8 @@ export function useWindowVirtualList({ count, rowHeight, itemKey, overscan = 10,
 		getItemKey: itemKey,
 		overscan,
 		scrollMargin,
-		scrollPaddingStart: stickyTop
+		scrollPaddingStart: stickyTop,
+		rangeExtractor: rangeKeeping(kept)
 	});
 
 	return {

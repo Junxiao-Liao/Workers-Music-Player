@@ -1,0 +1,64 @@
+.main {
+	display: grid;
+	grid-template-columns: 160px minmax(0, 1fr);
+	gap: var(--ui-space-5);
+}
+
+.cover {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-2);
+	min-width: 0;
+}
+
+.coverActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ui-space-1);
+}
+
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-4);
+	min-width: 0;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+	align-items: start;
+	gap: var(--ui-space-4);
+}
+
+.lyrics {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ui-space-2);
+}
+
+.lyrics > :first-child {
+	align-self: stretch;
+}
+
+@media (max-width: 639px) {
+	.main {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cover {
+		display: grid;
+		grid-template-columns: 96px minmax(0, 1fr);
+		align-items: center;
+		gap: var(--ui-space-3);
+	}
+
+	.facts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.facts > :first-child {
+		grid-column: 1 / -1;
+	}
+}
