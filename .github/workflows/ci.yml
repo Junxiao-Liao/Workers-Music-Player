@@ -2,19 +2,8 @@ name: CI
 
 on:
   push:
-    paths:
-      - 'frontend/**'
-      - 'backend/**'
-      - 'e2e/**'
-      - 'scripts/**'
-      - '.github/workflows/ci.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'frontend/**'
-      - 'backend/**'
-      - 'e2e/**'
-      - 'scripts/**'
-      - '.github/workflows/ci.yml'
 
 permissions:
   contents: read
@@ -24,136 +13,71 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
+  check:
     runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      backend: ${{ steps.filter.outputs.backend }}
-      e2e: ${{ steps.filter.outputs.e2e }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            frontend:
-              - 'frontend/**'
-              - '.github/workflows/ci.yml'
-            backend:
-              - 'backend/**'
-              - '.github/workflows/ci.yml'
-            e2e:
-              - 'e2e/**'
-              - 'frontend/**'
-              - 'backend/**'
-              - '.github/workflows/ci.yml'
-
-  source-policy:
-    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - name: Install scanner dependencies
-        working-directory: backend
-        run: npm ci
-      - name: Check scanned sources for comments
-        run: node scripts/check-no-comments.mjs
-      - name: Check scanned sources for unit tests
-        run: node scripts/check-no-unit-tests.mjs
-      - name: Verify checkers reject seeded violations
-        run: |
-          comment_seed="$(mktemp --suffix=.ts)"
-          printf 'const seeded = 1; // seeded\n' > "$comment_seed"
-          if node scripts/check-no-comments.mjs "$comment_seed"; then
-            echo 'comment checker accepted a seeded comment' >&2
-            exit 1
-          fi
-          unit_seed="$(mktemp --suffix=.test.ts)"
-          printf 'export {}\n' > "$unit_seed"
-          if node scripts/check-no-unit-tests.mjs "$unit_seed"; then
-            echo 'unit test checker accepted a seeded unit test' >&2
-            exit 1
-          fi
-
-  frontend:
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Typecheck
+      - run: npm ci
+      - name: Source policy
+        run: npm run policy
+      - name: Types
         run: npm run typecheck
-      - name: Lint
+      - name: Lint and translations
         run: npm run lint
-      - name: Validate i18n catalogs
-        run: npm run i18n:check
-      - name: Build
-        run: npm run build
 
-  backend:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
+  build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Compile
-        run: npm run compile
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Build frontend assets
-        working-directory: frontend
-        run: npm ci && npm run build
-      - name: Build
-        run: npm run build
+      - run: npm ci
+      - run: npm run build
+      - name: First-load size limit
+        run: npm run size
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 3
 
   e2e:
-    needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm ci
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-      - name: Install e2e dependencies
-        working-directory: e2e
-        run: npm ci
-      - name: Install Chromium
-        working-directory: e2e
-        run: npx playwright install --with-deps chromium
-      - name: Typecheck e2e harness
-        working-directory: e2e
-        run: npm run typecheck
-      - name: Run complete end-to-end suite
-        working-directory: e2e
-        run: npm run e2e
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - run: npx playwright install --with-deps chromium
+      - name: Journeys ${{ matrix.shard }}/3
+        run: npm run e2e -- --shard=${{ matrix.shard }}/3
+        env:
+          E2E_REUSE_BUILD: '1'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-failure-${{ matrix.shard }}
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+          retention-days: 7
