@@ -1,3 +1,5 @@
+import type { ChosenFiles } from './useAddMusic';
+
 const readBatch = (reader: FileSystemDirectoryReader) =>
 	new Promise<FileSystemEntry[]>((resolve, reject) => {
 		reader.readEntries(resolve, reject);
@@ -18,9 +20,7 @@ async function filesIn(entry: FileSystemEntry): Promise<File[]> {
 	return isFolder(entry) ? (await Promise.all((await readFolder(entry)).map(filesIn))).flat() : [];
 }
 
-export type Drop = { files: readonly File[]; fromFolder: boolean };
-
-export async function droppedFiles(transfer: DataTransfer): Promise<Drop> {
+export async function droppedFiles(transfer: DataTransfer): Promise<ChosenFiles> {
 	const plain = Array.from(transfer.files);
 	const entries = Array.from(transfer.items, (item) => item.webkitGetAsEntry()).filter((entry) => entry !== null);
 	if (!entries.some(isFolder)) return { files: plain, fromFolder: false };

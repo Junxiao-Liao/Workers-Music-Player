@@ -11,23 +11,41 @@ export const isCutCopy = (serverQueue: readonly PlayerQueueItem[], localQueue: r
 	serverQueue.every((item, index) => item.id === localQueue[index]?.id);
 
 export function createServerSync() {
-	let send: (() => void) | null = null;
+	let send: (() => Promise<unknown>) | null = null;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let enabled = false;
 	let locallyControlled = false;
+	let sending = false;
+	let changedMeanwhile = false;
+
+	async function sendLatest() {
+		if (sending) {
+			changedMeanwhile = true;
+			return;
+		}
+		sending = true;
+		try {
+			do {
+				changedMeanwhile = false;
+				await send?.();
+			} while (changedMeanwhile);
+		} finally {
+			sending = false;
+		}
+	}
 
 	function schedule() {
 		if (!send || !enabled) return;
 		if (timer) clearTimeout(timer);
 		timer = setTimeout(() => {
 			timer = null;
-			send?.();
+			void sendLatest();
 		}, syncDelayMs);
 	}
 
 	return {
 		schedule,
-		configure: (sync: () => void) => {
+		configure: (sync: () => Promise<unknown>) => {
 			send = sync;
 		},
 		takeLocalControl: () => {

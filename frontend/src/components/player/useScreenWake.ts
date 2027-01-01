@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-function holdScreenAwake() {
+export function holdScreenAwake(): () => void {
 	let released = false;
 	let sentinel: WakeLockSentinel | null = null;
 

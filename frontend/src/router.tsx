@@ -49,7 +49,7 @@ export const router: ReturnType<typeof createBrowserRouter> = createBrowserRoute
 									{ path: 'artists/:artistId', lazy: page(() => import('./features/artists/ArtistDetailPage'), 'ArtistDetailPage') },
 									{ path: 'library/:trackId', lazy: page(() => import('./features/tracks/TrackDetailPage'), 'TrackDetailPage') },
 									{ path: 'playlists/:playlistId', lazy: page(() => import('./features/playlists/PlaylistDetailPage'), 'PlaylistDetailPage') },
-									{ path: 'upload', lazy: page(() => import('./features/upload/UploadPage'), 'UploadPage') },
+									{ path: 'upload', element: <Navigate to="/library" replace /> },
 									{ path: 'settings', lazy: page(() => import('./features/settings/SettingsPage'), 'SettingsPage') },
 									{ path: 'settings/change-password', lazy: page(() => import('./features/auth/ChangePasswordPage'), 'ChangePasswordPage') },
 									{

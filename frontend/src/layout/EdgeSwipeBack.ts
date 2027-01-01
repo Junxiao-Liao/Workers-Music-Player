@@ -22,7 +22,6 @@ function fallbackPath(pathname: string) {
 	if (/^\/artists\/[^/]+$/.test(pathname)) return '/artists';
 	if (/^\/playlists\/[^/]+$/.test(pathname)) return '/playlists';
 	if (pathname === '/settings/change-password') return '/settings';
-	if (pathname === '/upload') return '/library';
 	if (pathname === '/settings' || pathname.startsWith('/admin')) return '/';
 	return null;
 }

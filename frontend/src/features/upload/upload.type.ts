@@ -11,12 +11,10 @@ export type ActiveStage =
 	| { kind: 'ready'; payload: Payload }
 	| { kind: 'sending'; payload: Payload };
 
-export type Stage =
-	| ActiveStage
-	| { kind: 'landed'; song: TrackDto; found: boolean }
-	| { kind: 'failed'; messageKey: string; resume: ActiveStage | null; outdated?: boolean };
+export type FailedStage = { kind: 'failed'; messageKey: string; resume: ActiveStage | null; outdated?: boolean };
+export type LandedStage = { kind: 'landed'; song: TrackDto; found: boolean };
 
-export type UploadCover = { image: Blob; chosen: boolean };
+export type Stage = ActiveStage | LandedStage | FailedStage;
 
 export type Upload = {
 	id: string;
@@ -25,21 +23,26 @@ export type Upload = {
 	lyricsFile: string | null;
 	originalSha256: string | null;
 	details: SongDetails | null;
-	cover: UploadCover | null;
-	coverRemoved: boolean;
+	cover: Blob | null;
 	stage: Stage;
-	approved: boolean;
 };
 
 export const isLanded = ({ stage }: Upload): boolean => stage.kind === 'landed';
 export const isFailed = ({ stage }: Upload): boolean => stage.kind === 'failed';
-export const isUnusable = ({ stage }: Upload): boolean => stage.kind === 'failed' && !stage.resume;
+export const isRetriable = ({ stage }: Upload): boolean => stage.kind === 'failed' && stage.resume !== null;
+export const isUnusable = ({ stage }: Upload): boolean => stage.kind === 'failed' && stage.resume === null;
+export const isOutdated = ({ stage }: Upload): boolean => stage.kind === 'failed' && stage.outdated === true;
 export const isUnderway = (upload: Upload): boolean => !isLanded(upload) && !isFailed(upload);
-export const needsApproval = (upload: Upload): boolean => isUnderway(upload) && !upload.approved;
-export const isAdding = (upload: Upload): boolean => isUnderway(upload) && upload.approved;
 
-export const landedSongs = (uploads: readonly Upload[]): TrackDto[] =>
-	uploads.flatMap(({ stage }) => (stage.kind === 'landed' ? [stage.song] : []));
+export const landedStages = (uploads: readonly Upload[]): LandedStage[] =>
+	uploads.flatMap(({ stage }) => (stage.kind === 'landed' ? [stage] : []));
+
+export const landedSongs = (uploads: readonly Upload[]): TrackDto[] => [
+	...new Map(landedStages(uploads).map(({ song }) => [song.id, song])).values()
+];
+
+export const addedSongs = (uploads: readonly Upload[]): TrackDto[] =>
+	landedStages(uploads).flatMap(({ song, found }) => (found ? [] : [song]));
 
 export const restingStage = (stage: Stage): Stage => {
 	if (stage.kind === 'identifying') return { kind: 'waiting' };

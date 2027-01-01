@@ -16,10 +16,11 @@ type TabsProps<Value extends string> = {
 	tabs: readonly TabOption<Value>[];
 	size?: 'medium' | 'heading';
 	end?: ReactNode;
+	banner?: ReactNode;
 	sticky?: boolean;
 };
 
-export function Tabs<Value extends string>({ label, value, onValueChange, tabs, size = 'medium', end, sticky = false }: TabsProps<Value>) {
+export function Tabs<Value extends string>({ label, value, onValueChange, tabs, size = 'medium', end, banner, sticky = false }: TabsProps<Value>) {
 	return (
 		<Base.Root value={value} onValueChange={(next: Value) => onValueChange(next)}>
 			<div className={cx(styles.bar, size === 'heading' && styles.heading, sticky && styles.sticky)}>
@@ -32,6 +33,7 @@ export function Tabs<Value extends string>({ label, value, onValueChange, tabs, 
 				</Base.List>
 				{end}
 			</div>
+			{banner}
 			{tabs.map((tab) => (
 				<Base.Panel key={tab.value} value={tab.value} className={styles.panel}>
 					{tab.content}

@@ -10,9 +10,9 @@ export const queueKeys = {
 	server: ['queue'] as const
 };
 
-function snapshotSync() {
+function snapshotSync(): Promise<unknown> {
 	const state = usePlayerStore.getState();
-	void api.queue.sync
+	return api.queue.sync
 		.$put({
 			json: {
 				items: state.queue.slice(0, syncedSongLimit).map((item) => ({

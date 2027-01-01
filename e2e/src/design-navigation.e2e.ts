@@ -74,7 +74,7 @@ test('viewer accounts see playback actions without library mutation controls', a
 		await page.goto(route);
 		await expect(page.getByRole('link', { name: /Viewer Hidden/ }).or(page.getByRole('button', { name: track.title })).first()).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
-		await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Add music' })).toHaveCount(0);
 	}
 	await page.getByRole('button', { name: 'Account' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();

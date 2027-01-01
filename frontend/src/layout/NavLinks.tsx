@@ -2,6 +2,9 @@ import { Link, useLocation } from 'react-router';
 import { useTranslation } from '../i18n/useTranslation';
 import { Icon } from '../ui';
 import { sectionOf, type NavItem } from './navigation';
+import { UploadMark } from './UploadMark';
+
+const stripPaths: ReadonlySet<string> = new Set(['/library', '/artists']);
 
 type NavLinksProps = {
 	items: readonly NavItem[];
@@ -22,6 +25,7 @@ export function NavLinks({ items, className, linkClassName }: NavLinksProps) {
 					<Link key={item.to} to={item.to} className={linkClassName} aria-current={current}>
 						<Icon glyph={item.icon} size={20} />
 						<span>{t(item.labelKey)}</span>
+						{item.to === '/library' && !stripPaths.has(pathname) ? <UploadMark /> : null}
 					</Link>
 				);
 			})}

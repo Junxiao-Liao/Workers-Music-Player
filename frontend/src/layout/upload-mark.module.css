@@ -1,0 +1,36 @@
+.mark {
+	position: absolute;
+	top: 7px;
+	left: calc(50% + 9px);
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--ui-text);
+	box-shadow: 0 0 0 2px var(--ui-panel);
+	animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+.mark[data-failed] {
+	background: var(--ui-danger);
+	animation: none;
+}
+
+@keyframes breathe {
+	to {
+		background: var(--ui-line-control);
+	}
+}
+
+@media (min-width: 900px) {
+	.mark {
+		position: static;
+		margin: 0 var(--ui-space-1) 0 auto;
+		box-shadow: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mark {
+		animation: none;
+	}
+}

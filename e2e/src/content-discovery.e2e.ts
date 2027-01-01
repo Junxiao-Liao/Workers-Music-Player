@@ -186,7 +186,7 @@ test('an empty library offers one way to add music and an empty playlist nothing
 	for (const path of ['/library', '/artists']) {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { name: 'No songs yet', exact: true })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(1);
+		await expect(page.getByRole('button', { name: 'Add music' })).toHaveCount(1);
 		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	}
 	const { id } = (await (await api.post(apiUrl('/api/playlists'), { data: { name: 'Nothing yet' } })).json()) as { id: string };
