@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { apiUrl, authenticatePage, createApiSession, uploadTracks } from './helpers/api';
+import { songFile } from './helpers/song-files';
+import { chooseFiles, converted, openStrip, stripToggle, uploadRow } from './helpers/uploading';
 
 const viewports = {
 	desktop: { width: 1280, height: 800 },
@@ -56,19 +58,58 @@ for (const colorScheme of ['dark', 'light'] as const) {
 			await playerBar.getByRole('button', { name: 'Open player' }).click();
 			const player = page.getByRole('dialog', { name: /Accessible One/ });
 			await expect(player).toBeVisible();
-			await expectAccessible(page, 'Player');
-			await player.getByRole('button', { name: 'Lyrics' }).click();
 			await expect(player.getByRole('button', { name: 'first line' })).toBeVisible();
 			await expectAccessible(page, 'Player lyrics');
-			await player.getByRole('button', { name: 'Queue' }).click();
-			await expect(player.getByRole('list', { name: 'Queue' })).toBeVisible();
-			await expectAccessible(page, 'Player queue');
+			if (device === 'phone') await player.getByRole('tab', { name: 'Cover' }).click();
+			else await player.getByRole('button', { name: 'Lyrics' }).click();
+			await expect(player.getByRole('button', { name: 'first line' })).toBeHidden();
+			await expectAccessible(page, 'Player cover');
+			if (device === 'desktop') {
+				await player.getByRole('button', { name: 'Queue' }).click();
+				await expect(player.getByRole('list', { name: 'Queue' })).toBeVisible();
+				await expectAccessible(page, 'Player queue');
+			}
 			await player.getByRole('button', { name: 'Close player' }).click();
 			await expect(player).toBeHidden();
+			await page.goto('/queue');
+			await expect(page.getByRole('list', { name: 'Now playing' })).toContainText('Accessible One');
+			await expectAccessible(page, 'Queue');
 
 			await page.getByRole('button', { name: 'Share', exact: true }).click();
 			await expect(page.getByRole('dialog', { name: 'Share Default' }).getByRole('list', { name: 'Access' })).toBeVisible();
 			await expectAccessible(page, 'Share');
+		});
+
+		test(`adding songs has no serious accessibility violations, ${colorScheme} ${device}`, async ({ page }) => {
+			await page.setViewportSize(viewport);
+			await page.emulateMedia({ colorScheme });
+			await authenticatePage(page, 'admin');
+			const held = Promise.withResolvers<void>();
+			await page.route('**/api/uploads/song*', async (route) => {
+				await held.promise;
+				await route.continue();
+			});
+			const stamp = Date.now();
+			await page.goto('/library');
+			await chooseFiles(page, [
+				songFile({ name: 'heard.flac', frequency: 320, seconds: 1, tags: { title: `Heard ${stamp}` } }),
+				{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, 7) }
+			]);
+			await openStrip(page);
+			await expect(uploadRow(page, 'broken.mp3').getByRole('alert')).toBeVisible(converted);
+			await expect(uploadRow(page, `Heard ${stamp}`)).toContainText('Sending', converted);
+			await expectAccessible(page, 'Adding songs');
+			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Playlists' }).click();
+			await expectAccessible(page, 'Mark on Songs');
+			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Songs' }).click();
+			await openStrip(page);
+			held.resolve();
+			await expect(stripToggle(page)).toContainText('1 song not added', converted);
+			await expectAccessible(page, 'A song that failed');
+			await uploadRow(page, 'broken.mp3').getByRole('button', { name: 'Remove' }).click();
+			await expect(stripToggle(page)).toBeFocused();
+			await expect(stripToggle(page)).toContainText('Added 1 song');
+			await expectAccessible(page, 'Songs added');
 		});
 	}
 }

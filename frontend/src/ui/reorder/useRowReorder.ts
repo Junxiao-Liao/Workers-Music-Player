@@ -15,6 +15,7 @@ type DragOrigin = {
 
 type ReorderInput = {
 	scroller: Scroller;
+	first?: number;
 	count: number;
 	rowHeight: number;
 	onMove: (itemId: string, targetIndex: number) => void;
@@ -39,7 +40,7 @@ export function rowShift(index: number, drag: RowDrag | null, rowHeight: number)
 	return 0;
 }
 
-export function useRowReorder({ scroller, count, rowHeight, onMove }: ReorderInput) {
+export function useRowReorder({ scroller, first = 0, count, rowHeight, onMove }: ReorderInput) {
 	const [drag, setDrag] = useState<RowDrag | null>(null);
 	const origin = useRef<DragOrigin>({ pointerY: 0, scrolled: 0 });
 	const pointerY = useRef(0);
@@ -53,14 +54,14 @@ export function useRowReorder({ scroller, count, rowHeight, onMove }: ReorderInp
 			const travelled = pointerY.current - origin.current.pointerY + scroller.scrolled() - origin.current.scrolled;
 			setDrag((current) => {
 				if (!current) return null;
-				const shift = Math.max(-current.from * rowHeight, Math.min((count - 1 - current.from) * rowHeight, travelled));
+				const shift = Math.max((first - current.from) * rowHeight, Math.min((count - 1 - current.from) * rowHeight, travelled));
 				return shift === current.shift ? current : { ...current, shift, to: current.from + Math.round(shift / rowHeight) };
 			});
 			frame = requestAnimationFrame(follow);
 		};
 		frame = requestAnimationFrame(follow);
 		return () => cancelAnimationFrame(frame);
-	}, [active, count, rowHeight, scroller]);
+	}, [active, first, count, rowHeight, scroller]);
 
 	const handleProps = (id: string, index: number) => ({
 		onPointerDown: (event: PointerEvent<HTMLElement>) => {

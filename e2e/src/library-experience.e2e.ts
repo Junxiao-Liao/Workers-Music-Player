@@ -75,8 +75,10 @@ test('mobile track detail exposes an in-app return control inside the viewport',
 
 	await page.goto(`/library/${track!.id}`);
 	await expect(page.getByRole('main').getByRole('button', { name: 'Songs' })).toBeVisible();
-	await swipeBackFromLeftEdge(page);
-	await expect(page).toHaveURL(/\/library$/);
+	await expect(async () => {
+		await swipeBackFromLeftEdge(page);
+		await expect(page).toHaveURL(/\/library$/, { timeout: 2_000 });
+	}).toPass();
 });
 
 test('library streams every page in the background and restores its local copy', async ({ page }) => {

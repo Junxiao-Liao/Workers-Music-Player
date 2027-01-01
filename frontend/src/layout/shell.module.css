@@ -2,15 +2,18 @@
 	--shell-sidebar: 228px;
 	--shell-fade: 40px;
 	--shell-inset: 0px;
-	--shell-nav: calc(54px + max(8px, var(--rl-safe-bottom)));
+	--shell-nav-row: 54px;
+	--shell-nav: calc(var(--shell-nav-row) + max(8px, var(--rl-safe-bottom)));
+	--shell-player: 62px;
+	--shell-player-gap: 8px;
 	--shell-top: calc(52px + var(--rl-safe-top));
 	--shell-bottom: var(--shell-nav);
-	--ui-toast-offset: 78px;
+	--ui-toast-offset: calc(var(--shell-nav-row) + 24px);
 }
 
 :root:has(.shell[data-player]) {
-	--shell-bottom: calc(64px + var(--shell-nav));
-	--ui-toast-offset: 142px;
+	--shell-bottom: calc(var(--shell-nav) + var(--shell-player) + var(--shell-player-gap));
+	--ui-toast-offset: calc(var(--shell-nav-row) + var(--shell-player) + 30px);
 }
 
 .shell {
@@ -21,11 +24,11 @@
 	content: '';
 	position: fixed;
 	right: calc(var(--shell-inset) + var(--shell-end, 0px));
-	bottom: var(--shell-bottom);
+	bottom: var(--shell-nav);
 	left: 0;
 	z-index: 19;
-	height: var(--shell-fade);
-	background: linear-gradient(transparent, var(--ui-page));
+	height: calc(var(--shell-bottom) - var(--shell-nav) + var(--shell-fade));
+	background: linear-gradient(transparent, var(--ui-page) var(--shell-fade));
 	pointer-events: none;
 }
 
@@ -106,7 +109,6 @@
 .librarySwitcher:focus-visible,
 .account:focus-visible,
 .accountIcon:focus-visible,
-.adding:focus-visible,
 .sideLink:focus-visible,
 .bottomLink:focus-visible {
 	outline: 2px solid var(--ui-focus);
@@ -139,25 +141,6 @@
 	border-radius: 50%;
 }
 
-.adding {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: 13px;
-	min-height: 44px;
-	padding: 0 var(--ui-space-3);
-	border-radius: var(--ui-radius-md);
-	color: var(--ui-muted);
-	font-weight: 500;
-	text-decoration: none;
-	-webkit-tap-highlight-color: transparent;
-}
-
-.topBar .adding {
-	gap: 6px;
-	padding-inline: var(--ui-space-2);
-}
-
 .bottomNav {
 	position: fixed;
 	right: 0;
@@ -174,6 +157,7 @@
 }
 
 .bottomLink {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -198,12 +182,25 @@
 
 .playerPlace {
 	position: fixed;
-	right: 0;
-	bottom: var(--shell-nav);
-	left: 0;
+	right: calc(var(--shell-player-gap) + var(--rl-safe-right));
+	bottom: calc(var(--shell-nav) + var(--shell-player-gap));
+	left: calc(var(--shell-player-gap) + var(--rl-safe-left));
 	z-index: 21;
-	height: 64px;
-	background: var(--ui-panel);
+	height: var(--shell-player);
+	border-radius: 14px;
+	background: var(--ui-raised);
+}
+
+@media (max-width: 899px) and (max-height: 520px) {
+	:root:has(.shell) {
+		--shell-nav-row: 44px;
+	}
+
+	.bottomLink {
+		flex-direction: row;
+		gap: var(--ui-space-2);
+		font-size: var(--ui-text-sm);
+	}
 }
 
 @media (min-width: 900px) {
@@ -225,7 +222,9 @@
 	}
 
 	.shell::before {
+		bottom: var(--shell-bottom);
 		left: var(--shell-sidebar);
+		height: var(--shell-fade);
 	}
 
 	.shell::after {
@@ -266,8 +265,12 @@
 	}
 
 	.playerPlace {
+		right: 0;
 		bottom: 0;
+		left: 0;
 		height: var(--shell-bottom);
+		border-radius: 0;
+		background: var(--ui-panel);
 	}
 
 	.sidebar .library {
@@ -306,13 +309,11 @@
 
 @media (hover: hover) {
 	.account:hover,
-	.account[data-popup-open],
-	.adding:hover {
+	.account[data-popup-open] {
 		background: var(--ui-hover);
 	}
 
-	.sideLink:hover,
-	.adding:hover {
+	.sideLink:hover {
 		color: var(--ui-text);
 	}
 }

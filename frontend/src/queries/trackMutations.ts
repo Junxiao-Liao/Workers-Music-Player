@@ -3,10 +3,11 @@ import { usePlayerStore } from '../stores/player/player-store';
 import { api, inLibrary, parseApiResponse, type TrackDto } from '../api/client';
 import type { SongDetails } from '../domain/song-details';
 import { queryClient } from './query-client';
+import { announceSongChange } from './song-changes';
 
 export type CoverChange = { kind: 'same' } | { kind: 'none' } | { kind: 'new'; image: Blob };
 
-type SongChange = {
+type SongCorrection = {
 	song: TrackDto;
 	details: SongDetails;
 	cover: CoverChange;
@@ -39,8 +40,8 @@ export async function putCover({ id, tenantId }: SongRef, image: Blob, signal?: 
 	);
 }
 
-export async function deleteCover({ id, tenantId }: SongRef, signal?: AbortSignal): Promise<TrackDto> {
-	return parseApiResponse<TrackDto>(await api.tracks[':id'].cover.$delete({ param: { id } }, inLibrary(tenantId, signal)));
+async function deleteCover({ id, tenantId }: SongRef): Promise<TrackDto> {
+	return parseApiResponse<TrackDto>(await api.tracks[':id'].cover.$delete({ param: { id } }, inLibrary(tenantId)));
 }
 
 async function saveCover(song: SongRef, cover: CoverChange): Promise<void> {
@@ -59,34 +60,48 @@ async function saveLabels({ id, tenantId }: SongRef, { title, artistNames, album
 	);
 }
 
-async function saveSong({ song, details, cover }: SongChange): Promise<TrackDto> {
+const fetchSong = async ({ id, tenantId }: SongRef): Promise<TrackDto> =>
+	parseApiResponse<TrackDto>(await api.tracks[':id'].$get({ param: { id } }, inLibrary(tenantId)));
+
+async function saveSong({ song, details, cover }: SongCorrection): Promise<TrackDto> {
 	await saveCover(song, cover);
 	if (labelsDiffer(song, details)) await saveLabels(song, details);
 	if (song.lyricsLrc !== details.lyrics) await saveLyrics(song, details.lyrics);
-	return api.tracks[':id'].$get({ param: { id: song.id } }, inLibrary(song.tenantId)).then((response) => parseApiResponse<TrackDto>(response));
+	return fetchSong(song);
+}
+
+function showSaved(song: TrackDto) {
+	usePlayerStore.getState().amendTrack(song.id, song);
+	announceSongChange({ kind: 'saved', song });
+}
+
+export async function changeSongLyrics(song: SongRef, lyricsLrc: string): Promise<void> {
+	try {
+		await saveLyrics(song, lyricsLrc);
+		showSaved(await fetchSong(song));
+	} finally {
+		refreshSongViews();
+	}
 }
 
 export function useSaveSongMutation() {
 	return useMutation({
 		mutationFn: saveSong,
-		onSuccess: (song) => usePlayerStore.getState().amendTrack(song.id, song),
+		onSuccess: showSaved,
 		onSettled: refreshSongViews
 	});
 }
 
-type QueuePlace = { index: number; track: TrackDto };
-
-const queuePlaces = (songId: string): QueuePlace[] =>
-	usePlayerStore.getState().queue.flatMap(({ track }, index) => (track.id === songId ? [{ index, track }] : []));
-
 export async function deleteSong({ id, tenantId }: SongRef): Promise<() => Promise<void>> {
-	const places = queuePlaces(id);
 	await api.tracks[':id'].$delete({ param: { id } }, inLibrary(tenantId)).then((response) => parseApiResponse<undefined>(response));
-	usePlayerStore.getState().removeTracks([id]);
+	const { queue, removeTracks } = usePlayerStore.getState();
+	const queuedCopies = queue.filter((item) => item.track.id === id);
+	removeTracks([id]);
+	announceSongChange({ kind: 'deleted', songId: id });
 	refreshSongViews();
 	return async () => {
 		await api.tracks[':id'].restore.$post({ param: { id } }, inLibrary(tenantId)).then((response) => parseApiResponse<undefined>(response));
-		for (const { track, index } of places) usePlayerStore.getState().insertTrack(track, Math.min(index, usePlayerStore.getState().queue.length));
+		if (queuedCopies.length > 0) usePlayerStore.getState().restoreItems(queue, queuedCopies);
 		refreshSongViews();
 	};
 }

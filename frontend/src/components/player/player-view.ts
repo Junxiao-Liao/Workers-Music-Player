@@ -1,9 +1,10 @@
 import type { PlayerQueueItem } from '../../stores/player/types';
-import type { PlayerStage } from '../../stores/ui/player-ui';
 import type { CoverStage } from '../../ui';
+import type { PlayerStage } from './player-stage';
 
 export type PlayerViewProps = {
 	item: PlayerQueueItem;
 	stage: PlayerStage;
+	onStage: (stage: PlayerStage) => void;
 	coverStage: CoverStage;
 };

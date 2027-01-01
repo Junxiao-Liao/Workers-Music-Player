@@ -15,6 +15,9 @@ export function createAudioEngine({ getState, setState }: PlayerAccess, upNext: 
 	let element: HTMLAudioElement | null = null;
 	let intendedSeekMs: number | null = null;
 	let progressed = false;
+	let latestStart = 0;
+
+	const holds = (item: PlayerQueueItem | null) => element?.dataset.trackId === item?.track.id && !element?.error;
 
 	function resetSourceProgress() {
 		progressed = false;
@@ -31,30 +34,41 @@ export function createAudioEngine({ getState, setState }: PlayerAccess, upNext: 
 		if (!element) return;
 		configurePlaybackAudioSession();
 		setState({ pendingPlay: true });
-		void element
+		const attempt = ++latestStart;
+		const started = element;
+		void started
 			.play()
-			.then(() => setState({ pendingPlay: false }))
+			.then(() => {
+				if (attempt === latestStart && !started.paused) setState({ status: 'playing', pendingPlay: false });
+			})
 			.catch((error: unknown) => {
-				setState({ pendingPlay: true, lastError: error instanceof Error ? error.message : 'Playback was blocked.' });
+				if (attempt === latestStart) setState({ pendingPlay: true, lastError: error instanceof Error ? error.message : 'Playback was blocked.' });
 			});
 	}
 
 	function applySource(item: PlayerQueueItem, sourceUrl: string, autoplay: boolean) {
 		if (!element) return;
-		if (element.dataset.sourceUrl !== sourceUrl || element.dataset.trackId !== item.track.id) {
-			element.pause();
-			element.dataset.trackId = item.track.id;
-			element.dataset.sourceUrl = sourceUrl;
-			element.src = sourceUrl;
-			element.load();
-			resetSourceProgress();
-			setState({ positionMs: getState().pendingSeekMs ?? 0, durationMs: item.track.durationMs ?? 0 });
-		}
+		latestStart += 1;
+		element.pause();
+		element.dataset.trackId = item.track.id;
+		element.dataset.sourceUrl = sourceUrl;
+		element.src = sourceUrl;
+		element.load();
+		resetSourceProgress();
+		setState({ positionMs: getState().pendingSeekMs ?? 0, durationMs: item.track.durationMs ?? 0 });
 		if (autoplay) start();
+	}
+
+	function cueHeldSource() {
+		if (!element || element.readyState === HTMLMediaElement.HAVE_NOTHING) return;
+		const positionMs = getState().pendingSeekMs ?? 0;
+		seekElement(positionMs);
+		setState({ positionMs, pendingSeekMs: null });
 	}
 
 	function stop() {
 		if (!element) return;
+		latestStart += 1;
 		element.pause();
 		element.removeAttribute('src');
 		element.removeAttribute('data-track-id');
@@ -78,18 +92,19 @@ export function createAudioEngine({ getState, setState }: PlayerAccess, upNext: 
 			return;
 		}
 		applyOutput(element);
-		if (element.dataset.trackId !== item.track.id) {
+		if (!holds(item)) {
 			applySource(item, preparedAudioStreamUrl(item.track) ?? directStreamUrl(item.track.id), autoplay);
 			prepareAudioStream(item.track);
-		} else if (autoplay) {
-			start();
+		} else {
+			cueHeldSource();
+			if (autoplay) start();
 		}
 		if (autoplay) upNext.prepare();
 	}
 
 	function restoreCurrent() {
 		const { positionMs } = getState();
-		if (positionMs > 0 && element && element.readyState > HTMLMediaElement.HAVE_NOTHING && element.dataset.trackId === currentItemOf(getState())?.track.id) {
+		if (positionMs > 0 && element && element.readyState > HTMLMediaElement.HAVE_NOTHING && holds(currentItemOf(getState()))) {
 			seekElement(positionMs);
 			return;
 		}
@@ -113,17 +128,11 @@ export function createAudioEngine({ getState, setState }: PlayerAccess, upNext: 
 			};
 		},
 		playCurrent: () => {
-			const item = currentItemOf(getState());
-			if (element?.dataset.trackId !== item?.track.id) loadCurrent(true);
-			else start();
-		},
-		reloadCurrent: (autoplay: boolean) => {
-			if (!element) return;
-			delete element.dataset.trackId;
-			delete element.dataset.sourceUrl;
-			loadCurrent(autoplay);
+			if (holds(currentItemOf(getState()))) start();
+			else loadCurrent(true);
 		},
 		rewindAndPause: () => {
+			latestStart += 1;
 			element?.pause();
 			seekElement(0);
 		},

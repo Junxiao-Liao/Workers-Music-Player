@@ -56,7 +56,7 @@ export function TransportGallery() {
 					onClick={() => setPlaying(!playing)}
 				/>
 				<IconButton label={t('player_next')} icon={NextGlyph} />
-				<IconButton label={t('player_repeat')} icon={RepeatGlyph} pressed={false} />
+				<IconButton label={t('player_repeat_one')} icon={RepeatGlyph} pressed={false} />
 			</div>
 			<div className={styles.seek}>
 				<Numeric>{formatDuration(position * 1000)}</Numeric>

@@ -41,9 +41,9 @@ test('playback transport and local-first queue reconcile with the server', async
 		const body = await response.json();
 		return body.items.map((item: { track: { title: string } }) => item.track.title);
 	}, { timeout: 5000 }).toEqual([
-		`Playback One ${stamp}`,
 		`Playback Two ${stamp}`,
-		`Playback Three ${stamp}`
+		`Playback Three ${stamp}`,
+		`Playback One ${stamp}`
 	]);
 
 	await drawer.getByRole('button', { name: 'Clear' }).click();
@@ -61,9 +61,9 @@ test('playback transport and local-first queue reconcile with the server', async
 		const body = await response.json();
 		return body.items.map((item: { track: { title: string } }) => item.track.title);
 	}, { timeout: 5000 }).toEqual([
-		`Playback One ${stamp}`,
 		`Playback Two ${stamp}`,
-		`Playback Three ${stamp}`
+		`Playback Three ${stamp}`,
+		`Playback One ${stamp}`
 	]);
 });
 
@@ -116,7 +116,6 @@ test('synced lyrics render in the full player and support seek interactions', as
 	await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click();
 	await page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Open player', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('button', { name: 'Lyrics', exact: true }).click();
 	await expect(dialog.getByText('opening line', { exact: true })).toBeVisible();
 	await expect(dialog.getByText('later line', { exact: true })).toBeVisible();
 	await dialog.getByText('later line', { exact: true }).click();
@@ -178,5 +177,6 @@ test('a deleted song leaves the queue everywhere it stands', async ({ page }) =>
 	}).toEqual([kept!.id]);
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(queue.getByRole('listitem')).toHaveCount(3);
-	await expect(queue.getByRole('listitem').first()).toContainText(gone!.title);
+	await expect(queue.getByRole('listitem').first()).toContainText(kept!.title);
+	await expect(queue.getByRole('listitem').filter({ hasText: gone!.title })).toHaveCount(2);
 });

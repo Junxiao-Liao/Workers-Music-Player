@@ -144,7 +144,7 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 		['/playlists', 'Playlists', 'mobile-playlists'],
 		[`/playlists/${playlist.id}`, playlistName, 'mobile-playlist-detail'],
 		['/search', 'Search', 'mobile-search'],
-		['/upload', 'Add music', 'mobile-upload'],
+		['/queue', 'Your queue is empty', 'mobile-queue-empty'],
 		['/settings', 'Settings', 'mobile-settings'],
 		['/admin', 'Admin', 'mobile-admin']
 	];
@@ -164,7 +164,7 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await expect(playerBar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Shuffle', exact: true })).toBeHidden();
-	await expect(playerBar.getByRole('button', { name: 'Repeat', exact: true })).toBeHidden();
+	await expect(playerBar.getByRole('button', { name: 'Repeat one', exact: true })).toBeHidden();
 	const titleBox = await playerBar.getByText(title).boundingBox();
 	const pauseBox = await playerBar.getByRole('button', { name: 'Pause', exact: true }).boundingBox();
 	expect(titleBox).not.toBeNull();
@@ -174,7 +174,9 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	const navigationBox = await navigation.boundingBox();
 	expect(playerBox).not.toBeNull();
 	expect(navigationBox).not.toBeNull();
-	expect(playerBox!.y + playerBox!.height).toBeLessThanOrEqual(navigationBox!.y + 1);
+	expect(playerBox!.y + playerBox!.height).toBeLessThan(navigationBox!.y);
+	expect(playerBox!.x).toBeGreaterThan(0);
+	expect(playerBox!.x + playerBox!.width).toBeLessThan(mobileViewport.width);
 	for (const buttonName of ['Pause', 'Next']) {
 		const box = await playerBar.getByRole('button', { name: buttonName, exact: true }).boundingBox();
 		expect(box).not.toBeNull();
@@ -186,21 +188,21 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await playerBar.getByRole('button', { name: 'Open player', exact: true }).click();
 	const playerDialog = page.getByRole('dialog', { name: title });
 	await expect(playerDialog.getByRole('button', { name: 'Shuffle', exact: true })).toBeVisible();
-	await expect(playerDialog.getByRole('button', { name: 'Repeat', exact: true })).toBeVisible();
+	await expect(playerDialog.getByRole('button', { name: 'Repeat one', exact: true })).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 	await captureAuditScreenshot(page, 'mobile-full-player', false);
 
-	await expect(playerDialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+	await expect(playerDialog.getByRole('button', { name: 'Queue', exact: true })).toHaveCount(0);
 	await playerDialog.getByRole('button', { name: 'More actions' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Clear queue' })).toBeVisible();
 	await page.getByRole('menuitem', { name: 'Add to queue' }).click();
-	await playerDialog.getByRole('button', { name: 'Queue', exact: true }).click();
-	await expect(playerDialog.getByRole('list', { name: 'Queue' }).getByText(title)).toBeVisible();
-	await expectNoHorizontalOverflow(page);
-	await captureAuditScreenshot(page, 'mobile-queue', false);
 	await playerDialog.getByRole('button', { name: 'Close player', exact: true }).click();
 	await expect(playerDialog).toBeHidden();
 	await expect(playerBar).toBeVisible();
+	await navigation.getByRole('link', { name: 'Queue' }).click();
+	await expect(page.getByRole('list', { name: 'Up next' }).getByText(title)).toBeVisible();
+	await expectNoHorizontalOverflow(page);
+	await captureAuditScreenshot(page, 'mobile-queue', false);
 });
 
 test('desktop routes and playback chrome remain balanced at wide viewport', async ({ page }) => {
@@ -235,7 +237,7 @@ test('desktop routes and playback chrome remain balanced at wide viewport', asyn
 	const playerBar = page.getByRole('region', { name: 'Player' });
 	await expect(playerBar).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Shuffle', exact: true })).toBeVisible();
-	await expect(playerBar.getByRole('button', { name: 'Repeat', exact: true })).toBeVisible();
+	await expect(playerBar.getByRole('button', { name: 'Repeat one', exact: true })).toBeVisible();
 	await expect(playerBar.getByLabel('Seek')).toBeVisible();
 	await expect(playerBar.getByLabel('Volume')).toBeVisible();
 	await captureAuditScreenshot(page, 'desktop-player-bar', false);

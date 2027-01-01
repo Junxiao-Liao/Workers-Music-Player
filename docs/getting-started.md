@@ -34,6 +34,6 @@ Open <http://localhost:5173> in Chrome or Firefox and sign in. Safari refuses th
 
 1. Choose **Admin**, then **Libraries**, then **Create library**. You are the owner unless you pick someone else.
 2. Go to **Songs** and choose **Add music**.
-3. Drop in some files, check the names, and add them.
+3. Pick some files. They are added at once.
 
 Next: [share the library](./sharing) or [put it online](./self-hosting).

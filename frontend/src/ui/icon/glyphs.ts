@@ -1,4 +1,5 @@
 export * from './drawn-glyphs';
+export * from './player-glyphs';
 export {
 	Copy as CopyGlyph,
 	Eraser as PurgeGlyph,

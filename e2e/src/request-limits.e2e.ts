@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { sessionTokens } from './helpers/api';
 import { songFile } from './helpers/song-files';
 import { startStorageServer, type StorageServer } from './helpers/storage-server';
+import { chooseFiles, stripToggle, uploadStrip } from './helpers/uploading';
 
 const songCount = 30;
 
@@ -23,13 +24,13 @@ test('thirty songs are added and put in a playlist within the usual request limi
 	page.on('response', (response) => {
 		if (response.status() === 429) refused.push(response.url());
 	});
-	await page.goto(`${server.origin}/upload`);
-	await page.locator('input[type="file"][accept*=".lrc"]').setInputFiles(
+	await page.goto(`${server.origin}/library`);
+	await chooseFiles(
+		page,
 		Array.from({ length: songCount }, (_, index) => songFile({ name: `limit-${index}.flac`, frequency: 300 + index, seconds: 1, tags: { title: `Limit ${index}` } }))
 	);
-	await page.getByRole('button', { name: `Add ${songCount} songs` }).click();
-	await expect(page.getByText('Added', { exact: true })).toHaveCount(songCount, { timeout: 200_000 });
-	await page.getByRole('button', { name: 'Add to playlist' }).click();
+	await expect(stripToggle(page)).toContainText(`Added ${songCount} songs`, { timeout: 200_000 });
+	await uploadStrip(page).getByRole('button', { name: 'Add to playlist' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'New playlist', exact: true }).click();
 	await page.getByRole('dialog').getByLabel('Name').fill('Thirty');
 	await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();

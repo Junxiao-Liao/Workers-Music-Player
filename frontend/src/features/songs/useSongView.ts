@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
+import { isPlayerEntry } from '../../components/player/player-mark';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useSessionQuery } from '../../queries/session';
 import type { TrackSort } from '../../queries/tracks';
@@ -7,6 +8,7 @@ import { defaultSort, parseSort } from './song-sort';
 
 export function useSongView() {
 	const [params, setParams] = useSearchParams();
+	const { state } = useLocation();
 	const preferred = useSessionQuery().data?.preferences.defaultLibrarySort;
 	const linkedQuery = params.get('q') ?? '';
 	const writtenQuery = useRef(linkedQuery);
@@ -22,16 +24,16 @@ export function useSongView() {
 					else next.delete(name);
 					return next;
 				},
-				{ replace: true, preventScrollReset: true }
+				{ replace: true, preventScrollReset: true, state }
 			),
-		[setParams]
+		[setParams, state]
 	);
 
 	useEffect(() => {
-		if (q === writtenQuery.current) return;
+		if (q === writtenQuery.current || isPlayerEntry(state)) return;
 		writtenQuery.current = q;
 		write('q', q);
-	}, [q, write]);
+	}, [q, state, write]);
 
 	useEffect(() => {
 		if (linkedQuery === writtenQuery.current) return;

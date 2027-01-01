@@ -2,13 +2,8 @@ import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { apiUrl, authenticatePage, createApiSession, uploadTrack, type Track } from './helpers/api';
 import { createAccount, createLibrary, signIn } from './helpers/libraries';
-import { coverFile, lyricsFile, songFile, type BrowserFile } from './helpers/song-files';
-
-const converted = { timeout: 45_000 };
-
-const chooseFiles = (page: Page, files: BrowserFile[]) => page.locator('input[type="file"][accept*=".lrc"]').first().setInputFiles(files);
-
-const rowOf = (page: Page, title: string) => page.getByRole('main').getByRole('listitem').filter({ hasText: title });
+import { coverFile, lyricsFile, songFile } from './helpers/song-files';
+import { addMusicButton, chooseFiles, converted, dropFiles, openStrip, stripToggle, uploadRow, uploadRows, uploadStrip } from './helpers/uploading';
 
 const songNamed = async (page: Page, title: string) => {
 	const response = await page.request.get(apiUrl('/api/tracks'), { params: { q: title } });
@@ -16,57 +11,120 @@ const songNamed = async (page: Page, title: string) => {
 	return items[0]!;
 };
 
-const refuseDuplicate = async (page: Page, file: BrowserFile) => {
-	await chooseFiles(page, [file]);
-	await expect(page.getByText('Already in library')).toBeVisible(converted);
+const holdRequests = async (page: Page, path: string) => {
+	const held = Promise.withResolvers<void>();
+	await page.route(path, async (route) => {
+		await held.promise;
+		await route.continue();
+	});
+	return held.resolve;
 };
 
-test('songs arrive with their tags, covers and lyrics and can be played at once', async ({ page }) => {
+const navigation = (page: Page) => page.getByRole('navigation', { name: 'Primary navigation' });
+
+const notifications = (page: Page) => page.getByRole('region', { name: 'Notifications' });
+
+const pdf = { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('notes') };
+
+test('chosen songs are added at once with their tags, covers and lyrics and can be played', async ({ page }) => {
 	await authenticatePage(page);
 	const stamp = Date.now();
 	const tagged = `Tagged ${stamp}`;
 	const plain = `Plain ${stamp}`;
-	const corrected = `Corrected ${stamp}`;
 	const taggedFile = songFile({ name: 'one.flac', frequency: 330, tags: { title: tagged, artist: 'Tag Artist', album: 'Tag Album', track: '4', date: '2011' } });
 
-	await page.goto('/upload');
-	await expect(page.getByRole('heading', { name: 'Add music' })).toBeVisible();
-	await chooseFiles(page, [
-		taggedFile,
-		songFile({ name: `${plain}.flac`, frequency: 440 }),
-		lyricsFile(`${plain}.lrc`, '[00:00.50]Matched line\n[00:01.50]Second line')
-	]);
-	await expect(rowOf(page, tagged)).toContainText('Tag Artist · Tag Album');
-	await expect(rowOf(page, tagged).locator('img')).toBeVisible();
-	await expect(rowOf(page, plain)).toContainText('No artist');
-	await expect(rowOf(page, plain).getByRole('img', { name: 'Lyrics' })).toBeVisible();
-
-	await rowOf(page, plain).getByRole('button', { name: 'Edit' }).click();
-	const form = page.getByRole('dialog', { name: 'Edit song' });
-	await expect(form.getByLabel('Lyrics', { exact: true })).toHaveValue(/Matched line/);
-	await form.getByLabel('Title').fill(corrected);
-	await form.getByLabel('Artists').fill('First Singer, Second Singer');
-	await form.getByRole('button', { name: 'Save' }).click();
-	await expect(rowOf(page, corrected)).toContainText('First Singer, Second Singer');
-
-	await page.getByRole('button', { name: 'Add 2 songs' }).click();
-	await expect(page.getByText('Added', { exact: true })).toHaveCount(2, converted);
+	await page.goto('/library');
+	const chooser = page.waitForEvent('filechooser');
+	await addMusicButton(page).click();
+	const picker = await chooser;
+	expect(picker.isMultiple()).toBe(true);
+	await picker.setFiles([taggedFile, songFile({ name: `${plain}.flac`, frequency: 440 }), lyricsFile(`${plain}.lrc`, '[00:00.50]Matched line\n[00:01.50]Second line')]);
+	await expect(stripToggle(page)).toContainText('Added 2 songs', converted);
+	await openStrip(page);
+	await expect(uploadRow(page, tagged)).toContainText('Tag Artist');
+	await expect(uploadRow(page, tagged).locator('img')).toBeVisible();
+	await expect(page.getByRole('row').filter({ hasText: tagged })).toBeVisible();
 
 	const taggedSong = await songNamed(page, tagged);
 	expect(taggedSong).toMatchObject({ album: 'Tag Album', trackNumber: 4, year: 2011, status: 'ready' });
 	expect(taggedSong.coverUrl).toBeTruthy();
-	const correctedSong = await songNamed(page, corrected);
-	expect(correctedSong.artists.map(({ name }) => name)).toEqual(['First Singer', 'Second Singer']);
-	expect(correctedSong.lyricsStatus).toBe('synced');
+	expect((await songNamed(page, plain)).lyricsStatus).toBe('synced');
 
-	await page.getByRole('button', { name: 'Play now' }).click();
+	await uploadStrip(page).getByRole('button', { name: 'Play now' }).click();
 	await expect(page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect(page.locator('audio')).toHaveJSProperty('paused', false);
-	await page.getByRole('button', { name: 'Add to playlist' }).click();
+	await uploadStrip(page).getByRole('button', { name: 'Add to playlist' }).click();
 	await expect(page.getByRole('dialog', { name: 'Add to playlist' })).toBeVisible();
 	await page.keyboard.press('Escape');
 
-	await refuseDuplicate(page, taggedFile);
+	await chooseFiles(page, [taggedFile]);
+	await expect(stripToggle(page)).toContainText('Already in library', converted);
+	await expect(uploadRows(page)).toHaveCount(1);
+	await uploadStrip(page).getByRole('button', { name: 'Dismiss' }).click();
+	await expect(uploadStrip(page)).toBeHidden();
+});
+
+test('three songs are sent at once and the rest wait their turn', async ({ page }) => {
+	await authenticatePage(page);
+	const stamp = Date.now();
+	const waiting: (() => void)[] = [];
+	let mostInFlight = 0;
+	await page.route('**/api/uploads/song*', async (route) => {
+		const { promise, resolve } = Promise.withResolvers<void>();
+		waiting.push(resolve);
+		mostInFlight = Math.max(mostInFlight, waiting.length);
+		await promise;
+		await route.continue();
+	});
+	await page.goto('/library');
+	await chooseFiles(page, Array.from({ length: 5 }, (_, index) => songFile({ name: `lane-${index}.flac`, frequency: 300 + index * 20, seconds: 1, tags: { title: `Lane ${index} ${stamp}` } })));
+	await openStrip(page);
+	await expect(stripToggle(page)).toContainText('Adding 1 of 5');
+	await expect(uploadStrip(page).getByRole('progressbar')).toBeVisible();
+	await expect(uploadRows(page).filter({ hasText: 'Sending' })).toHaveCount(3, converted);
+	await expect(uploadRows(page).filter({ hasText: 'Waiting' })).toHaveCount(2, converted);
+	expect(waiting).toHaveLength(3);
+	waiting.shift()!();
+	await expect(stripToggle(page)).toContainText('Adding 2 of 5', converted);
+	await expect.poll(() => waiting.length).toBe(3);
+	expect(mostInFlight).toBe(3);
+
+	await chooseFiles(page, [songFile({ name: 'lane-5.flac', frequency: 900, seconds: 1, tags: { title: `Lane 5 ${stamp}` } })]);
+	await expect(stripToggle(page)).toContainText('Adding 2 of 6');
+	await expect
+		.poll(async () => {
+			waiting.splice(0).forEach((release) => release());
+			return stripToggle(page).textContent();
+		}, converted)
+		.toContain('Added 6 songs');
+});
+
+test('identical files chosen together land once, even when the first fails', async ({ page }) => {
+	await authenticatePage(page);
+	const title = `Twin ${Date.now()}`;
+	const original = songFile({ name: 'original.flac', frequency: 350, tags: { title } });
+	const copy = { ...original, name: 'copy.flac' };
+	let attempts = 0;
+	let inFlight = 0;
+	let mostInFlight = 0;
+	await page.route('**/api/uploads/song*', async (route) => {
+		attempts += 1;
+		inFlight += 1;
+		mostInFlight = Math.max(mostInFlight, inFlight);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		inFlight -= 1;
+		await (attempts === 1 ? route.fulfill({ status: 422, json: { error: { code: 'invalid', message: 'No' } } }) : route.continue());
+	});
+	await page.goto('/library');
+	await chooseFiles(page, [original, copy]);
+	await expect(stripToggle(page)).toContainText('1 song not added', converted);
+	await expect(stripToggle(page)).toContainText("Couldn't send this song.");
+	await uploadStrip(page).getByRole('button', { name: 'Retry' }).click();
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
+	await expect(stripToggle(page)).toContainText('1 already in library');
+	expect({ attempts, mostInFlight }).toEqual({ attempts: 2, mostInFlight: 1 });
+	const { items } = (await (await page.request.get(apiUrl('/api/tracks'), { params: { q: title } })).json()) as { items: Track[] };
+	expect(items).toHaveLength(1);
 });
 
 test('a song from another library is added without sending it again', async ({ page, context }) => {
@@ -92,14 +150,14 @@ test('a song from another library is added without sending it again', async ({ p
 	page.on('request', (request) => {
 		if (request.method() === 'POST') sent.push(new URL(request.url()).pathname);
 	});
-	await page.goto('/upload');
+	await page.goto('/');
 	await chooseFiles(page, [file]);
-	await expect(page.getByText('Ready')).toBeVisible(converted);
-	await page.getByRole('button', { name: 'Add 1 song' }).click();
-	await expect(page.getByText('Added', { exact: true })).toBeVisible(converted);
+	await expect(page).toHaveURL(/\/library$/);
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
 	expect(sent).toContain('/api/uploads/reuse');
 	expect(sent).not.toContain('/api/uploads/song');
-	await rowOf(page, 'Shared Song').getByRole('link').click();
+	await openStrip(page);
+	await uploadRow(page, 'Shared Song').getByRole('link').click();
 	await expect(page.getByRole('heading', { name: 'Shared Song' })).toBeVisible();
 	await expect(page.getByRole('main').locator('img').first()).toBeVisible();
 	await api.dispose();
@@ -114,50 +172,68 @@ test('each failure says why in one line and can be retried', async ({ page }) =>
 		if (answer === 'full') return route.fulfill({ json: { fits: false } });
 		return answer === 'offline' ? route.abort() : route.continue();
 	});
-	await page.goto('/upload');
+	await page.goto('/library');
 	await chooseFiles(page, [
 		songFile({ name: 'retry.flac', frequency: 610, tags: { title } }),
 		{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, 7) }
 	]);
-	await expect(rowOf(page, 'broken.mp3').getByRole('alert')).toHaveText('This file is damaged.', converted);
-	await expect(rowOf(page, 'broken.mp3').getByRole('button', { name: 'Retry' })).toHaveCount(0);
-	await rowOf(page, 'broken.mp3').getByRole('button', { name: 'Remove' }).click();
-	await expect(rowOf(page, 'broken.mp3')).toHaveCount(0);
-
-	await page.getByRole('button', { name: 'Add 1 song' }).click();
-	await expect(rowOf(page, title).getByRole('alert')).toHaveText('Not enough space.', converted);
+	await expect(stripToggle(page)).toContainText('2 songs not added', converted);
+	await openStrip(page);
+	await expect(uploadRow(page, 'broken.mp3').getByRole('alert')).toHaveText('This file is damaged.');
+	await expect(uploadRow(page, 'broken.mp3').getByRole('button', { name: 'Retry' })).toHaveCount(0);
+	await uploadRow(page, 'broken.mp3').getByRole('button', { name: 'Remove' }).click();
+	await expect(uploadRow(page, 'broken.mp3')).toHaveCount(0);
+	await expect(uploadRow(page, title).getByRole('alert')).toHaveText('Not enough space.');
 	answer = 'offline';
-	await rowOf(page, title).getByRole('button', { name: 'Retry' }).click();
-	await expect(rowOf(page, title).getByRole('alert')).toHaveText("Couldn't send this song.");
+	await uploadRow(page, title).getByRole('button', { name: 'Retry' }).click();
+	await expect(uploadRow(page, title).getByRole('alert')).toHaveText("Couldn't send this song.");
 	answer = 'normal';
-	await rowOf(page, title).getByRole('button', { name: 'Retry' }).click();
-	await expect(page.getByText('Added', { exact: true })).toBeVisible(converted);
+	await uploadRow(page, title).getByRole('button', { name: 'Retry' }).click();
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
 
-	await chooseFiles(page, [{ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('notes') }]);
-	await expect(page.getByRole('region', { name: 'Notifications' })).toContainText("This file type isn't supported.");
-	await chooseFiles(page, [songFile({ name: 'mixed.flac', frequency: 640 }), { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('notes') }]);
-	await expect(page.getByRole('region', { name: 'Notifications' })).toContainText("1 file wasn't added.");
+	await chooseFiles(page, [pdf]);
+	await expect(notifications(page)).toContainText("This file type isn't supported.");
+	await chooseFiles(page, [songFile({ name: 'mixed.flac', frequency: 640 }), pdf]);
+	await expect(notifications(page)).toContainText("1 file wasn't added.");
 });
 
-test('adding continues on other screens and closing the page asks first', async ({ page }) => {
+test('several failed songs are retried together and leave only when asked to', async ({ page }) => {
+	await authenticatePage(page);
+	const stamp = Date.now();
+	let full = true;
+	await page.route('**/api/uploads/space*', (route) => (full ? route.fulfill({ json: { fits: false } }) : route.continue()));
+	await page.goto('/library');
+	await chooseFiles(page, [1, 2].map((index) => songFile({ name: `again-${index}.flac`, frequency: 600 + index * 15, seconds: 1, tags: { title: `Again ${index} ${stamp}` } })));
+	await expect(stripToggle(page)).toContainText('2 songs not added', converted);
+	await navigation(page).getByRole('link', { name: 'Playlists' }).click();
+	await expect(navigation(page).getByRole('link', { name: 'Songs' }).getByRole('img', { name: '2 songs not added' })).toBeVisible();
+	await navigation(page).getByRole('link', { name: 'Songs' }).click();
+	full = false;
+	await uploadStrip(page).getByRole('button', { name: 'Retry all' }).click();
+	await expect(stripToggle(page)).toContainText('Added 2 songs', converted);
+	await expect(page.getByRole('row').filter({ hasText: `Again 1 ${stamp}` })).toBeVisible();
+	await uploadStrip(page).getByRole('button', { name: 'Dismiss' }).click();
+	await expect(uploadStrip(page)).toBeHidden();
+
+	await chooseFiles(page, [1, 2].map((index) => ({ name: `ruined-${index}.mp3`, mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, index) })));
+	await expect(stripToggle(page)).toContainText('2 songs not added', converted);
+	await expect(uploadStrip(page).getByRole('button', { name: 'Retry all' })).toHaveCount(0);
+	await uploadStrip(page).getByRole('button', { name: 'Remove failed' }).click();
+	await expect(uploadStrip(page)).toBeHidden();
+});
+
+test('dropped songs are added on other screens too and closing the page asks first', async ({ page }) => {
 	await authenticatePage(page);
 	const title = `Background ${Date.now()}`;
-	const held = Promise.withResolvers<void>();
-	await page.route('**/api/uploads/space*', async (route) => {
-		await held.promise;
-		await route.continue();
-	});
-	await page.goto('/upload');
+	const release = await holdRequests(page, '**/api/uploads/space*');
+	await page.goto('/artists');
 	const dropped = songFile({ name: 'dropped.flac', frequency: 700, tags: { title } });
-	const transfer = await page.evaluateHandle(({ name, type, base64 }) => {
-		const data = new DataTransfer();
-		data.items.add(new File([Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))], name, { type }));
-		return data;
-	}, { name: dropped.name, type: dropped.mimeType, base64: dropped.buffer.toString('base64') });
-	await page.getByText('Drop audio files here').dispatchEvent('drop', { dataTransfer: transfer });
-	await expect(rowOf(page, title)).toBeVisible();
-	await page.getByRole('button', { name: 'Add 1 song' }).click();
-	await expect(page.getByText('Sending')).toBeVisible(converted);
+	await dropFiles(page, [dropped], 'dragover');
+	await expect(page.getByText('Drop audio files here')).toBeVisible();
+	await dropFiles(page, [dropped], 'drop');
+	await expect(page.getByText('Drop audio files here')).toBeHidden();
+	await openStrip(page);
+	await expect(uploadRow(page, title)).toContainText('Sending', converted);
 
 	const question = page.waitForEvent('dialog');
 	const reload = page.reload().catch(() => null);
@@ -166,18 +242,100 @@ test('adding continues on other screens and closing the page asks first', async 
 	await dialog.dismiss();
 	await reload;
 
-	await page.getByRole('navigation').getByRole('link', { name: 'Songs' }).first().click();
-	await expect(page.getByRole('link', { name: 'Adding 1 song' })).toBeVisible();
-	held.resolve();
+	await page.getByRole('tab', { name: 'Songs' }).click();
+	await expect(stripToggle(page)).toContainText('Adding 1 song');
+	const songs = navigation(page).getByRole('link', { name: 'Songs' });
+	await expect(songs.getByRole('img')).toHaveCount(0);
+	await navigation(page).getByRole('link', { name: 'Search' }).click();
+	await expect(songs.getByRole('img', { name: 'Adding 1 song' })).toBeVisible();
+	await songs.click();
+	await expect(stripToggle(page)).toContainText('Adding 1 song');
+	await navigation(page).getByRole('link', { name: 'Playlists' }).click();
+	release();
 	await expect(page.getByText('1 song added.')).toBeVisible(converted);
-	await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
-	await page.getByRole('button', { name: 'Play now' }).click();
+	await expect(songs.getByRole('img')).toHaveCount(0);
+	await notifications(page).getByRole('button', { name: 'Play now' }).click();
 	await expect(page.getByRole('region', { name: 'Player' }).getByText(title)).toBeVisible();
-	await page.getByRole('link', { name: 'Add music' }).click();
-	await expect(rowOf(page, title)).toContainText('Added');
-	await page.getByRole('navigation').getByRole('link', { name: 'Songs' }).first().click();
-	await page.getByRole('link', { name: 'Add music' }).click();
-	await expect(page.getByText('Drop audio files here')).toBeVisible();
+	await songs.click();
+	await expect(stripToggle(page)).toContainText('Added 1 song');
+	await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
+});
+
+test('a landed song is corrected while the rest are still being added', async ({ page }) => {
+	await authenticatePage(page);
+	const stamp = Date.now();
+	const [first, second, corrected] = [`Quick ${stamp}`, `Slow ${stamp}`, `Corrected ${stamp}`];
+	const held = Promise.withResolvers<void>();
+	await page.route('**/api/uploads/song*', async (route) => {
+		if (new URL(route.request().url()).searchParams.get('title') === second) await held.promise;
+		await route.continue();
+	});
+	await page.goto('/library');
+	await chooseFiles(page, [
+		songFile({ name: 'quick.flac', frequency: 410, seconds: 1, tags: { title: first } }),
+		songFile({ name: 'slow.flac', frequency: 420, seconds: 1, tags: { title: second } })
+	]);
+	await openStrip(page);
+	await uploadRow(page, first).getByRole('link').click(converted);
+	await expect(page.getByRole('heading', { name: first })).toBeVisible();
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	const form = page.getByRole('dialog', { name: 'Edit song' });
+	await form.getByLabel('Title').fill(corrected);
+	await form.getByLabel('Artists').fill('First Singer, Second Singer');
+	await form.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { name: corrected })).toBeVisible();
+	await expect(navigation(page).getByRole('img', { name: 'Adding 1 song' })).toBeVisible();
+
+	await navigation(page).getByRole('link', { name: 'Songs' }).click();
+	await expect(stripToggle(page)).toContainText('Adding 2 of 2');
+	await openStrip(page);
+	await expect(uploadRow(page, corrected)).toContainText('First Singer, Second Singer');
+	held.resolve();
+	await expect(stripToggle(page)).toContainText('Added 2 songs', converted);
+	expect((await songNamed(page, corrected)).artists.map(({ name }) => name)).toEqual(['First Singer', 'Second Singer']);
+});
+
+test('lyrics chosen later reach a song that is waiting, being sent or already added', async ({ page }) => {
+	await authenticatePage(page);
+	const stamp = Date.now();
+	const title = `Late ${stamp}`;
+	const release = await holdRequests(page, '**/api/uploads/song*');
+	await page.goto('/library');
+	await chooseFiles(page, [songFile({ name: 'late.flac', frequency: 540, seconds: 20, tags: { title } })]);
+	await openStrip(page);
+	await expect(uploadRow(page, title)).toContainText('Sending', converted);
+	await chooseFiles(page, [lyricsFile('late.lrc', '[00:00.00]Sent too late')]);
+	await expect(notifications(page)).toContainText(`Lyrics added to ${title}.`);
+	release();
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
+	const savedLyrics = async () => {
+		const { id } = await songNamed(page, title);
+		return ((await (await page.request.get(apiUrl(`/api/tracks/${id}`))).json()) as Track).lyricsLrc;
+	};
+	await expect.poll(savedLyrics).toContain('Sent too late');
+
+	await uploadStrip(page).getByRole('button', { name: 'Play now' }).click();
+	const player = page.getByRole('region', { name: 'Player' });
+	await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+	await uploadStrip(page).getByRole('button', { name: 'Dismiss' }).click();
+	await expect(uploadStrip(page)).toBeHidden();
+	await chooseFiles(page, [lyricsFile('late.lrc', '[00:00.00]Chosen last of all')]);
+	await expect.poll(savedLyrics).toContain('Chosen last of all');
+	await page.getByRole('button', { name: title, exact: true }).first().waitFor();
+	await page.getByRole('row').filter({ hasText: title }).getByRole('button', { name: 'More actions' }).click();
+	await page.getByRole('menuitem', { name: 'Details' }).click();
+	await expect(page.getByText('Chosen last of all').first()).toBeVisible();
+
+	await navigation(page).getByRole('link', { name: 'Songs' }).click();
+	await chooseFiles(page, [lyricsFile('nobody.lrc', '[00:00.00]Nobody')]);
+	await expect(notifications(page)).toContainText('No song matches nobody.lrc.');
+});
+
+test('old Add music links open Songs', async ({ page }) => {
+	await authenticatePage(page);
+	await page.goto('/upload');
+	await expect(page).toHaveURL(/\/library$/);
+	await expect(addMusicButton(page)).toBeVisible();
 });
 
 test('a song can be corrected, deleted and brought back', async ({ page }) => {
@@ -271,19 +429,15 @@ test('a song lands in the library it was added to when another tab switches libr
 	const open = async (id: string) => expect((await api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: id } })).ok()).toBe(true);
 	await open(first.id);
 	await openSessionPage(page, token);
-	const held = Promise.withResolvers<void>();
-	await page.route('**/api/uploads/space*', async (route) => {
-		await held.promise;
-		await route.continue();
-	});
+	const release = await holdRequests(page, '**/api/uploads/space*');
 	const title = `Steadfast ${Date.now()}`;
-	await page.goto('/upload');
+	await page.goto('/library');
 	await chooseFiles(page, [songFile({ name: 'steadfast.flac', frequency: 660, tags: { title } })]);
-	await page.getByRole('button', { name: 'Add 1 song' }).click();
-	await expect(page.getByText('Sending')).toBeVisible(converted);
+	await openStrip(page);
+	await expect(uploadRow(page, title)).toContainText('Sending', converted);
 	await open(second.id);
-	held.resolve();
-	await expect(page.getByText('Added', { exact: true })).toBeVisible(converted);
+	release();
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
 	const songsOf = async (id: string) => {
 		await open(id);
 		return ((await (await api.get(apiUrl('/api/tracks'))).json()) as { items: Track[] }).items;
@@ -304,10 +458,9 @@ test('adding waits when the server asks for a pause', async ({ page }) => {
 			? route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { error: { code: 'rate_limited', message: 'Slow down' } } })
 			: route.continue()
 	);
-	await page.goto('/upload');
+	await page.goto('/library');
 	await chooseFiles(page, [songFile({ name: 'patient.flac', frequency: 680, tags: { title: `Patient ${Date.now()}` } })]);
-	await page.getByRole('button', { name: 'Add 1 song' }).click();
-	await expect(page.getByText('Added', { exact: true })).toBeVisible(converted);
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
 	expect(refusals).toBeLessThan(0);
 });
 
@@ -316,28 +469,42 @@ test.describe('after an update', () => {
 
 	const converter = '**/assets/workers/worker-*.js';
 
-	test('opening Add music fetches the new app when its converter is gone', async ({ page }) => {
+	test('opening Songs fetches the new app when its converter is gone', async ({ page }) => {
 		await authenticatePage(page);
 		const documents: string[] = [];
 		page.on('request', (request) => {
 			if (request.isNavigationRequest()) documents.push(request.url());
 		});
 		await page.route(converter, (route) => (documents.length > 1 ? route.continue() : route.fulfill({ status: 404 })));
-		await page.goto('/upload');
+		await page.goto('/library');
 		await expect.poll(() => documents.length).toBe(2);
-		await expect(page.getByText('Drop audio files here')).toBeVisible();
+		await expect(addMusicButton(page)).toBeVisible();
 		await chooseFiles(page, [songFile({ name: 'fresh.flac', frequency: 720 })]);
-		await expect(page.getByText('Ready')).toBeVisible(converted);
+		await expect(stripToggle(page)).toContainText('Added 1 song', converted);
 	});
 
 	test('a converter that disappears later offers a reload', async ({ page }) => {
 		await authenticatePage(page);
-		await page.goto('/upload');
+		await page.goto('/library');
 		await page.waitForLoadState('networkidle');
 		await page.route(converter, (route) => route.fulfill({ status: 404 }));
 		await chooseFiles(page, [songFile({ name: 'stale.flac', frequency: 730 })]);
-		await expect(page.getByRole('alert')).toHaveText('The app was updated.', converted);
-		await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+		await expect(stripToggle(page)).toContainText('The app was updated.', converted);
+		await expect(uploadStrip(page).getByRole('button', { name: 'Reload' })).toBeVisible();
+	});
+
+	test('playing music is never interrupted to fetch the new app', async ({ page }) => {
+		await authenticatePage(page);
+		const title = `Undisturbed ${Date.now()}`;
+		await uploadTrack(page.request, { title, seconds: 30 });
+		await page.reload();
+		await page.getByRole('button', { name: title }).click();
+		await expect(page.locator('audio')).toHaveJSProperty('paused', false);
+		await page.route(converter, (route) => route.fulfill({ status: 404 }));
+		await navigation(page).getByRole('link', { name: 'Songs' }).click();
+		await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		await expect(page.locator('audio')).toHaveJSProperty('paused', false);
 	});
 });
 

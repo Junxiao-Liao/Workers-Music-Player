@@ -63,6 +63,7 @@ export function createAudioAttachment({ getState, setState }: PlayerAccess, { en
 				upNext.prepare();
 			},
 			playing: () => {
+				handoff.notePlaying();
 				installActions();
 				nowPlaying.showCard();
 				nowPlaying.showPosition();

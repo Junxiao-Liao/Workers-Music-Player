@@ -1,84 +1,55 @@
 import { memo } from 'react';
 import { Link } from 'react-router';
 import { joinArtists } from '../../domain/artist-names';
-import { reloadLatest } from '../../app-update';
 import { useTranslation } from '../../i18n/useTranslation';
-import { Artwork, Button, Icon, IconButton } from '../../ui';
-import { CloseGlyph, EditGlyph, LyricsGlyph, SongGlyph } from '../../ui/icon/glyphs';
-import { useObjectUrl } from '../tracks/useObjectUrl';
+import { Icon, IconButton } from '../../ui';
+import { ChevronRightGlyph, CloseGlyph, LyricsGlyph, RestoreGlyph } from '../../ui/icon/glyphs';
+import { labelOf } from './upload-label';
+import { isRetriable, type Upload } from './upload.type';
+import { retryUpload } from './uploads';
+import { UploadArtwork } from './UploadArtwork';
 import { UploadStatus } from './UploadStatus';
-import { isUnusable, type Upload } from './upload.type';
-import { removeUpload, retryUpload } from './uploads';
-import styles from './upload.module.css';
+import styles from './upload-row.module.css';
 
 type UploadRowProps = {
 	upload: Upload;
-	onEdit: (id: string) => void;
+	onRemove: (id: string) => void;
 };
 
-function UploadTitle({ upload, title, editable, onEdit }: UploadRowProps & { title: string; editable: boolean }) {
-	if (upload.stage.kind === 'landed') {
-		return (
-			<Link to={`/library/${upload.stage.song.id}`} className={styles.title}>
-				{title}
-			</Link>
-		);
-	}
-	if (!editable) return <span className={styles.title}>{title}</span>;
-	return (
-		<button type="button" className={styles.title} onClick={() => onEdit(upload.id)}>
-			{title}
-		</button>
-	);
-}
-
-export const UploadRow = memo(function UploadRow({ upload, onEdit }: UploadRowProps) {
+export const UploadRow = memo(function UploadRow({ upload, onRemove }: UploadRowProps) {
 	const { t } = useTranslation();
-	const { id, cover, stage } = upload;
-	const details = isUnusable(upload) ? null : upload.details;
-	const coverUrl = useObjectUrl(cover?.image ?? null);
+	const { id, stage, details } = upload;
+	const { title, artistNames } = labelOf(upload);
 	const landed = stage.kind === 'landed' ? stage.song : null;
-	const editable = details !== null && !landed && stage.kind !== 'sending';
-	const title = landed?.title ?? details?.title ?? upload.file.name;
-	const artists = landed ? landed.artists.map(({ name }) => name) : (details?.artistNames ?? []);
-	const album = landed ? landed.album : details?.album;
-	const subtitle = [joinArtists(artists) || (details ? t('upload_no_artist') : null), album].filter(Boolean).join(' · ');
+	const artists = stage.kind === 'failed' ? '' : joinArtists(artistNames);
 	return (
-		<li className={styles.upload} data-interactive={editable || landed !== null || undefined} aria-label={title}>
-			{landed || details ? (
-				<Artwork src={landed ? landed.coverUrl : coverUrl} name={album || title} artist={artists[0]} size={40} />
-			) : (
-				<span className={styles.unknown}>
-					<Icon glyph={SongGlyph} size={18} />
-				</span>
-			)}
+		<li className={styles.upload} data-linked={landed !== null || undefined} aria-label={title}>
+			<UploadArtwork upload={upload} />
 			<div className={styles.names}>
-				<UploadTitle upload={upload} title={title} editable={editable} onEdit={onEdit} />
-				{subtitle ? (
-					<span className={styles.subtitle}>
-						{details?.lyrics && !landed ? (
-							<span role="img" aria-label={t('lyrics_title')} className={styles.lyricsMark}>
-								<Icon glyph={LyricsGlyph} size={12} />
-							</span>
-						) : null}
-						{subtitle}
-					</span>
-				) : null}
+				{landed ? (
+					<Link to={`/library/${landed.id}`} className={styles.title}>
+						{title}
+					</Link>
+				) : (
+					<span className={styles.title}>{title}</span>
+				)}
+				<span className={styles.detail}>
+					<UploadStatus stage={stage} />
+					{details?.lyrics && !landed ? (
+						<span role="img" aria-label={t('lyrics_title')} className={styles.lyricsMark}>
+							<Icon glyph={LyricsGlyph} size={12} />
+						</span>
+					) : null}
+					{artists ? <span className={styles.artists}>{artists}</span> : null}
+				</span>
 			</div>
-			<UploadStatus upload={upload} />
 			<div className={styles.controls}>
-				{stage.kind === 'failed' && stage.resume ? (
-					<Button size="small" onClick={() => retryUpload(id)}>
-						{t('state_retry')}
-					</Button>
-				) : null}
-				{stage.kind === 'failed' && stage.outdated ? (
-					<Button size="small" onClick={() => void reloadLatest()}>
-						{t('action_reload')}
-					</Button>
-				) : null}
-				{editable ? <IconButton size="small" label={t('track_edit')} icon={EditGlyph} onClick={() => onEdit(id)} /> : null}
-				{landed ? null : <IconButton size="small" label={t('upload_remove')} icon={CloseGlyph} onClick={() => removeUpload(id)} />}
+				{isRetriable(upload) ? <IconButton size="small" label={t('state_retry')} icon={RestoreGlyph} onClick={() => retryUpload(id)} /> : null}
+				{landed ? (
+					<Icon glyph={ChevronRightGlyph} size={16} className={styles.chevron} />
+				) : (
+					<IconButton size="small" label={t('upload_remove')} icon={CloseGlyph} onClick={() => onRemove(id)} />
+				)}
 			</div>
 		</li>
 	);

@@ -4,8 +4,6 @@ import { Deferred } from './lib/Deferred';
 import { useWaitingToasts } from './toast/toast';
 
 const loadOverlays = chunk(() => import('./Overlays').then((module) => module.Overlays));
-const retryAfterMs = 5_000;
-const retryLater = (retry: () => void) => void window.setTimeout(retry, retryAfterMs);
 
 export function UiProvider({ children }: PropsWithChildren) {
 	const [idle, setIdle] = useState(false);
@@ -14,7 +12,7 @@ export function UiProvider({ children }: PropsWithChildren) {
 	return (
 		<>
 			{children}
-			{idle || toastWaiting ? <Deferred load={loadOverlays} props={{}} onFailed={retryLater} /> : null}
+			{idle || toastWaiting ? <Deferred load={loadOverlays} props={{}} /> : null}
 		</>
 	);
 }

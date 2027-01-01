@@ -11,7 +11,7 @@ import { StageButtons } from './StageButtons';
 import { TransportControls } from './TransportControls';
 import { VolumeControl } from './VolumeControl';
 
-function DesktopStage({ item: { track: song }, stage, coverStage }: PlayerViewProps) {
+function DesktopStage({ item: { track: song }, stage, coverStage }: Pick<PlayerViewProps, 'item' | 'stage' | 'coverStage'>) {
 	const hero = <HeroCover cover={songCover(song)} stage={coverStage} />;
 	if (stage === 'lyrics') {
 		return (
@@ -41,15 +41,14 @@ function DesktopStage({ item: { track: song }, stage, coverStage }: PlayerViewPr
 	);
 }
 
-export function DesktopPlayer(props: PlayerViewProps) {
-	const { item, stage } = props;
+export function DesktopPlayer({ item, stage, onStage, coverStage }: PlayerViewProps) {
 	return (
 		<>
 			<div className={styles.corner}>
 				<ClosePlayer />
 			</div>
 			<div className={styles.stage}>
-				<DesktopStage {...props} />
+				<DesktopStage item={item} stage={stage} coverStage={coverStage} />
 			</div>
 			<div className={styles.plate}>
 				<div className={styles.controls}>
@@ -57,7 +56,7 @@ export function DesktopPlayer(props: PlayerViewProps) {
 					<SeekBar key={item.id} />
 				</div>
 				<div className={styles.utilities}>
-					<StageButtons song={item.track} stage={stage} pressedMark="fill" />
+					<StageButtons song={item.track} stage={stage} onStage={onStage} />
 					<VolumeControl />
 				</div>
 			</div>

@@ -6,7 +6,7 @@ import { PlayerSongMenu } from './PlayerSongMenu';
 
 type SongIdentityProps = {
 	song: TrackDto;
-	look: 'headline' | 'caption' | 'compact';
+	look: 'headline' | 'caption';
 	withAlbum?: boolean;
 	withMenu?: boolean;
 };

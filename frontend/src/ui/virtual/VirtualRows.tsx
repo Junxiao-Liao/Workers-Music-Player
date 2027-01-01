@@ -11,6 +11,7 @@ type VirtualRowsProps<Item> = {
 	itemKey: (item: Item) => string;
 	renderRow: (item: Item, index: number) => ReactNode;
 	stickyTop?: number;
+	label?: string;
 	role?: 'rowgroup' | 'list' | 'presentation';
 	drag?: RowDrag | null;
 	ref?: Ref<VirtualRowsHandle>;
@@ -22,7 +23,7 @@ const tallRowsQuery = `${phoneQuery}, (pointer: coarse)`;
 
 export const useRowHeight = (): number => (useMediaQuery(tallRowsQuery) ? phoneRowHeight : desktopRowHeight);
 
-export function VirtualRows<Item>({ items, itemKey, renderRow, stickyTop = 0, role = 'rowgroup', drag = null, ref }: VirtualRowsProps<Item>) {
+export function VirtualRows<Item>({ items, itemKey, renderRow, stickyTop = 0, label, role = 'rowgroup', drag = null, ref }: VirtualRowsProps<Item>) {
 	const rowHeight = useRowHeight();
 	const keyAt = (index: number) => {
 		const item = items[index];
@@ -38,7 +39,7 @@ export function VirtualRows<Item>({ items, itemKey, renderRow, stickyTop = 0, ro
 	useImperativeHandle(ref, () => ({ scrollToRow }));
 
 	return (
-		<div ref={listRef} role={role} className={styles.rows} style={{ height }}>
+		<div ref={listRef} role={role} aria-label={label} className={styles.rows} style={{ height }}>
 			{rows.map(({ index, key, offset }) => {
 				const item = items[index];
 				return item === undefined ? null : (

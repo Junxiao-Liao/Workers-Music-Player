@@ -47,14 +47,14 @@ test('an owner shares a library and every access change reaches the other person
 	await expect(friendPage.getByText(library.name)).toBeVisible();
 	await friendPage.goto('/library');
 	await expect(friendPage.getByRole('button', { name: track.title })).toBeVisible();
-	await expect(friendPage.getByRole('link', { name: 'Add music' })).toHaveCount(0);
+	await expect(friendPage.getByRole('button', { name: 'Add music' })).toHaveCount(0);
 	await expect(friendPage.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
 
 	await chooseAccess(page, friend.username, 'Can edit');
 	await expect(accessOf(page, friend.username)).toHaveText('Can edit');
 	await expect(accessOf(page, friend.username)).toBeEnabled();
 	await friendPage.reload();
-	await expect(friendPage.getByRole('link', { name: 'Add music' })).toBeVisible();
+	await expect(friendPage.getByRole('button', { name: 'Add music' })).toBeVisible();
 	await expect(friendPage.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
 
 	await chooseAccess(page, friend.username, 'Remove');
@@ -62,7 +62,7 @@ test('an owner shares a library and every access change reaches the other person
 	await expect(accessOf(page, friend.username)).toHaveText('Can edit');
 	await friendPage.reload();
 	await expect(friendPage.getByRole('button', { name: track.title })).toBeVisible();
-	await expect(friendPage.getByRole('link', { name: 'Add music' })).toBeVisible();
+	await expect(friendPage.getByRole('button', { name: 'Add music' })).toBeVisible();
 
 	await chooseAccess(page, friend.username, 'Remove');
 	await expect(personRow(page, friend.username)).toHaveCount(0);

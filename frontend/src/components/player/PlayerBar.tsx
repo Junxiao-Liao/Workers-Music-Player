@@ -11,6 +11,8 @@ import { usePlayerUiStore } from '../../stores/ui/player-ui';
 import { Artwork, Icon, IconButton } from '../../ui';
 import { ExpandGlyph, LyricsGlyph, QueueGlyph } from '../../ui/icon/glyphs';
 import { currentItemOf } from './playback';
+import { useOpenPlayer } from './player-entry';
+import { hasLyrics } from './player-stage';
 import styles from './player.module.css';
 import { SeekBar } from './SeekBar';
 import { NextButton, PlayButton, TransportControls } from './TransportControls';
@@ -19,7 +21,7 @@ import { VolumeControl } from './VolumeControl';
 function Identity({ song, artists }: { song: TrackDto; artists: ReactNode }) {
 	const { t } = useTranslation();
 	const desktop = useDesktop();
-	const openPlayer = usePlayerUiStore((state) => state.openPlayer);
+	const openPlayer = useOpenPlayer();
 	return (
 		<div className={styles.identity}>
 			<span className={styles.thumbnail}>
@@ -32,7 +34,7 @@ function Identity({ song, artists }: { song: TrackDto; artists: ReactNode }) {
 				<span className={styles.songTitle}>{song.title}</span>
 				<span className={styles.songArtists}>{artists}</span>
 			</div>
-			<button type="button" className={styles.open} aria-label={t('player_open_full')} onClick={() => openPlayer()} />
+			<button type="button" className={styles.open} aria-label={t('player_open_full')} onClick={openPlayer} />
 		</div>
 	);
 }
@@ -41,10 +43,10 @@ function PanelButtons({ song }: { song: TrackDto }) {
 	const { t } = useTranslation();
 	const queueOpen = usePlayerUiStore((state) => state.queueOpen);
 	const setQueueOpen = usePlayerUiStore((state) => state.setQueueOpen);
-	const openPlayer = usePlayerUiStore((state) => state.openPlayer);
+	const openPlayer = useOpenPlayer();
 	return (
 		<>
-			{song.lyricsStatus === 'none' ? null : <IconButton label={t('player_view_lyrics')} icon={LyricsGlyph} onClick={() => openPlayer('lyrics')} />}
+			{hasLyrics(song) ? <IconButton label={t('lyrics_title')} icon={LyricsGlyph} onClick={openPlayer} /> : null}
 			<IconButton label={t('player_view_queue')} icon={QueueGlyph} pressed={queueOpen} onClick={() => setQueueOpen(!queueOpen)} />
 		</>
 	);

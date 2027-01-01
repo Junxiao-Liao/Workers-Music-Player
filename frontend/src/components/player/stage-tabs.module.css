@@ -1,0 +1,76 @@
+.list {
+	position: relative;
+	display: flex;
+	height: 44px;
+}
+
+.list::before {
+	content: '';
+	position: absolute;
+	inset: 4px 0;
+	border-radius: 10px;
+	background: var(--ui-fill);
+}
+
+.tab {
+	position: relative;
+	min-width: 76px;
+	height: 44px;
+	margin: 0;
+	padding: 0 16px;
+	border: 0;
+	background: transparent;
+	color: var(--ui-muted);
+	font: 500 var(--ui-text-base) / 1 var(--ui-font-sans);
+	white-space: nowrap;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color var(--ui-fast) linear;
+}
+
+.tab::before {
+	content: '';
+	position: absolute;
+	inset: 7px 3px;
+	z-index: -1;
+	border-radius: 7px;
+	background: var(--ui-active);
+	opacity: 0;
+	transition: opacity var(--ui-fast) linear;
+}
+
+[data-theme='light'] .tab::before {
+	background: var(--ui-raised);
+	box-shadow: var(--ui-shadow-key);
+}
+
+.tab[data-active] {
+	z-index: 0;
+	color: var(--ui-text);
+}
+
+.tab[data-active]::before {
+	opacity: 1;
+}
+
+.tab[data-disabled] {
+	opacity: 0.42;
+	cursor: default;
+}
+
+.tab:focus-visible {
+	z-index: 0;
+	outline: 0;
+}
+
+.tab:focus-visible::before {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 1px;
+	opacity: 1;
+}
+
+@media (hover: hover) {
+	.tab:not([data-disabled]):hover {
+		color: var(--ui-text);
+	}
+}

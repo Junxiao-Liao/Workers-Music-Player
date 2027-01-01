@@ -1,6 +1,6 @@
 import { api, inLibrary, isApiError, parseApiResponse, type TrackDto } from '../api/client';
 import type { SongDetails } from '../domain/song-details';
-import { deleteCover, putCover } from './trackMutations';
+import { putCover } from './trackMutations';
 
 export type SongCopy = { kind: 'none' } | { kind: 'here'; song: TrackDto } | { kind: 'elsewhere'; durationMs: number };
 
@@ -14,8 +14,7 @@ export type NewSong = {
 	originalSha256: string;
 	details: SongDetails;
 	durationMs: number;
-	cover: { image: Blob; chosen: boolean } | null;
-	coverRemoved: boolean;
+	cover: Blob | null;
 	audio: { file: File; sha256: string } | null;
 };
 
@@ -62,11 +61,10 @@ async function createSong({ libraryId, originalSha256, details, audio }: NewSong
 }
 
 export async function addSong(song: NewSong, signal: AbortSignal): Promise<TrackDto> {
-	const { libraryId, details, cover, coverRemoved, durationMs } = song;
+	const { libraryId, details, cover, durationMs } = song;
 	const created = await createSong(song, signal);
 	const { id, coverUrl } = created;
-	if (cover && (cover.chosen || !coverUrl)) await putCover(created, cover.image, signal);
-	if (coverRemoved && coverUrl) await deleteCover(created, signal);
+	if (cover && !coverUrl) await putCover(created, cover, signal);
 	const { lyrics, trackNumber, genre, year } = details;
 	return parseApiResponse<TrackDto>(
 		await api.tracks[':id'].finalize.$post(

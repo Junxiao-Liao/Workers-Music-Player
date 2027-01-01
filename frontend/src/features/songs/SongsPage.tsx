@@ -6,7 +6,7 @@ import { indexOfLetter, letterIndexThreshold, lettersOf } from '../../components
 import { useTranslation } from '../../i18n/useTranslation';
 import { Button, ErrorLine, PageError, PageState, SkeletonRows, useMediaQuery, type VirtualRowsHandle } from '../../ui';
 import { SearchGlyph } from '../../ui/icon/glyphs';
-import { AddMusicLink } from './AddMusicLink';
+import { AddMusicButton } from '../upload/AddMusicButton';
 import { HeaderTools } from './HeaderTools';
 import { SongTable } from './SongTable';
 import { SongToolbar } from './SongToolbar';
@@ -31,13 +31,13 @@ export function SongsPage() {
 	const stickyTop = (topBar ? stickyHeights.shellHeader : 0) + stickyHeights.title + (phone ? 0 : stickyHeights.tableHead);
 	const empty = songs.length === 0;
 
-	if (empty && !q && !filter && !firstLoad && !error) return <PageState message={t('songs_empty')} action={<AddMusicLink primary />} />;
+	if (empty && complete && !q && !filter) return <PageState message={t('songs_empty')} action={<AddMusicButton look="primary" />} />;
 
 	return (
 		<div className={styles.songs}>
 			<HeaderTools>
 				<HeaderSearch label={t('songs_filter')} value={filter} onValueChange={setFilter} />
-				<AddMusicLink />
+				<AddMusicButton look="tool" />
 			</HeaderTools>
 			{empty && !firstLoad ? null : <SongToolbar count={songs.length} counted={complete} sorting={sorting} onPlay={play} onShuffle={shuffle} />}
 			{error && !empty ? <ErrorLine message={isApiError(error) ? t('songs_load_failed') : t('library_offline_cache')} onRetry={retry} /> : null}

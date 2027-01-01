@@ -2,8 +2,9 @@ import type { AudioEngine } from './audio-engine';
 import { configurePlaybackAudioSession } from './audio-session';
 import type { NowPlaying } from './now-playing';
 import type { ServerSync } from './server-sync';
+import { withWaitingMixed, withWaitingUnmixed } from './shuffled-order';
 import type { TelemetryController } from './telemetry';
-import type { TrackHandoff } from './track-handoff';
+import type { QueueDirection, TrackHandoff } from './track-handoff';
 import { currentItemOf, type PlayerAccess, type TransportActions } from './types';
 import type { UpNext } from './up-next';
 
@@ -22,6 +23,11 @@ export function createTransportActions(
 	{ getState, setState }: PlayerAccess,
 	{ engine, handoff, nowPlaying, upNext, sync, telemetry }: TransportParts
 ): TransportActions {
+	const skip = (direction: QueueDirection) => {
+		sync.takeLocalControl();
+		handoff.advance(direction);
+	};
+
 	return {
 		play: () => {
 			if (!currentItemOf(getState())) return;
@@ -47,11 +53,11 @@ export function createTransportActions(
 			getState().play();
 		},
 
-		next: (userInitiated = true) => handoff.advance(1, userInitiated),
+		next: () => skip(1),
 
 		previous: () => {
 			if ((engine.element()?.currentTime ?? 0) > restartThresholdSeconds) getState().seek(0);
-			else handoff.advance(-1, true);
+			else skip(-1);
 		},
 
 		seek: (positionMs) => {
@@ -86,15 +92,21 @@ export function createTransportActions(
 			if (element) element.muted = muted;
 		},
 
-		setRepeatMode: (repeatMode) => {
-			setState({ repeatMode });
+		toggleRepeatOne: () => {
+			setState({ repeatOne: !getState().repeatOne });
 			upNext.refresh();
 		},
 
 		toggleShuffle: () => {
-			upNext.reshuffle();
-			setState({ shuffle: !getState().shuffle });
+			sync.takeLocalControl();
+			const { queue, shuffle, orderBeforeShuffle } = getState();
+			setState(
+				shuffle
+					? { shuffle: false, queue: withWaitingUnmixed(queue, orderBeforeShuffle), orderBeforeShuffle: [] }
+					: { shuffle: true, queue: withWaitingMixed(queue), orderBeforeShuffle: queue.map((item) => item.id) }
+			);
 			upNext.refresh();
+			sync.schedule();
 		},
 
 		setAutoPlayNext: (autoPlayNext) => {

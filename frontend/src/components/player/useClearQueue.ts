@@ -1,16 +1,13 @@
 import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { useUndoToast } from '../../ui';
-import { currentIndexOf } from './queue-view';
 
 export function useClearQueue() {
 	const { t } = useTranslation();
 	const undoable = useUndoToast();
 	return () => {
-		const { queue, currentItemId, positionMs, status, clearQueue, setQueue } = usePlayerStore.getState();
-		const songs = queue.map((item) => item.track);
-		const index = Math.max(0, currentIndexOf({ queue, currentItemId }));
+		const { queue, positionMs, status, clearQueue, restoreQueue } = usePlayerStore.getState();
 		clearQueue();
-		undoable(t('queue_cleared'), () => setQueue(songs, index, status === 'playing', positionMs));
+		undoable(t('queue_cleared'), () => restoreQueue(queue, positionMs, status === 'playing'));
 	};
 }

@@ -7,8 +7,8 @@ import { useHomeQuery } from '../../queries/home';
 import page from '../../styles/page.module.css';
 import { PageState } from '../../ui';
 import { PlaylistCards } from '../playlists/PlaylistCards';
-import { AddMusicLink } from '../songs/AddMusicLink';
 import { SongTiles } from '../songs/SongTiles';
+import { AddFirstMusic } from './AddFirstMusic';
 import { ContinueListening } from './ContinueListening';
 import { HomeSkeleton } from './HomeSkeleton';
 import { homeSongLimit } from './home-limits';
@@ -52,7 +52,7 @@ export function HomePage() {
 				loading={<HomeSkeleton />}
 				empty={empty}
 				failure="page"
-				emptyState={<PageState message={t('songs_empty')} action={<AddMusicLink primary />} />}
+				emptyState={<PageState message={t('songs_empty')} action={<AddFirstMusic />} />}
 				onRetry={() => void query.refetch()}
 			>
 				{(home) => <HomeSections home={home} />}
