@@ -1,6 +1,10 @@
 # Adding music
 
-Choose **Songs**, then **Add music**, and drop in files or folders. Titles, artists, albums, covers and lyrics are filled in from the files. Fix what is wrong, then add them. You can keep browsing while songs are sent, but keep the tab open.
+Choose **Songs**, then **Add music**, and pick your files. On a computer you can also drop files or folders anywhere on **Songs** or **Artists**. Adding starts at once, and titles, artists, albums, covers and lyrics are filled in from the files.
+
+Progress shows above the list. Open it to see each song, and to retry or remove one that failed. You can use the rest of the app and play music meanwhile, but keep the tab open. A mark on **Songs** shows while songs are being added, or if any failed.
+
+To correct a song, open it and choose **Edit**. You can do this as soon as it is added, without waiting for the rest.
 
 ## Formats
 
@@ -22,7 +26,7 @@ Converting needs a browser that can decode the file. If it can't, MP3, AAC and F
 - A song can be at most 6 hours long.
 - Covers are scaled to at most 640 pixels on the longest side.
 
-A song already in the library is recognised and skipped. Songs keep going into the library you started in, even if you open another one in a second tab.
+A song already in the library is recognised and skipped, and so is a second copy of the same file. Songs keep going into the library you started in, even if you open another one in a second tab.
 
 ## Browsers
 
@@ -32,7 +36,7 @@ A song already in the library is recognised and skipped. Songs keep going into t
 
 ## Lyrics
 
-Drop an `.lrc` file with the same name as the song, such as `Roads.lrc` next to `Roads.mp3`. You can also paste lyrics when editing a song.
+Choose an `.lrc` file with the same name as the song, such as `Roads.lrc` for `Roads.mp3`. It can come with the song or later, until you close the tab. You can also paste lyrics when editing a song.
 
 Timed lyrics follow the music; choose a line to jump to it. Lyrics without timings show as plain text. If a second line follows a timed line without its own time, it is shown as the translation.
 
