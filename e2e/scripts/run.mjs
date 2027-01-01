@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -76,6 +77,17 @@ async function waitForUrl(url, timeoutMs = 30000) {
 	throw new Error(`Timed out waiting for ${url}`);
 }
 
+function freePort() {
+	return new Promise((resolve, reject) => {
+		const server = createServer();
+		server.once('error', reject);
+		server.listen(0, '127.0.0.1', () => {
+			const { port } = server.address();
+			server.close(() => resolve(port));
+		});
+	});
+}
+
 let cleaned = false;
 async function cleanup() {
 	if (cleaned) return;
@@ -91,21 +103,24 @@ process.on('SIGINT', () => void cleanup().then(() => process.exit(130)));
 process.on('SIGTERM', () => void cleanup().then(() => process.exit(143)));
 
 try {
-	run('npm', ['run', 'build'], frontendRoot);
+	if (!process.env.E2E_REUSE_BUILD) run('npm', ['run', 'build'], frontendRoot);
+	const port = String(await freePort());
+	const inspectorPort = String(await freePort());
+	const origin = `http://127.0.0.1:${port}`;
 	run('npx', ['wrangler', 'd1', 'migrations', 'apply', 'r-listener', '--local', '--persist-to', stateDir, '--force'], backendRoot);
 	writeFileSync(seedPath, execFileSync('node', [path.join(e2eRoot, 'scripts', 'seed.mjs')], { encoding: 'utf8', cwd: root }));
 	run('npx', ['wrangler', 'd1', 'execute', 'r-listener', '--local', '--persist-to', stateDir, '--file', seedPath], backendRoot);
 
-	start('npx', ['wrangler', 'dev', '--local', '--port', '8787', '--persist-to', stateDir, '--var', 'SESSION_SECRET:e2e-secret', '--var', 'API_RATE_LIMIT_MAX:10000', '--var', 'AUTH_RATE_LIMIT_MAX:1000', '--log-level', 'warn'], backendRoot, backendLogPath);
-	await waitForUrl('http://127.0.0.1:8787/api/health');
-	await waitForUrl('http://127.0.0.1:8787/signin');
+	start('npx', ['wrangler', 'dev', '--local', '--port', port, '--inspector-port', inspectorPort, '--persist-to', stateDir, '--var', 'SESSION_SECRET:e2e-secret', '--var', 'API_RATE_LIMIT_MAX:10000', '--var', 'AUTH_RATE_LIMIT_MAX:1000', '--log-level', 'warn'], backendRoot, backendLogPath);
+	await waitForUrl(`${origin}/api/health`);
+	await waitForUrl(`${origin}/signin`);
 
 	const playwright = spawn('npx', ['playwright', 'test', ...process.argv.slice(2)], {
 		cwd: e2eRoot,
 		env: {
 			...process.env,
-			E2E_BASE_URL: 'http://127.0.0.1:8787',
-			E2E_API_URL: 'http://127.0.0.1:8787'
+			E2E_BASE_URL: origin,
+			E2E_API_URL: origin
 		},
 		stdio: 'inherit'
 	});

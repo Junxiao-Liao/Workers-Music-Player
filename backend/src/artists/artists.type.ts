@@ -1,13 +1,18 @@
 import type { Id } from '../shared/shared.type';
-import type { TrackDto } from '../tracks/tracks.type';
+import type { CoverSong, TrackDto } from '../tracks/tracks.type';
 
 export type ArtistDto = {
 	id: Id<'artist'>;
 	name: string;
 };
 
+export type ListedArtistDto = ArtistDto & {
+	initial: string;
+	coverSong: CoverSong | null;
+};
+
 export type ListArtistsResult = {
-	items: ArtistDto[];
+	items: ListedArtistDto[];
 };
 
 export type ArtistAggregateDto = ArtistDto & {

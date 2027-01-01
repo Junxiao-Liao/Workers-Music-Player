@@ -2,7 +2,6 @@ import type { Db } from '../db';
 import { apiError } from '../http/api-error';
 import { createId } from '../shared/id';
 import type { Id } from '../shared/shared.type';
-import type { TrackStatus } from '../tracks/tracks.type';
 import { buildQueueState } from './queue.dto';
 import { createQueueRepository, type QueueRepository } from './queue.repository';
 import type { SyncQueueInput } from './queue.dto';
@@ -52,7 +51,9 @@ export function createQueueService(deps: QueueServiceDependencies): QueueService
 
 	async function loadState(input: ScopedInput): Promise<QueueStateDto> {
 		const rows = await deps.queueRepository.listItemsWithTracks(input);
-		return buildQueueState(rows);
+		const current = rows.find(({ row }) => row.isCurrent);
+		const position = current ? await deps.queueRepository.findResumePosition({ ...input, trackId: current.track.id as Id<'track'> }) : 0;
+		return buildQueueState(rows, position);
 	}
 
 	async function renumberDense(input: ScopedInput, stamp: Date) {
@@ -68,6 +69,21 @@ export function createQueueService(deps: QueueServiceDependencies): QueueService
 		});
 	}
 
+	async function findPlayable(trackIds: readonly Id<'track'>[], tenantId: Id<'tenant'>) {
+		const statuses = await deps.queueRepository.findTrackStatuses(trackIds, tenantId);
+		if ([...statuses.values()].some((status) => status !== 'ready')) {
+			throw apiError(409, 'track_not_ready', 'Track is not ready to be queued.');
+		}
+		return new Set(statuses.keys());
+	}
+
+	async function requirePlayable(trackIds: readonly Id<'track'>[], tenantId: Id<'tenant'>) {
+		const playable = await findPlayable(trackIds, tenantId);
+		if (!trackIds.every((trackId) => playable.has(trackId))) {
+			throw apiError(404, 'track_not_found', 'Track not found.');
+		}
+	}
+
 	return {
 		getState: (input) => loadState(input),
 
@@ -76,13 +92,7 @@ export function createQueueService(deps: QueueServiceDependencies): QueueService
 				throw apiError(400, 'validation_failed', 'At least one trackId is required.');
 			}
 
-			for (const trackId of input.trackIds) {
-				const track = await deps.queueRepository.findTrack(trackId, input.tenantId);
-				if (!track) throw apiError(404, 'track_not_found', 'Track not found.');
-				if ((track.status as TrackStatus) !== 'ready') {
-					throw apiError(409, 'track_not_ready', 'Track is not ready to be queued.');
-				}
-			}
+			await requirePlayable(input.trackIds, input.tenantId);
 
 			const stamp = now();
 			const existing = await deps.queueRepository.listItemsWithTracks(input);
@@ -202,7 +212,9 @@ export function createQueueService(deps: QueueServiceDependencies): QueueService
 			const stamp = now();
 			const existing = await deps.queueRepository.listItemsWithTracks(input);
 			const existingById = new Map(existing.map((row) => [row.row.id as Id<'queue_item'>, row]));
-			const entries = input.input.items.map((item, index) => ({
+			const trackIds = [...new Set(input.input.items.map((item) => item.trackId as Id<'track'>))];
+			const playable = await findPlayable(trackIds, input.tenantId);
+			const entries = input.input.items.filter((item) => playable.has(item.trackId as Id<'track'>)).map((item, index) => ({
 				item,
 				index,
 				id: item.itemId
@@ -211,27 +223,15 @@ export function createQueueService(deps: QueueServiceDependencies): QueueService
 				isNew: !item.itemId || !existingById.has(item.itemId as Id<'queue_item'>)
 			}));
 
-			const trackIds = [...new Set(input.input.items.map((item) => item.trackId as Id<'track'>))];
-			for (const trackId of trackIds) {
-				const track = await deps.queueRepository.findTrack(trackId, input.tenantId);
-				if (!track) throw apiError(404, 'track_not_found', 'Track not found.');
-				if ((track.status as TrackStatus) !== 'ready') {
-					throw apiError(409, 'track_not_ready', 'Track is not ready to be queued.');
-				}
-			}
-
 			const desiredIds = new Set(entries.map((entry) => entry.id));
-			for (const row of existing) {
-				const id = row.row.id as Id<'queue_item'>;
-				if (!desiredIds.has(id)) {
-					await deps.queueRepository.softDeleteItem({
-						userId: input.userId,
-						tenantId: input.tenantId,
-						itemId: id,
-						now: stamp
-					});
-				}
-			}
+			await deps.queueRepository.softDeleteItems({
+				userId: input.userId,
+				tenantId: input.tenantId,
+				itemIds: existing
+					.map((row) => row.row.id as Id<'queue_item'>)
+					.filter((id) => !desiredIds.has(id)),
+				now: stamp
+			});
 
 			await deps.queueRepository.clearCurrent({
 				userId: input.userId,

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
 
 const mobileViewport = { width: 390, height: 844 };
@@ -49,23 +49,23 @@ function contrastRatio(first: number[], second: number[]) {
 	return ((values[0] ?? 0) + 0.05) / ((values[1] ?? 0) + 0.05);
 }
 
-function gradientColors(background: string) {
-	return Array.from(background.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)/g), (match) => [
-		Number(match[1]) / 255,
-		Number(match[2]) / 255,
-		Number(match[3]) / 255
-	]);
-}
-
-async function expectDarkSurface(page: Page, selector: string) {
-	const colors = await page.locator(selector).first().evaluate((element) => ({
-		backgroundColor: getComputedStyle(element).backgroundColor,
-		color: getComputedStyle(element).color
-	}));
-	const background = cssColorChannels(colors.backgroundColor);
-	const foreground = cssColorChannels(colors.color);
-	expect(Math.max(...background), `${selector}: ${colors.backgroundColor}`).toBeLessThan(0.45);
-	expect(contrastRatio(foreground, background), `${selector}: ${JSON.stringify(colors)}`).toBeGreaterThanOrEqual(4.5);
+async function expectDarkSurface(surface: Locator) {
+	const colors = await surface.evaluate((element) => {
+		const ancestry = (node: Element | null): Element[] => (node ? [node, ...ancestry(node.parentElement)] : []);
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = 1;
+		const context = canvas.getContext('2d')!;
+		const layers = ['rgb(255, 255, 255)', ...ancestry(element).map((node) => getComputedStyle(node).backgroundColor).reverse()];
+		layers.forEach((layer) => {
+			context.fillStyle = layer;
+			context.fillRect(0, 0, 1, 1);
+		});
+		const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+		return { background: `rgb(${red}, ${green}, ${blue})`, ink: getComputedStyle(element).color };
+	});
+	const background = cssColorChannels(colors.background);
+	expect(Math.max(...background), JSON.stringify(colors)).toBeLessThan(0.45);
+	expect(contrastRatio(cssColorChannels(colors.ink), background), JSON.stringify(colors)).toBeGreaterThanOrEqual(4.5);
 }
 
 async function fillSearchAndWait(page: Page, label: string, q: string, pathname: string) {
@@ -84,54 +84,40 @@ async function captureAuditScreenshot(page: Page, name: string, fullPage = true)
 	await page.screenshot({ path: path.join(directory, `${name}.png`), fullPage });
 }
 
-test('fallback artwork gives uncredited tracks and artists distinct visual identities', async ({ page }) => {
+const sleeveOn = (owner: Locator) => owner.locator('[data-sleeve]').first();
+
+test('songs without covers carry a sleeve named after their album, else the song', async ({ page }) => {
 	await authenticatePage(page, 'member');
 	const stamp = Date.now();
-	const alphaTitle = `Visual Alpha ${stamp}`;
-	const betaTitle = `Visual Beta ${stamp}`;
-	const alphaArtist = `Alpha Visual ${stamp}`;
-	const betaArtist = `Beta Visual ${stamp}`;
 	await uploadTracks(page.request, [
-		{ title: alphaTitle, artist: alphaArtist, seconds: 6 },
-		{ title: betaTitle, artist: betaArtist, seconds: 6 }
+		{ title: `Roads Visual ${stamp}`, artist: `Portishead ${stamp}`, album: `“Dummy” ${stamp}`, seconds: 0.2 },
+		{ title: `Glory Box Visual ${stamp}`, artist: `Portishead ${stamp}`, album: `“Dummy” ${stamp}`, seconds: 0.2 },
+		{ title: `彼岸花 Visual ${stamp}`, artist: `王菲 ${stamp}`, album: `寓言 ${stamp}`, seconds: 0.2 },
+		{ title: `nude Visual ${stamp}`, artist: `Radiohead ${stamp}`, album: null, seconds: 0.2 }
 	]);
-
 	await page.goto('/library');
-	await fillSearchAndWait(page, 'Search tracks', `Visual ${stamp}`, '/api/tracks');
-	const alphaTrackArt = page.locator('li').filter({ hasText: alphaTitle }).getByRole('img', { name: alphaTitle }).first();
-	const betaTrackArt = page.locator('li').filter({ hasText: betaTitle }).getByRole('img', { name: betaTitle }).first();
-	await expect(alphaTrackArt).toBeVisible();
-	await expect(betaTrackArt).toBeVisible();
-	const trackBackgrounds = await Promise.all([alphaTrackArt, betaTrackArt].map((artwork) => artwork.evaluate((element) => getComputedStyle(element).backgroundImage)));
-	expect(trackBackgrounds[0]).not.toBe('none');
-	expect(trackBackgrounds[1]).not.toBe('none');
-	expect(trackBackgrounds[0]).not.toBe(trackBackgrounds[1]);
-	for (const background of trackBackgrounds) {
-		for (const color of gradientColors(background)) {
-			expect(contrastRatio([1, 1, 1], color), background).toBeGreaterThanOrEqual(3);
-		}
-	}
+	await fillSearchAndWait(page, 'Search songs', `Visual ${stamp}`, '/api/tracks');
+	const songRow = (title: string) => page.getByRole('row').filter({ hasText: `${title} Visual ${stamp}` });
+	await expect(sleeveOn(songRow('Roads'))).toHaveAttribute('data-sleeve', `“Dummy” ${stamp}`);
+	await expect(sleeveOn(songRow('彼岸花'))).toHaveAttribute('data-sleeve', `寓言 ${stamp}`);
+	await expect(sleeveOn(songRow('nude'))).toHaveAttribute('data-sleeve', `nude Visual ${stamp}`);
+	const drawingOf = (title: string) => sleeveOn(songRow(title)).evaluate((element) => element.outerHTML);
+	expect(await drawingOf('Roads')).toBe(await drawingOf('Glory Box'));
+	const writingModes = await sleeveOn(songRow('彼岸花')).evaluate((element) => [...element.querySelectorAll('*')].map((part) => getComputedStyle(part).writingMode));
+	expect(new Set(writingModes)).toEqual(new Set(['horizontal-tb']));
 
 	await page.goto('/artists');
-	await fillSearchAndWait(page, 'Search artists', `Visual ${stamp}`, '/api/artists');
-	const alphaArtistLink = page.getByRole('link', { name: alphaArtist });
-	const betaArtistLink = page.getByRole('link', { name: betaArtist });
-	const alphaArtistArt = alphaArtistLink.getByRole('img', { name: alphaArtist });
-	const betaArtistArt = betaArtistLink.getByRole('img', { name: betaArtist });
-	await expect(alphaArtistArt).toBeVisible();
-	await expect(betaArtistArt).toBeVisible();
-	const artistBackgrounds = await Promise.all([alphaArtistArt, betaArtistArt].map((artwork) => artwork.evaluate((element) => getComputedStyle(element).backgroundImage)));
-	expect(artistBackgrounds[0]).not.toBe('none');
-	expect(artistBackgrounds[1]).not.toBe('none');
-	expect(artistBackgrounds[0]).not.toBe(artistBackgrounds[1]);
+	await fillSearchAndWait(page, 'Search artists', String(stamp), '/api/artists');
+	await expect(sleeveOn(page.getByRole('link', { name: `王菲 ${stamp}` }))).toHaveAttribute('data-sleeve', `寓言 ${stamp}`);
 });
 
 test('mobile routes stay inside the viewport and playback chrome remains usable', async ({ page }) => {
 	await page.setViewportSize(mobileViewport);
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await authenticatePage(page, 'admin');
-	await expectDarkSurface(page, 'header');
-	await expectDarkSurface(page, '.MuiBottomNavigation-root');
+	const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+	await expectDarkSurface(page.getByRole('banner'));
+	await expectDarkSurface(navigation);
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = Date.now();
 	const title = `Mobile layout track with an intentionally long title ${stamp}`;
@@ -151,22 +137,22 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 
 	const routes: [string, string, string][] = [
 		['/', 'Home', 'mobile-home'],
-		['/library', 'Library', 'mobile-library'],
+		['/library', 'Songs', 'mobile-library'],
 		[`/library/${track!.id}`, title, 'mobile-track-detail'],
-		['/artists', 'Artists', 'mobile-artists'],
+		['/artists', 'Songs', 'mobile-artists'],
 		[`/artists/${track!.artists[0]!.id}`, artist, 'mobile-artist-detail'],
 		['/playlists', 'Playlists', 'mobile-playlists'],
 		[`/playlists/${playlist.id}`, playlistName, 'mobile-playlist-detail'],
 		['/search', 'Search', 'mobile-search'],
-		['/upload', 'Upload music', 'mobile-upload'],
+		['/upload', 'Add music', 'mobile-upload'],
 		['/settings', 'Settings', 'mobile-settings'],
 		['/admin', 'Admin', 'mobile-admin']
 	];
 	for (const [route, heading, screenshotName] of routes) {
 		await gotoAndExpectHeading(page, route, heading);
 		if (route === '/') await expect(page.getByText(title).first()).toBeVisible();
-		if (route === '/library') await expectDarkSurface(page, '.MuiOutlinedInput-root');
-		if (route === '/settings') await expectDarkSurface(page, '.MuiOutlinedInput-root');
+		if (route === '/library') await expectDarkSurface(page.getByLabel('Search songs'));
+		if (route === '/settings') await expectDarkSurface(page.getByRole('combobox', { name: 'Language' }));
 		await expectNoHorizontalOverflow(page);
 		await captureAuditScreenshot(page, screenshotName);
 	}
@@ -177,7 +163,6 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await expect(playerBar).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
-	await expect(playerBar.getByRole('button', { name: 'Queue', exact: true })).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Shuffle', exact: true })).toBeHidden();
 	await expect(playerBar.getByRole('button', { name: 'Repeat', exact: true })).toBeHidden();
 	const titleBox = await playerBar.getByText(title).boundingBox();
@@ -186,11 +171,11 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	expect(pauseBox).not.toBeNull();
 	expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(pauseBox!.x + 1);
 	const playerBox = await playerBar.boundingBox();
-	const navigationBox = await page.locator('.MuiBottomNavigation-root').boundingBox();
+	const navigationBox = await navigation.boundingBox();
 	expect(playerBox).not.toBeNull();
 	expect(navigationBox).not.toBeNull();
 	expect(playerBox!.y + playerBox!.height).toBeLessThanOrEqual(navigationBox!.y + 1);
-	for (const buttonName of ['Pause', 'Next', 'Queue']) {
+	for (const buttonName of ['Pause', 'Next']) {
 		const box = await playerBar.getByRole('button', { name: buttonName, exact: true }).boundingBox();
 		expect(box).not.toBeNull();
 		expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -199,18 +184,23 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await captureAuditScreenshot(page, 'mobile-player-bar', false);
 
 	await playerBar.getByRole('button', { name: 'Open player', exact: true }).click();
-	const playerDialog = page.getByRole('dialog');
+	const playerDialog = page.getByRole('dialog', { name: title });
 	await expect(playerDialog.getByRole('button', { name: 'Shuffle', exact: true })).toBeVisible();
 	await expect(playerDialog.getByRole('button', { name: 'Repeat', exact: true })).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 	await captureAuditScreenshot(page, 'mobile-full-player', false);
-	await playerDialog.getByRole('button', { name: 'Back', exact: true }).click();
 
-	await playerBar.getByRole('button', { name: 'Queue', exact: true }).click();
-	const queueDrawer = page.getByRole('presentation').filter({ hasText: 'Queue' }).last();
-	await expect(queueDrawer.getByText(title)).toBeVisible();
+	await expect(playerDialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+	await playerDialog.getByRole('button', { name: 'More actions' }).click();
+	await expect(page.getByRole('menuitem', { name: 'Clear queue' })).toBeVisible();
+	await page.getByRole('menuitem', { name: 'Add to queue' }).click();
+	await playerDialog.getByRole('button', { name: 'Queue', exact: true }).click();
+	await expect(playerDialog.getByRole('list', { name: 'Queue' }).getByText(title)).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 	await captureAuditScreenshot(page, 'mobile-queue', false);
+	await playerDialog.getByRole('button', { name: 'Close player', exact: true }).click();
+	await expect(playerDialog).toBeHidden();
+	await expect(playerBar).toBeVisible();
 });
 
 test('desktop routes and playback chrome remain balanced at wide viewport', async ({ page }) => {
@@ -225,9 +215,9 @@ test('desktop routes and playback chrome remain balanced at wide viewport', asyn
 
 	const routes: [string, string, string][] = [
 		['/', 'Home', 'desktop-home'],
-		['/library', 'Library', 'desktop-library'],
+		['/library', 'Songs', 'desktop-library'],
 		[`/library/${track!.id}`, title, 'desktop-track-detail'],
-		['/artists', 'Artists', 'desktop-artists'],
+		['/artists', 'Songs', 'desktop-artists'],
 		['/playlists', 'Playlists', 'desktop-playlists'],
 		['/search', 'Search', 'desktop-search'],
 		['/settings', 'Settings', 'desktop-settings'],

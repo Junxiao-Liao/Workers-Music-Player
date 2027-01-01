@@ -1,0 +1,58 @@
+.admin [role='tabpanel'] {
+	padding-top: var(--ui-space-4);
+}
+
+.tools {
+	display: flex;
+	align-items: center;
+	gap: var(--ui-space-3);
+}
+
+.search {
+	flex: 1;
+	min-width: 0;
+}
+
+.more {
+	display: flex;
+	justify-content: center;
+	padding-top: var(--ui-space-4);
+}
+
+.pair {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 132px;
+	align-items: start;
+	gap: var(--ui-space-2);
+}
+
+@media (min-width: 900px) {
+	.search {
+		flex: none;
+		width: 248px;
+	}
+}
+
+@media (max-width: 899px) {
+	.tools {
+		padding-bottom: var(--ui-space-3);
+	}
+}
+
+@media (max-width: 379px) {
+	.tools {
+		flex-wrap: wrap;
+	}
+
+	.search {
+		flex-basis: 100%;
+	}
+
+	.tools > :last-child {
+		flex: 1;
+	}
+
+	.pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

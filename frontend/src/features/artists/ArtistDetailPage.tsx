@@ -1,54 +1,62 @@
 import { useParams } from 'react-router';
-import { Button, Stack } from '@mui/material';
-import { ArtistAvatar } from '../../components/media/ArtistAvatar';
-import { MediaHero } from '../../components/media/MediaHero';
 import { BackButton } from '../../components/navigation/BackButton';
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import QueueMusicRoundedIcon from '@mui/icons-material/QueueMusicRounded';
-import { useTranslation } from 'react-i18next';
-import { useArtistQuery, useArtistTracksQuery } from '../../queries/artists';
-import { QueryState } from '../../components/QueryState';
-import { TrackListSkeleton } from '../../components/skeletons';
-import { TrackList } from '../library/TrackList';
+import { CollectionHeader } from '../../components/navigation/CollectionHeader';
+import { DetailSkeleton } from '../../components/DetailSkeleton';
+import { isMissing, NotFoundState } from '../../components/NotFoundState';
 import { formatDuration } from '../../components/player/format';
-import { usePlayerStore } from '../../stores/player/player-store';
+import { QueryState } from '../../components/QueryState';
+import { useTranslation } from '../../i18n/useTranslation';
+import { useArtistQuery, useArtistTracksQuery } from '../../queries/artists';
+import { Button, Numeric, phoneQuery, useMediaQuery } from '../../ui';
+import { PlayGlyph, ShuffleGlyph } from '../../ui/icon/glyphs';
+import { CoverMosaic } from '../playlists/cover/CoverMosaic';
+import { SongTable } from '../songs/SongTable';
+import { usePlayAll } from '../songs/useSongPlayback';
+import styles from './artists.module.css';
 
 export function ArtistDetailPage() {
 	const { t } = useTranslation();
 	const { artistId = '' } = useParams();
+	const phone = useMediaQuery(phoneQuery);
 	const artist = useArtistQuery(artistId);
-	const tracks = useArtistTracksQuery(artistId);
-	const playTracks = usePlayerStore((state) => state.playTracks);
-	const enqueueTracks = usePlayerStore((state) => state.enqueueTracks);
-	const items = tracks.data?.items ?? [];
+	const songsQuery = useArtistTracksQuery(artistId);
+	const songs = songsQuery.data?.items ?? [];
+	const { play, shuffle } = usePlayAll(songs);
+
+	if (isMissing(artist)) return <NotFoundState message={t('artist_not_found')} to="/artists" label={t('artists_title')} />;
 
 	return (
-		<Stack spacing={{ xs: 2.5, md: 4 }}>
-			<BackButton fallback="/artists" />
-			<QueryState isPending={artist.isPending} isError={artist.isError} error={artist.error} data={artist.data} loading={<TrackListSkeleton rows={2} />} onRetry={() => void artist.refetch()}>
+		<div className={styles.detail}>
+			<BackButton fallback="/artists" label={t('artists_title')} />
+			<QueryState {...artist} loading={<DetailSkeleton artwork={phone ? 120 : 184} />} failure="page" onRetry={() => void artist.refetch()}>
 				{(detail) => (
-					<MediaHero
-						accentSeed={detail.id}
-						accentKind="artist"
-						artwork={<ArtistAvatar id={detail.id} name={detail.name} size={132} mobileSize={96} />}
+					<CollectionHeader
+						cover={<CoverMosaic name={detail.name} songs={songsQuery.isPending ? null : songs} />}
 						title={detail.name}
-						meta={`${t('artist_track_count', { count: detail.trackCount })} · ${t('artist_total_duration', { duration: formatDuration(detail.totalDurationMs) })}`}
-						actions={(
+						facts={
 							<>
-								<Button variant="contained" startIcon={<PlayArrowRoundedIcon />} disabled={items.length === 0} onClick={() => playTracks(items)}>
-									{t('artist_play_all')}
+								<span>{t('songs_count', { count: detail.trackCount })}</span>
+								<Numeric>{formatDuration(detail.totalDurationMs)}</Numeric>
+							</>
+						}
+						actions={
+							<>
+								<Button variant="primary" icon={PlayGlyph} disabled={songs.length === 0} onClick={play}>
+									{t('player_play')}
 								</Button>
-								<Button variant="outlined" startIcon={<QueueMusicRoundedIcon />} disabled={items.length === 0} onClick={() => enqueueTracks(items)}>
-									{t('artist_add_to_queue')}
+								<Button icon={ShuffleGlyph} disabled={songs.length === 0} onClick={shuffle}>
+									{t('player_shuffle')}
 								</Button>
 							</>
-						)}
+						}
 					/>
 				)}
 			</QueryState>
-			<QueryState isPending={tracks.isPending} isError={tracks.isError} error={tracks.error} data={items} loading={<TrackListSkeleton rows={7} />} empty={items.length === 0} onRetry={() => void tracks.refetch()}>
-				{(list) => <TrackList tracks={list} />}
-			</QueryState>
-		</Stack>
+			{artist.isError && !artist.data ? null : (
+				<QueryState {...songsQuery} empty={songs.length === 0} onRetry={() => void songsQuery.refetch()}>
+					{() => <SongTable songs={songs} artistId={artistId} />}
+				</QueryState>
+			)}
+		</div>
 	);
 }

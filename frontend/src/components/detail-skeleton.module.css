@@ -1,0 +1,19 @@
+.header {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 28px;
+}
+
+.text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-3);
+	max-width: 480px;
+}
+
+@media (max-width: 639px) {
+	.header {
+		align-items: center;
+		gap: 18px;
+	}
+}

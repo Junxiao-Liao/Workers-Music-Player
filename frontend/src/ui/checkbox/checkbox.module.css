@@ -1,0 +1,40 @@
+.target {
+	display: inline-grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: var(--ui-control-sm);
+	height: var(--ui-control-sm);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.box {
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border: 1.5px solid var(--ui-line-control);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--ui-on-prime);
+	transition: background-color var(--ui-fast) linear;
+}
+
+.box:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+.box[data-checked],
+.box[data-indeterminate] {
+	border-color: var(--ui-prime);
+	background: var(--ui-prime);
+}
+
+.box[data-disabled] {
+	opacity: 0.42;
+}
+
+.mark {
+	display: grid;
+}

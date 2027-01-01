@@ -18,6 +18,9 @@ migrations_dir = "drizzle"
 binding = "R2"
 bucket_name = "r-listener-audio"
 
+[triggers]
+crons = ["*/5 3 * * *"]
+
 [observability]
 [observability.logs]
 enabled = true

@@ -12,6 +12,7 @@
 		"resolveJsonModule": true,
 		"isolatedModules": true,
 		"noEmit": true,
+		"allowImportingTsExtensions": true,
 		"jsx": "react-jsx",
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
@@ -23,6 +24,9 @@
 		]
 	},
 	"include": [
-		"src"
+		"src",
+		"harness",
+		"vite.worker.ts",
+		"vite.chunks.ts"
 	]
 }

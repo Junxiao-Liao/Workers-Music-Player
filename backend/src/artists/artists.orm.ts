@@ -11,6 +11,7 @@ export const artists = sqliteTable(
 			.references(() => tenants.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		nameKey: text('name_key').notNull(),
+		sortKey: text('sort_key').notNull().default(''),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
 		deletedAt: integer('deleted_at', { mode: 'timestamp' })

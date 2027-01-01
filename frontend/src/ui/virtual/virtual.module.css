@@ -1,0 +1,22 @@
+.rows {
+	position: relative;
+	width: 100%;
+}
+
+.row {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+}
+
+.row[data-settling] {
+	transition: transform var(--ui-fast) var(--ui-ease);
+}
+
+.row[data-dragging] {
+	z-index: 1;
+	background: var(--ui-raised);
+	border-radius: var(--ui-radius-md);
+	box-shadow: var(--ui-shadow);
+}

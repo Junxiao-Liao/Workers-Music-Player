@@ -1,0 +1,19 @@
+.search {
+	display: flex;
+	flex: 0 1 248px;
+	align-items: center;
+	min-width: 0;
+}
+
+.field {
+	flex: 1;
+	min-width: 0;
+}
+
+@media (max-width: 639px) {
+	.search {
+		flex: 1;
+		gap: 2px;
+		margin-left: -12px;
+	}
+}

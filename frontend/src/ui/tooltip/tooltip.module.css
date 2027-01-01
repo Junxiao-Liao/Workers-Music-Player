@@ -1,0 +1,22 @@
+.positioner {
+	z-index: var(--ui-z-popup);
+	pointer-events: none;
+}
+
+.popup {
+	padding: 7px 10px;
+	border-radius: 6px;
+	background: var(--ui-prime);
+	color: var(--ui-on-prime);
+	font: 500 var(--ui-text-xs) / 1 var(--ui-font-sans);
+	transition: opacity var(--ui-fast) linear;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+	opacity: 0;
+}
+
+.popup[data-instant] {
+	transition: none;
+}

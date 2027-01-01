@@ -1,9 +1,15 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db';
-import { collectInBatches } from '../db/batch';
+import { batchValues, collectInBatches } from '../db/batch';
+import { createId } from '../shared/id';
+import { sortKeyOf } from '../shared/sort-key';
 import type { Id } from '../shared/shared.type';
 import { artists, trackArtists } from './artists.orm';
 import type { ArtistDto } from './artists.type';
+import { artistNameKey, dedupeArtistNames } from './artists.util';
+
+const ARTIST_ROWS_PER_INSERT = 14;
+const TRACK_ARTIST_ROWS_PER_INSERT = 20;
 
 export async function loadArtistsByTrackIds(
 	db: Db,
@@ -31,4 +37,55 @@ export async function loadArtistsByTrackIds(
 		map.set(row.trackId, list);
 	}
 	return map;
+}
+
+export async function replaceTrackArtists(
+	db: Db,
+	trackId: Id<'track'>,
+	tenantId: Id<'tenant'>,
+	names: readonly string[],
+	now: Date
+): Promise<void> {
+	const artistIds = await upsertArtists(db, tenantId, names, now);
+	const links = artistIds.map((artistId, position) => ({ trackId, artistId, position, createdAt: now }));
+	await db.batch([
+		db.delete(trackArtists).where(eq(trackArtists.trackId, trackId)),
+		...batchValues(links, TRACK_ARTIST_ROWS_PER_INSERT).map((rows) => db.insert(trackArtists).values(rows))
+	]);
+}
+
+async function upsertArtists(
+	db: Db,
+	tenantId: Id<'tenant'>,
+	names: readonly string[],
+	now: Date
+): Promise<string[]> {
+	const values = dedupeArtistNames(names).map((name) => ({
+		id: createId('art_'),
+		tenantId,
+		name,
+		nameKey: artistNameKey(name),
+		sortKey: sortKeyOf(name),
+		createdAt: now,
+		updatedAt: now
+	}));
+	const saved = await collectInBatches(
+		values,
+		(batch) =>
+			db
+				.insert(artists)
+				.values(batch)
+				.onConflictDoUpdate({
+					target: [artists.tenantId, artists.nameKey],
+					set: {
+						deletedAt: null,
+						sortKey: sql`excluded.sort_key`,
+						updatedAt: sql`case when ${artists.deletedAt} is null then ${artists.updatedAt} else excluded.updated_at end`
+					}
+				})
+				.returning({ id: artists.id, nameKey: artists.nameKey }),
+		ARTIST_ROWS_PER_INSERT
+	);
+	const idByNameKey = new Map(saved.map((artist) => [artist.nameKey, artist.id]));
+	return values.map(({ nameKey, id }) => idByNameKey.get(nameKey) ?? id);
 }

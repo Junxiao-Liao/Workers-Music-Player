@@ -1,5 +1,5 @@
 import type { Id, Iso8601 } from '../shared/shared.type';
-import type { TrackDto } from '../tracks/tracks.type';
+import type { CoverSong, TrackDto } from '../tracks/tracks.type';
 
 export type PlaylistDto = {
 	id: Id<'playlist'>;
@@ -8,6 +8,7 @@ export type PlaylistDto = {
 	description: string | null;
 	trackCount: number;
 	totalDurationMs: number;
+	coverSongs: CoverSong[];
 	createdAt: Iso8601;
 	updatedAt: Iso8601;
 };

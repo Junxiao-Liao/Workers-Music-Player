@@ -18,6 +18,7 @@ export type ApiErrorCode =
 	| 'playlist_not_found'
 	| 'playlist_track_not_found'
 	| 'username_conflict'
+	| 'tenant_name_conflict'
 	| 'already_member'
 	| 'playlist_name_conflict'
 	| 'track_already_in_playlist'
@@ -30,6 +31,10 @@ export type ApiErrorCode =
 	| 'cannot_self_delete'
 	| 'cannot_remove_last_owner'
 	| 'upload_missing'
+	| 'upload_damaged'
+	| 'not_enough_space'
+	| 'already_in_library'
+	| 'library_deleted'
 	| 'rate_limited'
 	| 'internal_error';
 

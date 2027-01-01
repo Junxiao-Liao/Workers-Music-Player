@@ -1,0 +1,21 @@
+.add {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 124px auto;
+	align-items: start;
+	gap: var(--ui-space-2);
+}
+
+.locked {
+	padding-right: 37px;
+	font-size: var(--ui-text-sm);
+}
+
+@media (max-width: 639px) {
+	.add {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.subject {
+		grid-column: 1 / -1;
+	}
+}

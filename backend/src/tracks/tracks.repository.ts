@@ -1,16 +1,21 @@
-import { and, asc, desc, eq, isNull, like, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, isNull, like, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
+import { sortKeyOf } from '../shared/sort-key';
 import type { Id } from '../shared/shared.type';
-import { createId } from '../shared/id';
 import { artists, trackArtists } from '../artists/artists.orm';
-import { artistNameKey, dedupeArtistNames } from '../artists/artists.util';
-import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
-import { toTrackDto, toTrackListItemDto } from './tracks.dto';
+import { loadArtistsByTrackIds, replaceTrackArtists } from '../artists/track-artists.repository';
+import { coverUrlForTrack, toTrackDto, toTrackListItemDto } from './tracks.dto';
 import { tracks } from './tracks.orm';
 import type { LyricsStatus, TrackDto, TrackStatus } from './tracks.type';
 import type { TrackSort } from './tracks.dto';
+import { trackIsAfter, trackOrder, trackPosition, type TrackPosition } from './track-paging';
 
 export type TrackRow = typeof tracks.$inferSelect;
+
+const listColumns = {
+	...getTableColumns(tracks),
+	lyricsLrc: sql<null>`null`
+};
 
 export type ListTracksInput = {
 	tenantId: Id<'tenant'>;
@@ -18,12 +23,12 @@ export type ListTracksInput = {
 	includePending: boolean;
 	sort: TrackSort;
 	limit: number;
-	offset: number;
+	after?: TrackPosition | undefined;
 };
 
 export type ListTracksResult = {
 	items: TrackDto[];
-	hasMore: boolean;
+	next: TrackPosition | null;
 };
 
 export type TracksRepository = {
@@ -35,6 +40,7 @@ export type TracksRepository = {
 	updateTrack(input: UpdateTrackRepoInput): Promise<TrackDto>;
 	setLyrics(input: SetLyricsRepoInput): Promise<TrackDto>;
 	clearLyrics(trackId: Id<'track'>, tenantId: Id<'tenant'>, now: Date): Promise<TrackDto>;
+	setCover(trackId: Id<'track'>, tenantId: Id<'tenant'>, coverR2Key: string | null, now: Date): Promise<TrackDto | null>;
 	softDelete(trackId: Id<'track'>, tenantId: Id<'tenant'>, now: Date): Promise<TrackDto | null>;
 };
 
@@ -47,7 +53,9 @@ export type CreateTrackInput = {
 	album: string | null;
 	contentType: string;
 	sizeBytes: number;
-	audioHash: string;
+	durationMs?: number | null;
+	audioHash: string | null;
+	originalSha256: string | null;
 	audioR2Key: string;
 	coverR2Key: string | null;
 	now: Date;
@@ -108,27 +116,23 @@ export function createTracksRepository(db: Db): TracksRepository {
 				)`)!);
 			}
 
-			const sortColumns = {
-				createdAt: tracks.createdAt,
-				title: tracks.title,
-				album: tracks.album,
-				durationMs: tracks.durationMs
-			} as const;
-			const [sortField, sortDirection] = input.sort.split(':') as [
-				keyof typeof sortColumns,
-				'asc' | 'desc'
-			];
-			const sortColumn = sortColumns[sortField];
+			if (input.after) {
+				conditions.push(trackIsAfter(input.sort, input.after));
+			}
+
 			const rows = await db
-				.select()
+				.select(listColumns)
 				.from(tracks)
 				.where(and(...conditions))
-				.orderBy(sortDirection === 'asc' ? asc(sortColumn) : desc(sortColumn), asc(tracks.id))
-				.limit(input.limit + 1)
-				.offset(input.offset);
-			const pageRows = rows.slice(0, input.limit);
+				.orderBy(...trackOrder(input.sort))
+				.limit(input.limit + 1);
+			const page = rows.slice(0, input.limit);
+			const last = page.at(-1);
 
-			return { items: await toDtos(pageRows, true), hasMore: rows.length > input.limit };
+			return {
+				items: await toDtos(page, true),
+				next: last && rows.length > input.limit ? trackPosition(input.sort, last) : null
+			};
 		},
 
 		findById: async (trackId, tenantId) => {
@@ -156,10 +160,13 @@ export function createTracksRepository(db: Db): TracksRepository {
 				tenantId: input.tenantId,
 				uploaderId: input.uploaderId,
 				title: input.title,
+				titleKey: sortKeyOf(input.title),
 				album: input.album,
 				contentType: input.contentType,
 				sizeBytes: input.sizeBytes,
+				durationMs: input.durationMs ?? null,
 				audioHash: input.audioHash,
+				originalSha256: input.originalSha256,
 				audioR2Key: input.audioR2Key,
 				coverR2Key: input.coverR2Key,
 				status: 'pending',
@@ -168,7 +175,7 @@ export function createTracksRepository(db: Db): TracksRepository {
 				updatedAt: input.now
 			};
 			await db.insert(tracks).values(row);
-			await replaceTrackArtists(input.id, input.tenantId, input.artistNames, input.now);
+			await replaceTrackArtists(db, input.id, input.tenantId, input.artistNames, input.now);
 			const created = await db
 				.select()
 				.from(tracks)
@@ -202,7 +209,10 @@ export function createTracksRepository(db: Db): TracksRepository {
 
 		updateTrack: async (input) => {
 			const set: Record<string, unknown> = { updatedAt: input.now };
-			if (input.patch.title !== undefined) set.title = input.patch.title;
+			if (input.patch.title !== undefined) {
+				set.title = input.patch.title;
+				set.titleKey = sortKeyOf(input.patch.title);
+			}
 			if (input.patch.album !== undefined) set.album = input.patch.album;
 			if (input.patch.trackNumber !== undefined) set.trackNumber = input.patch.trackNumber;
 			if (input.patch.genre !== undefined) set.genre = input.patch.genre;
@@ -215,6 +225,7 @@ export function createTracksRepository(db: Db): TracksRepository {
 				.where(and(eq(tracks.id, input.trackId), eq(tracks.tenantId, input.tenantId)));
 			if (input.patch.artistNames !== undefined) {
 				await replaceTrackArtists(
+					db,
 					input.trackId,
 					input.tenantId,
 					input.patch.artistNames,
@@ -263,6 +274,15 @@ export function createTracksRepository(db: Db): TracksRepository {
 			return (await toDtos(updated))[0]!;
 		},
 
+		setCover: async (trackId, tenantId, coverR2Key, now) => {
+			const rows = await db
+				.update(tracks)
+				.set({ coverR2Key, updatedAt: now })
+				.where(and(eq(tracks.id, trackId), eq(tracks.tenantId, tenantId), isNull(tracks.deletedAt)))
+				.returning();
+			return rows[0] ? (await toDtos([rows[0]]))[0]! : null;
+		},
+
 		softDelete: async (trackId, tenantId, now) => {
 			const rows = await db
 				.update(tracks)
@@ -277,83 +297,8 @@ export function createTracksRepository(db: Db): TracksRepository {
 		const artistMap = await loadArtistsByTrackIds(db, rows.map((row) => row.id));
 		return rows.map((row) => {
 			const artists = artistMap.get(row.id) ?? [];
-			const coverUrl = trackCoverUrl(row);
+			const coverUrl = coverUrlForTrack(row);
 			return listItems ? toTrackListItemDto(row, coverUrl, artists) : toTrackDto(row, coverUrl, artists);
 		});
-	}
-
-	function trackCoverUrl(row: TrackRow): string | null {
-		return row.coverR2Key ? `/api/tracks/${row.id}/cover` : null;
-	}
-
-	async function replaceTrackArtists(
-		trackId: Id<'track'>,
-		tenantId: Id<'tenant'>,
-		names: readonly string[],
-		now: Date
-	): Promise<void> {
-		await db.delete(trackArtists).where(eq(trackArtists.trackId, trackId));
-		const artistRows = await upsertArtists(tenantId, names, now);
-		if (artistRows.length === 0) return;
-		const taRows = artistRows.map((artist, position) => ({
-			trackId,
-			artistId: artist.id,
-			position,
-			createdAt: now
-		}));
-
-		const D1_TRACK_ARTIST_ROWS_PER_INSERT = 20;
-		for (let i = 0; i < taRows.length; i += D1_TRACK_ARTIST_ROWS_PER_INSERT) {
-			await db.insert(trackArtists).values(taRows.slice(i, i + D1_TRACK_ARTIST_ROWS_PER_INSERT));
-		}
-	}
-
-	async function upsertArtists(
-		tenantId: Id<'tenant'>,
-		names: readonly string[],
-		now: Date
-	): Promise<Array<typeof artists.$inferSelect>> {
-		const normalized = dedupeArtistNames(names);
-		const rows: Array<typeof artists.$inferSelect> = [];
-
-		for (const name of normalized) {
-			const nameKey = artistNameKey(name);
-			const existing = await db
-				.select()
-				.from(artists)
-				.where(and(eq(artists.tenantId, tenantId), eq(artists.nameKey, nameKey)))
-				.limit(1);
-			if (existing[0]) {
-				if (existing[0].deletedAt !== null) {
-					const restored = await db
-						.update(artists)
-						.set({ deletedAt: null, updatedAt: now })
-						.where(eq(artists.id, existing[0].id))
-						.returning();
-					rows.push(restored[0] ?? existing[0]);
-				} else {
-					rows.push(existing[0]);
-				}
-				continue;
-			}
-
-			const row: typeof artists.$inferInsert = {
-				id: createId('art_'),
-				tenantId,
-				name,
-				nameKey,
-				createdAt: now,
-				updatedAt: now
-			};
-			await db.insert(artists).values(row);
-			const created = await db
-				.select()
-				.from(artists)
-				.where(eq(artists.id, row.id))
-				.limit(1);
-			rows.push(created[0]!);
-		}
-
-		return rows;
 	}
 }

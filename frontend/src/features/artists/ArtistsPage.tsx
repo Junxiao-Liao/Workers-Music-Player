@@ -1,60 +1,48 @@
-import { useMemo, useState } from 'react';
-import { Link as RouterLink } from 'react-router';
-import { Box, Card, CardActionArea, Stack, TextField, Typography } from '@mui/material';
-import { ArtistAvatar } from '../../components/media/ArtistAvatar';
-import { useTranslation } from 'react-i18next';
-import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { useArtistsQuery } from '../../queries/artists';
-import { QueryState } from '../../components/QueryState';
-import { CardRailSkeleton } from '../../components/skeletons';
+import { useMemo, useRef, useState } from 'react';
 import { AlphaIndex } from '../../components/navigation/AlphaIndex';
-import { alphaLeaders, optionalAlphaAnchorId, presentLetters } from '../../components/navigation/alpha-index';
+import { indexOfLetter, letterIndexThreshold, lettersOf } from '../../components/navigation/alpha-index';
+import { HeaderSearch } from '../../components/navigation/HeaderSearch';
+import { QueryState } from '../../components/QueryState';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useTranslation } from '../../i18n/useTranslation';
+import { useArtistsQuery } from '../../queries/artists';
+import { AddMusicLink } from '../songs/AddMusicLink';
+import { HeaderTools } from '../songs/HeaderTools';
+import { useLibraryIsEmpty } from '../songs/useLibraryIsEmpty';
+import { Button, PageState } from '../../ui';
+import { SearchGlyph } from '../../ui/icon/glyphs';
+import { ArtistGrid } from './ArtistGrid';
+import styles from './artists.module.css';
 
 export function ArtistsPage() {
 	const { t } = useTranslation();
+	const libraryEmpty = useLibraryIsEmpty();
 	const [filter, setFilter] = useState('');
 	const q = useDebouncedValue(filter.trim());
 	const query = useArtistsQuery(q);
 	const artists = useMemo(() => query.data?.items ?? [], [query.data]);
-	const leaders = useMemo(() => alphaLeaders(artists, (artist) => artist.name), [artists]);
-	const letters = useMemo(() => presentLetters(artists, (artist) => artist.name), [artists]);
+	const letters = useMemo(() => lettersOf(artists), [artists]);
+	const list = useRef<HTMLUListElement>(null);
+	const jumpTo = (letter: string) => list.current?.children[indexOfLetter(artists, letter)]?.scrollIntoView({ block: 'start' });
+
+	if (libraryEmpty) return <PageState message={t('songs_empty')} action={<AddMusicLink primary />} />;
 
 	return (
-		<Stack spacing={3}>
-			<Box sx={{ display: 'flex', gap: 2, alignItems: { xs: 'stretch', md: 'center' }, flexDirection: { xs: 'column', md: 'row' } }}>
-				<Box sx={{ flex: 1 }}>
-					<Typography variant="h4">{t('artists_title')}</Typography>
-				</Box>
-				<TextField label={t('artists_search_placeholder')} value={filter} onChange={(event) => setFilter(event.target.value)} size="small" sx={{ width: { xs: '100%', md: 320 } }} />
-			</Box>
+		<div className={styles.library}>
+			<HeaderTools>
+				<HeaderSearch label={t('artists_filter')} value={filter} onValueChange={setFilter} />
+				<AddMusicLink />
+			</HeaderTools>
 			<QueryState
-				isPending={query.isPending}
-				isError={query.isError}
-				error={query.error}
-				data={query.data}
-				loading={<CardRailSkeleton cards={5} />}
-				empty={(query.data?.items.length ?? 0) === 0}
-				emptyState={<Typography color="text.secondary">{t('artists_empty')}</Typography>}
+				{...query}
+				empty={artists.length === 0}
+				failure="page"
+				emptyState={<PageState mark={q ? SearchGlyph : 'sleeves'} message={t(q ? 'ui_no_matches' : 'artists_empty')} action={q ? <Button onClick={() => setFilter('')}>{t('ui_clear')}</Button> : null} />}
 				onRetry={() => void query.refetch()}
 			>
-				{(result) => (
-					<>
-						<Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(170px, 1fr))' }, gap: { xs: 1.5, sm: 2 } }}>
-							{result.items.map((artist, index) => (
-							<Card key={artist.id} id={optionalAlphaAnchorId('artists', leaders[index])} sx={{ transition: 'transform 180ms ease, border-color 180ms ease', '&:hover': { transform: 'translateY(-2px)' } }}>
-								<CardActionArea component={RouterLink} to={`/artists/${artist.id}`} sx={{ p: 2, textAlign: 'center' }}>
-									<Box sx={{ mx: 'auto', mb: 1.25, width: 'fit-content' }}>
-										<ArtistAvatar id={artist.id} name={artist.name} size={88} mobileSize={76} />
-									</Box>
-									<Typography noWrap sx={{ fontWeight: 720 }}>{artist.name}</Typography>
-								</CardActionArea>
-							</Card>
-							))}
-						</Box>
-						{result.items.length >= 12 ? <AlphaIndex scope="artists" letters={letters} /> : null}
-					</>
-				)}
+				{() => <ArtistGrid ref={list} artists={artists} />}
 			</QueryState>
-		</Stack>
+			{artists.length >= letterIndexThreshold ? <AlphaIndex letters={letters} onSelect={jumpTo} /> : null}
+		</div>
 	);
 }

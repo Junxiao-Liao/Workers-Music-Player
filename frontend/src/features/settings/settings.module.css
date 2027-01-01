@@ -1,0 +1,125 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-8);
+	max-width: 880px;
+}
+
+.group {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	gap: var(--ui-space-6);
+}
+
+.group > h2 {
+	margin: 0;
+	padding-top: 20px;
+}
+
+.plate {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding-block: var(--ui-space-2);
+	overflow: hidden;
+	border-radius: var(--ui-radius-lg);
+	background: var(--ui-panel);
+}
+
+.row {
+	padding-inline: var(--ui-space-5);
+}
+
+.choice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-4);
+	min-height: 48px;
+	font-size: var(--ui-text-row);
+}
+
+.select {
+	flex-shrink: 0;
+	margin-right: -13px;
+}
+
+.account {
+	display: flex;
+	align-items: center;
+	gap: var(--ui-space-4);
+	min-height: 60px;
+	padding-inline: var(--ui-space-5);
+	font-size: var(--ui-text-row);
+	font-weight: 500;
+}
+
+.username {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.action {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 48px;
+	margin: 0;
+	padding: 0 var(--ui-space-5);
+	border: 0;
+	background: transparent;
+	color: var(--ui-text);
+	font: 400 var(--ui-text-row) / 1.4 var(--ui-font-sans);
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.action > svg {
+	color: var(--ui-faint);
+}
+
+.action:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.action:focus-visible {
+	border-radius: var(--ui-radius-md);
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+}
+
+.action:active {
+	background: var(--ui-active);
+}
+
+@media (hover: hover) {
+	.action:hover {
+		background: var(--ui-hover);
+	}
+}
+
+@media (max-width: 819px) {
+	.page {
+		gap: var(--ui-space-6);
+	}
+
+	.group {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ui-space-3);
+	}
+
+	.group > h2 {
+		padding-top: 0;
+	}
+
+	.row,
+	.action,
+	.account {
+		padding-inline: var(--ui-space-4);
+	}
+}

@@ -29,7 +29,7 @@ export function createTenantsRepository(db: Db): TenantsRepository {
 						isNull(tenants.deletedAt)
 					)
 				)
-				.orderBy(asc(memberships.createdAt));
+				.orderBy(asc(memberships.createdAt), asc(memberships.id));
 			return rows.map(({ membership, tenant }) => toTenantMembershipDto(membership, tenant));
 		},
 		findActiveTenantById: async (tenantId) => {

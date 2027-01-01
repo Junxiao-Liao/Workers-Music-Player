@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { signInThroughWorkspace } from './helpers/api';
+import { signInThroughForm } from './helpers/api';
 
-test('admin can sign in, choose a workspace, and reach the discovery surface', async ({ page }) => {
-	await signInThroughWorkspace(page, 'admin');
-	await expect(page.getByText('Default')).toBeVisible();
+test('signing in opens the last used library without a chooser', async ({ page }) => {
+	await signInThroughForm(page, 'admin');
+	await expect(page.getByRole('button', { name: 'Default' })).toBeVisible();
+	await page.goto('/tenants');
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('heading', { name: 'Home' })).toBeAttached();
 });

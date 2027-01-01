@@ -1,0 +1,50 @@
+.trigger {
+	justify-content: space-between;
+	font-size: var(--ui-text-row);
+	text-align: left;
+	cursor: pointer;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.trigger:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+.trigger:focus:not(:focus-visible) {
+	outline: 0;
+}
+
+.trigger[data-popup-open] {
+	background: var(--ui-active);
+}
+
+.trigger[data-disabled] {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.quiet {
+	width: auto;
+	background: transparent;
+	color: var(--ui-muted);
+}
+
+.value {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.icon {
+	display: grid;
+	color: var(--ui-muted);
+}
+
+@media (hover: hover) {
+	.quiet:hover {
+		color: var(--ui-text);
+	}
+}

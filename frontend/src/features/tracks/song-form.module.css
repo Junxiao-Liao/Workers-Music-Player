@@ -1,0 +1,78 @@
+.main {
+	display: grid;
+	grid-template-columns: 218px minmax(0, 1fr);
+	gap: var(--ui-space-6);
+}
+
+.cover {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-2);
+	min-width: 0;
+}
+
+.picture {
+	position: relative;
+}
+
+.coverActions {
+	position: absolute;
+	right: var(--ui-space-2);
+	bottom: var(--ui-space-2);
+	display: flex;
+	gap: 6px;
+}
+
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: 17px;
+	min-width: 0;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+	align-items: start;
+	gap: var(--ui-space-4);
+}
+
+.lyrics {
+	position: relative;
+}
+
+.lyricsFile {
+	position: absolute;
+	right: calc(var(--ui-space-3) * -1);
+	bottom: calc(100% - 22px);
+}
+
+@media (max-width: 639px) {
+	.main {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ui-space-5);
+	}
+
+	.picture {
+		width: 168px;
+		margin-inline: auto;
+	}
+
+	.facts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.facts > :first-child {
+		grid-column: 1 / -1;
+	}
+
+	.lyrics {
+		margin-top: var(--ui-space-2);
+	}
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+	.lyricsFile {
+		bottom: calc(100% - 30px);
+	}
+}

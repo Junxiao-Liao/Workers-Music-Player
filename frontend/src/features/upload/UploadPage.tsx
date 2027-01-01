@@ -1,141 +1,91 @@
-import { useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, LinearProgress, Stack, TextField, Typography } from '@mui/material';
-import CloudUploadRoundedIcon from '@mui/icons-material/CloudUploadRounded';
-import MusicNoteRoundedIcon from '@mui/icons-material/MusicNoteRounded';
-import { useTranslation } from 'react-i18next';
-import { useUploadTrackMutation } from '../../queries/uploads';
-import { useSessionQuery } from '../../queries/session';
+import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useScreenWake } from '../../components/player/useScreenWake';
+import { canEdit } from '../../domain/permissions';
+import { useLibraryAccess } from '../../hooks/useLibraryAccess';
+import { useTranslation } from '../../i18n/useTranslation';
+import page from '../../styles/page.module.css';
+import { cx } from '../../ui/lib/cx';
+import { PageState, FileButton, showToast } from '../../ui';
+import { UploadGlyph } from '../../ui/icon/glyphs';
+import { reloadLatestOnce } from '../../app-update';
+import { isConverterMissing } from '../../audio-conversion/worker-asset';
+import type { Drop } from './dropped-files';
+import { acceptedFiles, sortFiles } from './file-intake';
+import { UploadActions } from './UploadActions';
+import { UploadEditor } from './UploadEditor';
+import { UploadRow } from './UploadRow';
+import { editUploadWithId, uploadsHere, useUploadStore } from './upload-store';
+import { isAdding } from './upload.type';
+import { addSongs, attachLyrics, openUploadPage } from './uploads';
+import { useFileDrop } from './useFileDrop';
+import styles from './upload.module.css';
 
-type UploadEntry = {
-	id: string;
-	file: File;
-	title: string;
-	artistNames: string;
-	album: string;
-	status: 'queued' | 'uploading' | 'done' | 'error';
-	error?: string;
-};
+function useIntake() {
+	const { t } = useTranslation();
+	return async ({ files, fromFolder }: Drop) => {
+		const intake = await sortFiles(files, uploadsHere(useUploadStore.getState()));
+		addSongs(intake.songs);
+		intake.lyricsForExisting.forEach(({ id, lyrics }) => attachLyrics(id, lyrics));
+		const [name] = intake.unmatchedLyrics;
+		if (name) showToast(t('upload_lyrics_unmatched', { name }), { tone: 'error' });
+		else if (intake.songs.length === 0 && intake.unsupported > 0) showToast(t('upload_error_unsupported'), { tone: 'error' });
+		else if (intake.unsupported > 0 && !fromFolder) showToast(t('upload_skipped', { count: intake.unsupported }), { tone: 'error' });
+	};
+}
 
-const acceptedTypes = new Set(['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/flac', 'audio/wav']);
-
-function audioDurationMs(file: File): Promise<number | undefined> {
-	return new Promise((resolve) => {
-		const url = URL.createObjectURL(file);
-		const audio = new Audio();
-		const finish = (value: number | undefined) => {
-			URL.revokeObjectURL(url);
-			resolve(value);
-		};
-		audio.preload = 'metadata';
-		audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) && audio.duration > 0 ? Math.round(audio.duration * 1000) : undefined);
-		audio.onerror = () => finish(undefined);
-		setTimeout(() => finish(undefined), 5000);
-		audio.src = url;
-	});
+async function refreshOutdatedApp() {
+	const missing = await isConverterMissing();
+	if (missing && useUploadStore.getState().uploads.length === 0) await reloadLatestOnce();
 }
 
 export function UploadPage() {
 	const { t } = useTranslation();
-	const inputRef = useRef<HTMLInputElement | null>(null);
-	const upload = useUploadTrackMutation();
-	const session = useSessionQuery();
-	const activeTenant = session.data?.tenants.find((tenant) => tenant.tenantId === session.data.activeTenantId);
-	const canEdit = Boolean(session.data?.user.isAdmin || activeTenant?.role === 'owner' || activeTenant?.role === 'member');
-	const [entries, setEntries] = useState<UploadEntry[]>([]);
-	const [dragging, setDragging] = useState(false);
-	const [running, setRunning] = useState(false);
-	const progress = useMemo(() => entries.length === 0 ? 0 : entries.filter((entry) => entry.status === 'done').length / entries.length * 100, [entries]);
+	const editable = canEdit(useLibraryAccess());
+	const uploads = useUploadStore(useShallow(uploadsHere));
+	const editedId = useUploadStore((state) => state.editedId);
+	const take = useIntake();
+	const dragging = useFileDrop(editable, (drop) => void take(drop));
+	const empty = uploads.length === 0;
+	const choose = (
+		<FileButton
+			multiple
+			variant={empty ? 'primary' : 'secondary'}
+			accept={acceptedFiles}
+			label={t('upload_choose_files')}
+			onFiles={(files) => void take({ files, fromFolder: false })}
+		/>
+	);
 
-	function addFiles(files: FileList | File[]) {
-		const additions = Array.from(files).filter((file) => acceptedTypes.has(file.type) || /\.(mp3|m4a|aac|flac|wav)$/i.test(file.name));
-		setEntries((current) => [
-			...current,
-			...additions.map((file) => ({
-				id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
-				file,
-				title: file.name.replace(/\.[^.]+$/, ''),
-				artistNames: '',
-				album: '',
-				status: 'queued' as const
-			}))
-		]);
-	}
-
-	function updateEntry(id: string, patch: Partial<UploadEntry>) {
-		setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...patch } : entry));
-	}
-
-	async function startUpload() {
-		setRunning(true);
-		for (const entry of entries.filter((item) => item.status === 'queued' || item.status === 'error')) {
-			updateEntry(entry.id, { status: 'uploading', error: undefined });
-			try {
-				const durationMs = await audioDurationMs(entry.file);
-				await upload.mutateAsync({
-					file: entry.file,
-					title: entry.title.trim() || undefined,
-					artistNames: entry.artistNames.split(',').map((artist) => artist.trim()).filter(Boolean),
-					album: entry.album.trim() || undefined,
-					durationMs
-				});
-				updateEntry(entry.id, { status: 'done' });
-			} catch (cause) {
-				updateEntry(entry.id, { status: 'error', error: cause instanceof Error ? cause.message : 'Upload failed.' });
-			}
-		}
-		setRunning(false);
-	}
+	useEffect(openUploadPage, []);
+	useEffect(() => void refreshOutdatedApp(), []);
+	useScreenWake(uploads.some(isAdding));
 
 	return (
-		<Stack spacing={3}>
-			<Box>
-				<Typography variant="h4">{t('upload_title')}</Typography>
-				<Typography color="text.secondary">Add audio files to this workspace. Metadata can be adjusted before upload.</Typography>
-			</Box>
-			{canEdit ? null : <Alert severity="info">{t('upload_viewer_blocked')}</Alert>}
-			<input ref={inputRef} type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/flac,audio/wav,.mp3,.m4a,.aac,.flac,.wav" multiple hidden onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
-			<Card
-				aria-hidden={!canEdit}
-				onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-				onDragLeave={() => setDragging(false)}
-				onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}
-				sx={{ border: 2, borderStyle: 'dashed', borderColor: dragging ? 'primary.main' : 'divider', bgcolor: dragging ? 'action.hover' : 'background.paper', opacity: canEdit ? 1 : 0.55, pointerEvents: canEdit ? 'auto' : 'none' }}
-			>
-				<CardContent sx={{ py: 7, textAlign: 'center' }}>
-					<CloudUploadRoundedIcon color="primary" sx={{ fontSize: 58, mb: 1 }} />
-					<Typography variant="h6">{t('upload_drop_zone_primary')}</Typography>
-					<Typography color="text.secondary" sx={{ mb: 2 }}>{t('upload_drop_zone_secondary')}</Typography>
-					<Button variant="outlined" onClick={() => inputRef.current?.click()}>{t('upload_choose_files')}</Button>
-				</CardContent>
-			</Card>
-			{entries.length > 0 ? (
-				<Stack spacing={2}>
-					<Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
-						<Button variant="contained" disabled={running || entries.every((entry) => entry.status === 'done')} onClick={() => void startUpload()}>
-							{running ? t('upload_progress_uploading') : t('upload_review_start', { count: entries.filter((entry) => entry.status !== 'done').length })}
-						</Button>
-						<Button disabled={running} onClick={() => setEntries([])}>{t('admin_clear')}</Button>
-						<LinearProgress variant="determinate" value={progress} sx={{ flex: '1 1 160px', minWidth: 140 }} />
-					</Box>
-					{entries.map((entry) => (
-						<Card key={entry.id} variant="outlined">
-							<CardContent>
-								<Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'center' } }}>
-									<MusicNoteRoundedIcon color={entry.status === 'done' ? 'success' : entry.status === 'error' ? 'error' : 'primary'} />
-									<Box sx={{ flex: 1, minWidth: 0 }}>
-										<Typography noWrap sx={{ fontWeight: 650 }}>{entry.file.name}</Typography>
-										<Typography variant="caption" color="text.secondary">{Math.round(entry.file.size / 1024 / 1024 * 10) / 10} MB · {entry.status}</Typography>
-										{entry.error ? <Alert severity="error" sx={{ mt: 1 }}>{entry.error}</Alert> : null}
-									</Box>
-									<TextField label={t('track_field_title')} value={entry.title} disabled={entry.status === 'done' || running} onChange={(event) => updateEntry(entry.id, { title: event.target.value })} sx={{ width: { xs: '100%', md: 220 } }} />
-									<TextField label={t('track_field_artist')} value={entry.artistNames} disabled={entry.status === 'done' || running} onChange={(event) => updateEntry(entry.id, { artistNames: event.target.value })} sx={{ width: { xs: '100%', md: 220 } }} />
-									<TextField label={t('track_field_album')} value={entry.album} disabled={entry.status === 'done' || running} onChange={(event) => updateEntry(entry.id, { album: event.target.value })} sx={{ width: { xs: '100%', md: 180 } }} />
-								</Stack>
-							</CardContent>
-						</Card>
-					))}
-				</Stack>
+		<div className={page.page}>
+			<div className={page.header}>
+				<h1 className={page.title}>{t('action_add_music')}</h1>
+				{editable && !empty ? choose : null}
+			</div>
+			{editable ? null : <PageState mark={UploadGlyph} message={t('upload_viewer_blocked')} />}
+			{editable && empty ? (
+				<div className={cx(styles.dropZone, dragging && styles.dragging)}>
+					<UploadGlyph aria-hidden size={40} strokeWidth={1.5} />
+					<p className={styles.dropLabel}>{t('upload_drop_zone_primary')}</p>
+					{choose}
+				</div>
 			) : null}
-		</Stack>
+			{editable && !empty ? (
+				<div className={cx(styles.batch, dragging && styles.dragging)}>
+					<UploadActions uploads={uploads} />
+					<ul aria-label={t('songs_title')} className={styles.uploads}>
+						{uploads.map((upload) => (
+							<UploadRow key={upload.id} upload={upload} onEdit={editUploadWithId} />
+						))}
+					</ul>
+				</div>
+			) : null}
+			{editedId ? <UploadEditor key={editedId} id={editedId} onClose={() => editUploadWithId(null)} /> : null}
+		</div>
 	);
 }

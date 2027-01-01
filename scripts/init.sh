@@ -8,8 +8,7 @@ echo ""
 
 # 1. Install dependencies
 echo "[1/5] Installing dependencies..."
-(cd "${ROOT_DIR}/frontend" && npm ci)
-(cd "${ROOT_DIR}/backend" && npm ci)
+(cd "${ROOT_DIR}" && npm ci)
 echo "       Done."
 echo ""
 

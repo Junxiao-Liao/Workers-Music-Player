@@ -1,57 +1,92 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, parseApiResponse, type TrackDto } from '../api/client';
+import { useMutation } from '@tanstack/react-query';
+import { usePlayerStore } from '../stores/player/player-store';
+import { api, inLibrary, parseApiResponse, type TrackDto } from '../api/client';
+import type { SongDetails } from '../domain/song-details';
+import { queryClient } from './query-client';
 
-export type UpdateTrackInput = {
-	title?: string;
-	artistNames?: string[];
-	album?: string | null;
-	trackNumber?: number | null;
-	genre?: string | null;
-	year?: number | null;
-	durationMs?: number | null;
+export type CoverChange = { kind: 'same' } | { kind: 'none' } | { kind: 'new'; image: Blob };
+
+type SongChange = {
+	song: TrackDto;
+	details: SongDetails;
+	cover: CoverChange;
 };
 
-function useTrackInvalidation() {
-	const queryClient = useQueryClient();
-	return () => {
-		void queryClient.invalidateQueries({ queryKey: ['tracks'] });
-		void queryClient.invalidateQueries({ queryKey: ['artists'] });
-		void queryClient.invalidateQueries({ queryKey: ['home'] });
-		void queryClient.invalidateQueries({ queryKey: ['search'] });
-		void queryClient.invalidateQueries({ queryKey: ['playlists'] });
+const songViews: readonly string[] = ['tracks', 'artists', 'home', 'search', 'playlists'];
+
+export function refreshSongViews() {
+	for (const key of songViews) void queryClient.invalidateQueries({ queryKey: [key] });
+}
+
+const sameNames = (song: TrackDto, names: readonly string[]) =>
+	song.artists.length === names.length && song.artists.every(({ name }, index) => name === names[index]);
+
+const labelsDiffer = (song: TrackDto, details: SongDetails) =>
+	song.title !== details.title ||
+	!sameNames(song, details.artistNames) ||
+	song.album !== details.album ||
+	song.trackNumber !== details.trackNumber ||
+	song.year !== details.year ||
+	song.genre !== details.genre;
+
+const coverFile = (image: Blob) => new File([image], 'cover', { type: image.type });
+
+type SongRef = Pick<TrackDto, 'id' | 'tenantId'>;
+
+export async function putCover({ id, tenantId }: SongRef, image: Blob, signal?: AbortSignal): Promise<TrackDto> {
+	return parseApiResponse<TrackDto>(
+		await api.tracks[':id'].cover.$put({ param: { id }, form: { cover: coverFile(image) } }, inLibrary(tenantId, signal))
+	);
+}
+
+export async function deleteCover({ id, tenantId }: SongRef, signal?: AbortSignal): Promise<TrackDto> {
+	return parseApiResponse<TrackDto>(await api.tracks[':id'].cover.$delete({ param: { id } }, inLibrary(tenantId, signal)));
+}
+
+async function saveCover(song: SongRef, cover: CoverChange): Promise<void> {
+	if (cover.kind === 'new') await putCover(song, cover.image);
+	if (cover.kind === 'none') await deleteCover(song);
+}
+
+async function saveLyrics({ id, tenantId }: SongRef, lyricsLrc: string | null): Promise<void> {
+	const { lyrics } = api.tracks[':id'];
+	await parseApiResponse<unknown>(await (lyricsLrc === null ? lyrics.$delete({ param: { id } }, inLibrary(tenantId)) : lyrics.$put({ param: { id }, json: { lyricsLrc } }, inLibrary(tenantId))));
+}
+
+async function saveLabels({ id, tenantId }: SongRef, { title, artistNames, album, trackNumber, year, genre }: SongDetails): Promise<void> {
+	await parseApiResponse<TrackDto>(
+		await api.tracks[':id'].$patch({ param: { id }, json: { title, artistNames: [...artistNames], album, trackNumber, year, genre } }, inLibrary(tenantId))
+	);
+}
+
+async function saveSong({ song, details, cover }: SongChange): Promise<TrackDto> {
+	await saveCover(song, cover);
+	if (labelsDiffer(song, details)) await saveLabels(song, details);
+	if (song.lyricsLrc !== details.lyrics) await saveLyrics(song, details.lyrics);
+	return api.tracks[':id'].$get({ param: { id: song.id } }, inLibrary(song.tenantId)).then((response) => parseApiResponse<TrackDto>(response));
+}
+
+export function useSaveSongMutation() {
+	return useMutation({
+		mutationFn: saveSong,
+		onSuccess: (song) => usePlayerStore.getState().amendTrack(song.id, song),
+		onSettled: refreshSongViews
+	});
+}
+
+type QueuePlace = { index: number; track: TrackDto };
+
+const queuePlaces = (songId: string): QueuePlace[] =>
+	usePlayerStore.getState().queue.flatMap(({ track }, index) => (track.id === songId ? [{ index, track }] : []));
+
+export async function deleteSong({ id, tenantId }: SongRef): Promise<() => Promise<void>> {
+	const places = queuePlaces(id);
+	await api.tracks[':id'].$delete({ param: { id } }, inLibrary(tenantId)).then((response) => parseApiResponse<undefined>(response));
+	usePlayerStore.getState().removeTracks([id]);
+	refreshSongViews();
+	return async () => {
+		await api.tracks[':id'].restore.$post({ param: { id } }, inLibrary(tenantId)).then((response) => parseApiResponse<undefined>(response));
+		for (const { track, index } of places) usePlayerStore.getState().insertTrack(track, Math.min(index, usePlayerStore.getState().queue.length));
+		refreshSongViews();
 	};
-}
-
-export function useUpdateTrackMutation(id: string) {
-	const invalidate = useTrackInvalidation();
-	return useMutation({
-		mutationFn: (input: UpdateTrackInput) =>
-			api.tracks[':id'].$patch({ param: { id }, json: input }).then((response) => parseApiResponse<TrackDto>(response)),
-		onSuccess: invalidate
-	});
-}
-
-export function useDeleteTrackMutation(id: string) {
-	const invalidate = useTrackInvalidation();
-	return useMutation({
-		mutationFn: () => api.tracks[':id'].$delete({ param: { id } }).then((response) => parseApiResponse<undefined>(response)),
-		onSuccess: invalidate
-	});
-}
-
-export function useSetLyricsMutation(id: string) {
-	const invalidate = useTrackInvalidation();
-	return useMutation({
-		mutationFn: (lyricsLrc: string) =>
-			api.tracks[':id'].lyrics.$put({ param: { id }, json: { lyricsLrc } }).then((response) => parseApiResponse<TrackDto>(response)),
-		onSuccess: invalidate
-	});
-}
-
-export function useClearLyricsMutation(id: string) {
-	const invalidate = useTrackInvalidation();
-	return useMutation({
-		mutationFn: () => api.tracks[':id'].lyrics.$delete({ param: { id } }).then((response) => parseApiResponse<undefined>(response)),
-		onSuccess: invalidate
-	});
 }

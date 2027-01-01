@@ -1,0 +1,43 @@
+.seek {
+	display: grid;
+	grid-template-columns: minmax(36px, auto) minmax(0, 1fr) minmax(36px, auto);
+	align-items: center;
+	column-gap: var(--ui-space-3);
+	width: 100%;
+	color: var(--ui-muted);
+	font-size: var(--seek-text, var(--ui-text-xs));
+	line-height: 1;
+}
+
+.elapsed {
+	text-align: right;
+}
+
+.seek[data-counts-down] .elapsed {
+	text-align: left;
+}
+
+.track {
+	min-width: 0;
+}
+
+.seek[data-times-below] {
+	grid-template-areas: 'track track' 'elapsed total';
+	grid-template-columns: 1fr 1fr;
+	row-gap: 2px;
+	font-weight: 500;
+}
+
+.seek[data-times-below] .track {
+	grid-area: track;
+}
+
+.seek[data-times-below] .elapsed {
+	grid-area: elapsed;
+	text-align: left;
+}
+
+.seek[data-times-below] .total {
+	grid-area: total;
+	text-align: right;
+}

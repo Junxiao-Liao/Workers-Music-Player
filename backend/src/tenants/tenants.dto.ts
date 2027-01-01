@@ -27,8 +27,8 @@ export function toTenantDto(tenant: typeof tenants.$inferSelect): TenantDto {
 }
 
 export function toTenantMembershipDto(
-	membership: typeof memberships.$inferSelect,
-	tenant: typeof tenants.$inferSelect
+	membership: Pick<typeof memberships.$inferSelect, 'role' | 'createdAt'>,
+	tenant: { id: string; name: string }
 ): TenantMembershipDto {
 	return {
 		tenantId: tenant.id as TenantMembershipDto['tenantId'],

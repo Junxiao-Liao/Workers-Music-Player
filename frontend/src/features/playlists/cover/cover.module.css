@@ -1,0 +1,34 @@
+.frame {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1;
+}
+
+.pending {
+	display: block;
+	aspect-ratio: 1;
+	border-radius: var(--ui-radius-sm);
+	background: var(--ui-key);
+}
+
+.mosaic {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	overflow: hidden;
+	border-radius: var(--ui-radius-sm);
+}
+
+.mosaic > * {
+	--ui-radius-sm: 0;
+	--ui-cover-edge: transparent;
+}
+
+.mosaic::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: inset 0 0 0 1px var(--ui-cover-edge);
+	pointer-events: none;
+}

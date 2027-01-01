@@ -1,22 +1,32 @@
 # R Listener
 
-R Listener is a private home for your music collection. Upload your songs once, then listen from a clean web player on desktop or mobile.
+A private music library for you and the people you choose. Upload songs once, then play them from any browser, on your own Cloudflare account.
 
-## What you can do
+![The Home screen: a half-finished song, recently added albums and playlists, with the player bar along the bottom](docs/public/home.webp)
 
-- Build a personal library with artwork, lyrics, albums, and artists
-- Play music instantly, manage the queue, and follow synced lyrics
-- Create playlists for moods, trips, people, or occasions
-- Continue listening where you left off
-- Search everything from one place
-- Use the app in English or Chinese
+- **Share a library.** Decide who can listen and who can edit.
+- **Follow the lyrics.** Large lines move with the song; choose one to jump there.
+- **Fit more music.** Your browser shrinks songs before upload: about 2,300 fit in 9 GB.
+- **Light or dark, English or 中文.**
 
-## Share a workspace
+## Quick start
 
-Invite family, friends, or a team into separate workspaces. Owners and members can organize the library; viewers can simply listen. Each workspace keeps its own music and playlists.
+With [Node.js](https://nodejs.org) 22.18 or later:
 
-## Designed for listening
+```sh
+git clone https://github.com/Junxiao-Liao/r-listener.git
+cd r-listener
+npm ci
+cp backend/.dev.vars.example backend/.dev.vars
+npx -w backend wrangler d1 migrations apply r-listener --local
+node docs/first-admin.mjs yourname > first-admin.sql
+npx -w backend wrangler d1 execute r-listener --local --file ../first-admin.sql
+rm first-admin.sql
+npm run dev
+```
 
-The interface stays quiet and dark so the music, artwork, and lyrics lead. On phones, the mini player and bottom navigation keep playback close at hand; on larger screens, the library, queue, and player have room to breathe.
+Open <http://localhost:5173> and sign in with the password it printed.
 
-Your collection remains private to the people you invite.
+## Guides
+
+[Getting started](docs/getting-started.md) · [Sharing](docs/sharing.md) · [Adding music](docs/adding-music.md) · [Storage](docs/storage.md) · [Self-hosting](docs/self-hosting.md) · [Architecture](docs/architecture.md)

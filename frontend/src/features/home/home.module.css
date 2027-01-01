@@ -1,0 +1,15 @@
+.home {
+	container: home / inline-size;
+}
+
+.sections {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+}
+
+@container home (min-width: 600px) {
+	.sections {
+		gap: 46px;
+	}
+}

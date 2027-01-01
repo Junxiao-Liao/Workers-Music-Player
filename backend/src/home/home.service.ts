@@ -33,19 +33,16 @@ export function createHomeService(deps: {
 					tenantId,
 					includePending: false,
 					sort: 'createdAt:desc',
-					limit: query.limit,
-					offset: 0
+					limit: query.limit
 				}),
-				deps.playlistsRepository.listPlaylists({ tenantId })
+				deps.playlistsRepository.listPlaylists({ tenantId, limit: query.limit })
 			]);
 
 			return {
 				continueListening: continueListening.items,
 				recentlyPlayed: recentlyPlayed.items,
 				recentlyAdded: recentlyAdded.items,
-				playlists: playlists.items
-					.slice(0, query.limit)
-					.map((playlist) => toPlaylistDto(playlist.row, playlist.trackCount, playlist.totalDurationMs))
+				playlists: playlists.items.map(toPlaylistDto)
 			};
 		}
 	};

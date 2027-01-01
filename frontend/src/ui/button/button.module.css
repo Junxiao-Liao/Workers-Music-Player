@@ -1,0 +1,239 @@
+.button,
+.iconButton {
+	position: relative;
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	border: 0;
+	border-radius: var(--ui-radius-md);
+	background: transparent;
+	color: var(--ui-text);
+	font-family: var(--ui-font-sans);
+	font-size: var(--ui-text-row);
+	font-weight: 500;
+	line-height: 1;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		background-color var(--ui-fast) linear,
+		color var(--ui-fast) linear,
+		transform var(--ui-fast) var(--ui-ease);
+}
+
+.button {
+	gap: 9px;
+	min-height: var(--ui-control);
+	padding: 0 18px;
+}
+
+.button:has(> svg:first-child) {
+	padding-left: 14px;
+}
+
+.button:has(> svg:last-of-type:not(:first-child)) {
+	padding-right: var(--ui-space-3);
+}
+
+.button:active {
+	transform: scale(0.98);
+}
+
+.button.small {
+	min-height: var(--ui-control-sm);
+	padding-inline: var(--ui-space-3);
+	font-size: var(--ui-text-sm);
+}
+
+.wide {
+	width: 100%;
+}
+
+.button:focus-visible,
+.iconButton:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+.primary {
+	background: var(--ui-prime);
+	color: var(--ui-on-prime);
+	font-weight: 600;
+}
+
+.secondary,
+.danger {
+	background: var(--ui-key);
+}
+
+.secondary[data-popup-open],
+.danger[data-popup-open] {
+	background: var(--ui-key-hover);
+}
+
+.ghost {
+	color: var(--ui-muted);
+}
+
+.ghost[data-popup-open] {
+	color: var(--ui-text);
+}
+
+.danger {
+	color: var(--ui-danger);
+}
+
+.dangerSolid {
+	background: var(--ui-danger);
+	color: var(--ui-on-danger);
+	font-weight: 600;
+}
+
+@media (hover: hover) {
+	.primary:hover {
+		background: var(--ui-prime-hover);
+	}
+
+	.secondary:hover,
+	.danger:hover {
+		background: var(--ui-key-hover);
+	}
+
+	.ghost:hover {
+		color: var(--ui-text);
+	}
+
+	.dangerSolid:hover {
+		background: color-mix(in srgb, var(--ui-danger) 88%, var(--ui-text));
+	}
+}
+
+.button[data-disabled],
+.iconButton[data-disabled] {
+	opacity: 0.42;
+	cursor: default;
+	pointer-events: none;
+}
+
+.button[data-pending] {
+	opacity: 1;
+	color: transparent;
+}
+
+.spinner {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+}
+
+.spinner::before {
+	content: '';
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--ui-groove);
+	border-top-color: var(--ui-text);
+	border-radius: 50%;
+	animation: turn 700ms linear infinite;
+}
+
+.primary .spinner::before {
+	border-color: color-mix(in srgb, var(--ui-on-prime) 28%, transparent);
+	border-top-color: var(--ui-on-prime);
+}
+
+.dangerSolid .spinner::before {
+	border-color: color-mix(in srgb, var(--ui-on-danger) 35%, transparent);
+	border-top-color: var(--ui-on-danger);
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+.iconButton {
+	width: var(--ui-icon-control);
+	height: var(--ui-icon-control);
+	padding: 0;
+}
+
+.iconButton > svg {
+	width: var(--ui-icon);
+	height: var(--ui-icon);
+}
+
+.iconButton:active {
+	transform: scale(0.94);
+}
+
+.iconButton.small {
+	--ui-icon: 18px;
+	width: var(--ui-control-sm);
+	height: var(--ui-control-sm);
+}
+
+.iconButton.large {
+	--ui-icon: 28px;
+	width: 64px;
+	height: 64px;
+}
+
+.iconButton.primary {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	box-shadow: var(--ui-shadow-key);
+}
+
+.iconButton.primary.large {
+	width: 64px;
+	height: 64px;
+}
+
+.iconButton.bare {
+	color: var(--ui-text);
+}
+
+.iconButton[aria-pressed='true'] {
+	color: var(--ui-text);
+}
+
+.iconButton[aria-pressed='true'][data-mark='fill'] {
+	background: var(--ui-fill);
+}
+
+.iconButton[data-mark='dot']::after {
+	content: '';
+	position: absolute;
+	bottom: 2px;
+	left: 50%;
+	width: 4px;
+	height: 4px;
+	margin-left: -2px;
+	border-radius: 50%;
+}
+
+.iconButton[data-mark='dot'][aria-pressed='true']::after {
+	background: currentColor;
+}
+
+.button[aria-pressed='true'] {
+	background: var(--ui-active);
+	color: var(--ui-text);
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+	.iconButton {
+		--ui-icon: 24px;
+	}
+
+	.iconButton.small {
+		--ui-icon: 22px;
+	}
+}

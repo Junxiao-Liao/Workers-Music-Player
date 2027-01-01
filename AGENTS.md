@@ -10,4 +10,4 @@
 # General
 
 - Git: always commit with details, never with agent attributions.
-- Do not maintain a `docs/` tree or parallel API/schema manuals. The typed backend contract, schema migrations, tests, and self-explanatory code are the canonical references.
+- `docs/` holds short guides for people. Contracts, schema migrations, tests and code stay the reference for everything else.

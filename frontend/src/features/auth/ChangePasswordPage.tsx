@@ -1,96 +1,91 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { Alert, Box, Button, Card, CircularProgress, Stack, TextField, Typography } from '@mui/material';
-import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../api/client';
+import { BackButton } from '../../components/navigation/BackButton';
+import { errorKeyOf } from '../../domain/error-key';
+import { isStrongPassword } from '../../domain/password';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useChangePasswordMutation } from '../../queries/auth';
+import { useSessionQuery } from '../../queries/session';
+import page from '../../styles/page.module.css';
+import { Button, ErrorLine, showToast, TextField } from '../../ui';
+import styles from './change-password.module.css';
 
-function meetsPolicy(password: string) {
-	const classes = [
-		/[a-z]/.test(password),
-		/[A-Z]/.test(password),
-		/[0-9]/.test(password),
-		/[^A-Za-z0-9]/.test(password)
-	].filter(Boolean).length;
-	return password.length >= 12 && classes >= 3;
-}
+type FieldName = 'current' | 'next' | 'confirmation';
+
+const blank: Record<FieldName, string> = { current: '', next: '', confirmation: '' };
 
 export function ChangePasswordPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
-	const mutation = useChangePasswordMutation();
-	const [currentPassword, setCurrentPassword] = useState('');
-	const [newPassword, setNewPassword] = useState('');
-	const [confirmPassword, setConfirmPassword] = useState('');
-	const [success, setSuccess] = useState(false);
-	const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
-	const weak = newPassword.length > 0 && !meetsPolicy(newPassword);
+	const username = useSessionQuery().data?.user.username ?? '';
+	const save = useChangePasswordMutation();
+	const [values, setValues] = useState(blank);
+	const [left, setLeft] = useState<ReadonlySet<FieldName>>(new Set());
+	const { current, next, confirmation } = values;
+	const weak = !isStrongPassword(next);
+	const mismatched = next !== confirmation;
+	const wrongCurrent = isApiError(save.error) && save.error.code === 'invalid_credentials';
+	const complete = Boolean(current && next && confirmation);
 
-	async function submit(event: FormEvent) {
+	const leave = (...names: FieldName[]) => setLeft((visited) => new Set([...visited, ...names]));
+	const field = (name: FieldName) => ({
+		type: 'password',
+		value: values[name],
+		onValueChange: (value: string) => {
+			setValues((entered) => ({ ...entered, [name]: value }));
+			save.reset();
+		},
+		onBlur: () => leave(name)
+	});
+	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		if (newPassword !== confirmPassword || !meetsPolicy(newPassword)) return;
-		await mutation.mutateAsync({ currentPassword, newPassword });
-		setSuccess(true);
-		setTimeout(() => navigate('/settings'), 1200);
-	}
-
-	const errorMessage = isApiError(mutation.error) && mutation.error.code === 'invalid_credentials'
-		? t('change_password_error_current')
-		: mutation.error instanceof Error
-			? mutation.error.message
-			: null;
+		leave('next', 'confirmation');
+		if (!complete || weak || mismatched || save.isPending) return;
+		save.mutate(
+			{ currentPassword: current, newPassword: next },
+			{
+				onSuccess: () => {
+					showToast(t('change_password_success'));
+					void navigate('/settings', { replace: true });
+				}
+			}
+		);
+	};
 
 	return (
-		<Box sx={{ maxWidth: 560, mx: 'auto' }}>
-			<Typography variant="h4" sx={{ mb: 3 }}>{t('change_password_title')}</Typography>
-			<Card sx={{ p: 3 }}>
-				{success ? <Alert severity="success" sx={{ mb: 2 }}>{t('change_password_success')}</Alert> : null}
-				{mutation.isError ? <Alert severity="error" sx={{ mb: 2 }}>{errorMessage}</Alert> : null}
-				<Box component="form" onSubmit={(event) => void submit(event)}>
-					<Stack spacing={2.5}>
-						<TextField
-							label={t('change_password_current')}
-							type="password"
-							value={currentPassword}
-							onChange={(event) => setCurrentPassword(event.target.value)}
-							autoComplete="current-password"
-							required
-							fullWidth
-						/>
-						<TextField
-							label={t('change_password_new')}
-							type="password"
-							value={newPassword}
-							onChange={(event) => setNewPassword(event.target.value)}
-							autoComplete="new-password"
-							helperText={weak ? t('change_password_error_weak') : t('change_password_strength_hint')}
-							error={weak}
-							required
-							fullWidth
-						/>
-						<TextField
-							label={t('change_password_confirm')}
-							type="password"
-							value={confirmPassword}
-							onChange={(event) => setConfirmPassword(event.target.value)}
-							autoComplete="new-password"
-							helperText={mismatch ? t('change_password_error_mismatch') : ' '}
-							error={mismatch}
-							required
-							fullWidth
-						/>
-						<Button
-							type="submit"
-							variant="contained"
-							disabled={mutation.isPending || !currentPassword || !newPassword || !confirmPassword || mismatch || weak}
-							startIcon={mutation.isPending ? <CircularProgress size={18} color="inherit" /> : undefined}
-						>
-							{t('change_password_save')}
-						</Button>
-					</Stack>
-				</Box>
-			</Card>
-		</Box>
+		<div className={styles.page}>
+			<BackButton fallback="/settings" label={t('settings_title')} />
+			<div className={page.header}>
+				<h1 className={page.title}>{t('change_password_title')}</h1>
+			</div>
+			<form noValidate className={styles.form} onSubmit={submit}>
+				{save.isError && !wrongCurrent ? <ErrorLine message={t(errorKeyOf(save.error))} /> : null}
+				<input type="text" hidden readOnly autoComplete="username" value={username} />
+				<TextField
+					{...field('current')}
+					label={t('change_password_current')}
+					autoComplete="current-password"
+					error={wrongCurrent ? t('change_password_error_current') : null}
+				/>
+				<TextField
+					{...field('next')}
+					label={t('change_password_new')}
+					autoComplete="new-password"
+					error={left.has('next') && next && weak ? t('change_password_error_weak') : null}
+				/>
+				<TextField
+					{...field('confirmation')}
+					label={t('change_password_confirm')}
+					autoComplete="new-password"
+					error={left.has('confirmation') && confirmation && mismatched ? t('change_password_error_mismatch') : null}
+				/>
+				<div className={styles.save}>
+					<Button type="submit" variant="primary" disabled={!complete} pending={save.isPending}>
+						{t('change_password_save')}
+					</Button>
+				</div>
+			</form>
+		</div>
 	);
 }

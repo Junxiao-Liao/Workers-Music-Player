@@ -1,0 +1,26 @@
+.tools {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ui-space-3);
+	min-width: 0;
+}
+
+@media (max-width: 639px) {
+	.tools {
+		gap: 0;
+		margin-right: -10px;
+	}
+
+	.tools:has([data-search-open]) {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		background: var(--ui-page);
+	}
+
+	.tools:has([data-search-open]) > :not([data-search-open]) {
+		display: none;
+	}
+}

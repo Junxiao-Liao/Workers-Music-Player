@@ -1,0 +1,4 @@
+CREATE INDEX `tracks_page_created_idx` ON `tracks` (`tenant_id`,`created_at`,`id`) WHERE "tracks"."deleted_at" IS NULL;--> statement-breakpoint
+CREATE INDEX `tracks_page_title_idx` ON `tracks` (`tenant_id`,`title`,`id`) WHERE "tracks"."deleted_at" IS NULL;--> statement-breakpoint
+CREATE INDEX `tracks_page_album_idx` ON `tracks` (`tenant_id`,case when "album" is null then '' else "album" end,`id`) WHERE "tracks"."deleted_at" IS NULL;--> statement-breakpoint
+CREATE INDEX `tracks_page_duration_idx` ON `tracks` (`tenant_id`,case when "duration_ms" is null then -1 else "duration_ms" end,`id`) WHERE "tracks"."deleted_at" IS NULL;

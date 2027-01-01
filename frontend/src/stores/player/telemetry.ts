@@ -9,6 +9,8 @@ export type PlaybackEventPayload = {
 	playlistId: null;
 };
 
+export type TelemetryController = ReturnType<typeof createTelemetryController>;
+
 export function createTelemetryController() {
 	let buffer: PlaybackEventPayload[] = [];
 

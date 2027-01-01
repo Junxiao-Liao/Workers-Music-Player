@@ -63,35 +63,57 @@ export function useDeletePlaylistMutation(id: string) {
 	});
 }
 
-export function useAddPlaylistTrackMutation(id: string) {
-	const invalidate = usePlaylistInvalidation();
-	return useMutation({
-		mutationFn: (input: { trackId: string; position?: number | null }) =>
-			api.playlists[':id'].tracks
-				.$post({ param: { id }, json: input })
-				.then((response) => parseApiResponse<PlaylistTrackDto>(response)),
-		onSuccess: invalidate
-	});
+const playlistChangeKey = ['playlist-songs'] as const;
+
+function moved<Item>(items: readonly Item[], from: number, to: number): Item[] {
+	const item = items[from];
+	if (item === undefined) return [...items];
+	const others = items.filter((_, index) => index !== from);
+	return [...others.slice(0, to), item, ...others.slice(to)];
 }
 
-export function useMovePlaylistTrackMutation(id: string) {
-	const invalidate = usePlaylistInvalidation();
-	return useMutation({
-		mutationFn: (input: { trackId: string; position: number }) =>
-			api.playlists[':id'].tracks[':trackId']
-				.$patch({ param: { id, trackId: input.trackId }, json: { position: input.position } })
-				.then((response) => parseApiResponse<PlaylistTrackDto>(response)),
-		onSuccess: invalidate
-	});
-}
+type SongPosition = { trackId: string; position: number };
 
-export function useRemovePlaylistTrackMutation(id: string) {
-	const invalidate = usePlaylistInvalidation();
-	return useMutation({
-		mutationFn: (trackId: string) =>
-			api.playlists[':id'].tracks[':trackId']
-				.$delete({ param: { id, trackId } })
-				.then((response) => parseApiResponse<undefined>(response)),
-		onSuccess: invalidate
+export function usePlaylistOrder(id: string) {
+	const queryClient = useQueryClient();
+	const songs = api.playlists[':id'].tracks;
+	const song = songs[':trackId'];
+	const change = (edit: (items: PlaylistTrackDto[]) => PlaylistTrackDto[]) => {
+		void queryClient.cancelQueries({ queryKey: playlistKeys.tracks(id) });
+		queryClient.setQueryData<PlaylistTracksResult>(playlistKeys.tracks(id), (current) => current && { ...current, items: edit(current.items) });
+	};
+	const shared = {
+		mutationKey: playlistChangeKey,
+		scope: { id: `playlist-${id}` },
+		onSettled: () => {
+			if (queryClient.isMutating({ mutationKey: playlistChangeKey }) === 1) void queryClient.invalidateQueries({ queryKey: playlistKeys.all });
+		}
+	};
+	const move = useMutation({
+		...shared,
+		mutationFn: async ({ trackId, position }: SongPosition) =>
+			parseApiResponse<PlaylistTrackDto>(await song.$patch({ param: { id, trackId }, json: { position } }))
 	});
+	const remove = useMutation({
+		...shared,
+		mutationFn: async (trackId: string) => parseApiResponse<undefined>(await song.$delete({ param: { id, trackId } }))
+	});
+	const restore = useMutation({
+		...shared,
+		mutationFn: async ({ trackId, position }: SongPosition) =>
+			parseApiResponse<PlaylistTrackDto>(await songs.$post({ param: { id }, json: { trackId, position } }))
+	});
+	return {
+		move: async (from: number, to: number) => {
+			const trackId = queryClient.getQueryData<PlaylistTracksResult>(playlistKeys.tracks(id))?.items[from]?.trackId;
+			if (trackId === undefined) return;
+			change((items) => moved(items, from, to));
+			await move.mutateAsync({ trackId, position: to + 1 });
+		},
+		remove: (trackId: string) => {
+			change((items) => items.filter((item) => item.trackId !== trackId));
+			return remove.mutateAsync(trackId);
+		},
+		restore: (trackId: string, index: number) => restore.mutateAsync({ trackId, position: index + 1 })
+	};
 }

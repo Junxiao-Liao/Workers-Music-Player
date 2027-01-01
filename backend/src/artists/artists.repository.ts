@@ -4,7 +4,8 @@ import type { Id } from '../shared/shared.type';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import { coverUrlForTrack, toTrackListItemDto } from '../tracks/tracks.dto';
-import { toArtistAggregateDto, toArtistDto } from './artists.dto';
+import { loadArtistCovers } from './artist-covers.repository';
+import { toArtistAggregateDto, toListedArtistDto } from './artists.dto';
 import { artists, trackArtists } from './artists.orm';
 import type { ArtistAggregateDto, ArtistTrackListResult, ListArtistsResult } from './artists.type';
 import { artistNameKey } from './artists.util';
@@ -13,6 +14,7 @@ import { loadArtistsByTrackIds } from './track-artists.repository';
 export type ListArtistsInput = {
 	tenantId: Id<'tenant'>;
 	q?: string | undefined;
+	limit?: number | undefined;
 };
 
 export type ArtistsRepository = {
@@ -30,14 +32,18 @@ export function createArtistsRepository(db: Db): ArtistsRepository {
 				conditions.push(like(artists.nameKey, `%${artistNameKey(input.q)}%`));
 			}
 
-			const rows = await db
+			const query = db
 				.select()
 				.from(artists)
 				.where(and(...conditions))
-				.orderBy(asc(artists.nameKey), asc(artists.id));
+				.orderBy(asc(artists.sortKey), asc(artists.id))
+				.$dynamic();
+			const rows = await (input.limit === undefined ? query : query.limit(input.limit));
+
+			const covers = await loadArtistCovers(db, rows.map(({ id }) => id));
 
 			return {
-				items: rows.map(toArtistDto)
+				items: rows.map((row) => toListedArtistDto(row, covers.get(row.id) ?? null))
 			};
 		},
 
@@ -92,7 +98,7 @@ export function createArtistsRepository(db: Db): ArtistsRepository {
 						isNull(tracks.deletedAt)
 					)
 				)
-				.orderBy(asc(tracks.title), asc(tracks.id));
+				.orderBy(asc(tracks.titleKey), asc(tracks.id));
 
 			const artistMap = await loadArtistsByTrackIds(db, rows.map((r) => r.tracks.id));
 

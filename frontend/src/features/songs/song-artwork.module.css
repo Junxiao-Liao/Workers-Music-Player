@@ -1,0 +1,45 @@
+.frame {
+	position: relative;
+	display: block;
+	flex-shrink: 0;
+}
+
+.mark,
+.action {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	border-radius: var(--ui-radius-sm);
+	background: rgb(8 8 9 / 62%);
+	color: #ffffff;
+}
+
+.frame:has([data-sleeve]) > :is(.mark, .action) {
+	background: rgb(8 8 9 / 74%);
+}
+
+.action {
+	opacity: 0;
+}
+
+.frame[data-look='badge'] > .mark,
+.frame[data-look='badge'] > .action {
+	inset: auto var(--ui-space-2) var(--ui-space-2) auto;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: rgb(8 8 9 / 86%);
+}
+
+@media (hover: hover) {
+	[data-song]:hover .action,
+	[role='row']:hover .action {
+		opacity: 1;
+	}
+
+	[data-song]:hover .mark,
+	[role='row']:hover .mark {
+		opacity: 0;
+	}
+}

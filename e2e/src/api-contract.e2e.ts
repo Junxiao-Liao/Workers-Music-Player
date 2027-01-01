@@ -1,4 +1,4 @@
-import { expect, request as playwrightRequest, test } from '@playwright/test';
+import { expect, request as playwrightRequest, test, type APIRequestContext } from '@playwright/test';
 import { apiUrl, createApiSession, createWav, uploadTrack, uploadTracks } from './helpers/api';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -16,7 +16,7 @@ test('session, preferences, and tenant switching round trip through the typed AP
 		data: { username: 'admin', password: 'SeedAdmin123!' }
 	});
 	expect(freshSignin.status(), await freshSignin.text()).toBe(200);
-	expect((await freshSignin.json()).activeTenantId).toBeNull();
+	expect((await freshSignin.json()).activeTenantId).toBe('tnt_00000000-0000-7000-8000-000000000001');
 
 	const patch = await api.patch(apiUrl('/api/me/preferences'), {
 		data: { autoPlayNext: false, preferSyncedLyrics: false, defaultLibrarySort: 'title:asc' }
@@ -161,6 +161,63 @@ test('track upload, cover retrieval, cursor pagination, validation, and range st
 	await api.dispose();
 });
 
+test('every song order pages through ties and missing values without gaps or repeats', async () => {
+	const api = await createApiSession('admin');
+	const stamp = Date.now();
+	const artist = `Paging ${stamp}`;
+	await uploadTracks(api, [
+		{ title: `Same ${stamp}`, artist, album: 'Aurora', seconds: 1 },
+		{ title: `Same ${stamp}`, artist, album: 'Aurora', seconds: 1 },
+		{ title: `Other ${stamp}`, artist, album: 'Zenith', seconds: 2 }
+	]);
+	for (const title of [`Same ${stamp}`, `曲 ${stamp}`]) {
+		const pending = await api.post(apiUrl('/api/tracks'), {
+			multipart: {
+				file: { name: `${title}.wav`, mimeType: 'audio/wav', buffer: createWav(1) },
+				title,
+				artistNames: artist
+			}
+		});
+		expect(pending.status(), await pending.text()).toBe(201);
+	}
+
+	type Song = { id: string; title: string; album: string | null; durationMs: number | null; createdAt: string };
+	const page = async (sort: string, limit: number, cursor?: string) => {
+		const query = new URLSearchParams({ q: artist, includePending: 'true', sort, limit: String(limit), ...(cursor ? { cursor } : {}) });
+		const response = await api.get(apiUrl(`/api/tracks?${query}`));
+		expect(response.status(), await response.text()).toBe(200);
+		return await response.json() as { items: Song[]; nextCursor: string | null };
+	};
+	const walk = async (sort: string, cursor?: string): Promise<Song[]> => {
+		const { items, nextCursor } = await page(sort, 1, cursor);
+		return nextCursor ? [...items, ...await walk(sort, nextCursor)] : items;
+	};
+	const keys: Record<string, (song: Song) => string | number> = {
+		createdAt: (song: Song) => song.createdAt,
+		title: (song: Song) => ['Other', '曲', 'Same'].findIndex((word) => song.title.startsWith(word)),
+		album: (song: Song) => song.album ?? '',
+		durationMs: (song: Song) => song.durationMs ?? -1
+	};
+
+	for (const [field, keyOf] of Object.entries(keys)) {
+		const ascending = await walk(`${field}:asc`);
+		expect(new Set(ascending.map((song) => song.id)).size).toBe(5);
+		expect(ascending).toEqual((await page(`${field}:asc`, 50)).items);
+		const sorted = ascending.map(keyOf);
+		expect(sorted).toEqual([...sorted].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)));
+		expect((await walk(`${field}:desc`)).map((song) => song.id)).toEqual(ascending.map((song) => song.id).reverse());
+	}
+
+	const encode = (payload: unknown) => btoa(encodeURIComponent(JSON.stringify(payload)));
+	const retired = encode({ v: 1, q: null, includePending: false, sort: 'title:asc', offset: 2 });
+	for (const cursor of [retired, 'not-a-cursor']) {
+		const response = await api.get(apiUrl(`/api/tracks?sort=title:asc&cursor=${encodeURIComponent(cursor)}`));
+		expect(response.status()).toBe(400);
+		expect((await response.json()).error.fields.cursor).toBeTruthy();
+	}
+	await api.dispose();
+});
+
 test('bulk queue sync accepts local item ids, reconciles order and current item, and survives reload', async () => {
 	const api = await createApiSession('member');
 	const stamp = Date.now();
@@ -211,6 +268,37 @@ test('bulk queue sync accepts local item ids, reconciles order and current item,
 	expect(invalidCurrent.status()).toBe(400);
 	expect((await invalidCurrent.json()).error.code).toBe('validation_failed');
 	await api.dispose();
+});
+
+test('queue sync survives overlapping writes, restores removed items and never touches another person', async () => {
+	const member = await createApiSession('member');
+	const admin = await createApiSession('admin');
+	const tracks = await uploadTracks(admin, ['One', 'Two', 'Three'].map((name) => ({ title: `Overlap ${name}`, seconds: 0.2 })));
+	const items = tracks.map((track, index) => ({ itemId: `qi_${crypto.randomUUID()}`, trackId: track.id, isCurrent: index === 1 }));
+	type Queue = { items: { id: string }[]; currentItemId: string | null };
+	const sync = (api: APIRequestContext, entries: typeof items) => api.put(apiUrl('/api/queue/sync'), { data: { items: entries } });
+	const queueOf = async (api: APIRequestContext) => await (await api.get(apiUrl('/api/queue'))).json() as Queue;
+	const expected = { ids: items.map((item) => item.itemId), currentItemId: items[1]!.itemId };
+	const summary = ({ items: rows, currentItemId }: Queue) => ({ ids: rows.map((row) => row.id), currentItemId });
+
+	const overlapping = await Promise.all([1, 2, 3, 4].map(() => sync(member, items)));
+	expect(overlapping.map((response) => response.status())).toEqual([200, 200, 200, 200]);
+	expect(summary(await queueOf(member))).toEqual(expected);
+
+	expect((await sync(member, [])).status()).toBe(200);
+	expect((await queueOf(member)).items).toEqual([]);
+	expect((await sync(member, items)).status()).toBe(200);
+	expect(summary(await queueOf(member))).toEqual(expected);
+
+	expect((await sync(admin, items)).status()).toBe(200);
+	expect((await queueOf(admin)).items).toEqual([]);
+	expect(summary(await queueOf(member))).toEqual(expected);
+
+	expect((await admin.delete(apiUrl(`/api/tracks/${tracks[0]!.id}`))).status()).toBe(204);
+	expect((await sync(member, items)).status()).toBe(200);
+	expect(summary(await queueOf(member))).toEqual({ ...expected, ids: expected.ids.slice(1) });
+	await admin.dispose();
+	await member.dispose();
 });
 
 test('playback telemetry feeds recent tracks, continue listening, home aggregation, and global search', async () => {

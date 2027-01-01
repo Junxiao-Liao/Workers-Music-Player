@@ -5,18 +5,8 @@ import type { ArtistDto } from '../artists/artists.type';
 import type { tracks } from '../tracks/tracks.orm';
 import type { Id } from '../shared/shared.type';
 import type { playlistTracks, playlists } from './playlists.orm';
+import type { CoverSong } from '../tracks/tracks.type';
 import type { PlaylistDto, PlaylistTrackDto } from './playlists.type';
-
-export const playlistDtoSchema = z.object({
-	id: z.string(),
-	tenantId: z.string(),
-	name: z.string(),
-	description: z.string().nullable(),
-	trackCount: z.number(),
-	totalDurationMs: z.number(),
-	createdAt: z.string(),
-	updatedAt: z.string()
-});
 
 export const playlistQuerySchema = z.object({
 	q: z.string().optional()
@@ -56,6 +46,12 @@ export const addPlaylistTrackInputSchema = z.object({
 
 export type AddPlaylistTrackInput = z.infer<typeof addPlaylistTrackInputSchema>;
 
+export const addPlaylistSongsInputSchema = z.object({
+	trackIds: z.array(z.string().min(1)).min(1).max(1000)
+});
+
+export type AddPlaylistSongsInput = z.infer<typeof addPlaylistSongsInputSchema>;
+
 export const movePlaylistTrackInputSchema = z.object({
 	position: z.number().int().positive()
 });
@@ -72,20 +68,24 @@ export type PlaylistTrackWithTrack = {
 	artists: ArtistDto[];
 };
 
-export function toPlaylistDto(
-	playlist: PlaylistRow,
-	trackCount: number,
-	totalDurationMs: number
-): PlaylistDto {
+export type PlaylistAggregate = {
+	row: PlaylistRow;
+	trackCount: number;
+	totalDurationMs: number;
+	coverSongs: CoverSong[];
+};
+
+export function toPlaylistDto({ row, trackCount, totalDurationMs, coverSongs }: PlaylistAggregate): PlaylistDto {
 	return {
-		id: playlist.id as PlaylistDto['id'],
-		tenantId: playlist.tenantId as PlaylistDto['tenantId'],
-		name: playlist.name,
-		description: playlist.description,
+		id: row.id as PlaylistDto['id'],
+		tenantId: row.tenantId as PlaylistDto['tenantId'],
+		name: row.name,
+		description: row.description,
 		trackCount,
 		totalDurationMs,
-		createdAt: fromUnixTimestampSeconds(playlist.createdAt),
-		updatedAt: fromUnixTimestampSeconds(playlist.updatedAt)
+		coverSongs,
+		createdAt: fromUnixTimestampSeconds(row.createdAt),
+		updatedAt: fromUnixTimestampSeconds(row.updatedAt)
 	};
 }
 

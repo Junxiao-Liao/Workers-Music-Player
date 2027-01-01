@@ -1,0 +1,75 @@
+:root {
+	--vp-font-family-base: 'IBM Plex Sans', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+	--vp-font-family-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+	--vp-c-bg: #fbfaf8;
+	--vp-c-bg-alt: #ecebe7;
+	--vp-c-bg-elv: #ffffff;
+	--vp-c-bg-soft: #ecebe7;
+	--vp-c-divider: #dfdeda;
+	--vp-c-gutter: #dfdeda;
+	--vp-c-border: #7c7a73;
+	--vp-c-text-1: #191a1b;
+	--vp-c-text-2: #5a5953;
+	--vp-c-text-3: #5a5953;
+	--vp-c-brand-1: #191a1b;
+	--vp-c-brand-2: #343537;
+	--vp-c-brand-3: #1f2021;
+	--vp-c-brand-soft: rgb(25 26 27 / 8%);
+	--vp-code-color: #191a1b;
+	--vp-code-bg: rgb(25 26 27 / 7%);
+	--vp-code-block-bg: #ecebe7;
+}
+
+.dark {
+	--vp-c-bg: #0e0f10;
+	--vp-c-bg-alt: #1b1c1d;
+	--vp-c-bg-elv: #28292b;
+	--vp-c-bg-soft: #1b1c1d;
+	--vp-c-divider: #2a2b2b;
+	--vp-c-gutter: #2a2b2b;
+	--vp-c-border: #84827c;
+	--vp-c-text-1: #f2f0eb;
+	--vp-c-text-2: #b0aea8;
+	--vp-c-text-3: #b0aea8;
+	--vp-c-brand-1: #f2f0eb;
+	--vp-c-brand-2: #ffffff;
+	--vp-c-brand-3: #f2f0eb;
+	--vp-c-brand-soft: rgb(242 240 235 / 10%);
+	--vp-code-color: #f2f0eb;
+	--vp-code-bg: rgb(242 240 235 / 9%);
+	--vp-code-block-bg: #1b1c1d;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+	font-weight: 600;
+	letter-spacing: -0.02em;
+}
+
+.vp-doc h2 {
+	border-top: 0;
+}
+
+.vp-doc a {
+	text-underline-offset: 3px;
+	text-decoration-color: var(--vp-c-text-3);
+}
+
+.vp-doc a:hover {
+	text-decoration-color: currentColor;
+}
+
+.vp-doc :not(pre) > code {
+	border-radius: 4px;
+}
+
+.vp-doc div[class*='language-'],
+.vp-doc img {
+	border-radius: 12px;
+}
+
+.vp-doc td {
+	font-variant-numeric: tabular-nums;
+}

@@ -1,8 +1,11 @@
 import type { Db } from '../db';
+import { createActivityRepository, type ActivityRepository } from '../storage/activity.repository';
+import { createObjectStore, type ObjectStore } from '../storage/object-store';
+import type { ActivityEntry, ByteCount, Editor, ObjectKey, Sha256Hex, StorableFile, StorageEnv } from '../storage/storage.type';
 import type { Id } from '../shared/shared.type';
 import { createId } from '../shared/id';
-import { apiError, validationError } from '../http/api-error';
-import { decodeBase64Cursor, encodeBase64Cursor } from '../shared/cursor';
+import { ApiError, apiError } from '../http/api-error';
+import { decodeTrackCursor, encodeTrackCursor } from './track-cursor';
 import type { CreateTrackInput, FinalizeTrackInput, LyricsInput, TrackQuery, UpdateTrackInput } from './tracks.dto';
 import type { TracksRepository } from './tracks.repository';
 import { createTracksRepository } from './tracks.repository';
@@ -10,7 +13,7 @@ import type { LyricsStatus, TrackDto, TrackListPage } from './tracks.type';
 import { resolveRangeHeader, type ByteRange } from './stream-range';
 import { Lrc } from 'lrc-kit';
 
-const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 100_000_000;
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
 
 const SUPPORTED_MIME_TYPES = new Set([
@@ -73,7 +76,8 @@ export type TracksService = {
 	updateTrack(input: UpdateTrackServiceInput): Promise<TrackDto>;
 	setLyrics(input: SetLyricsServiceInput): Promise<TrackDto>;
 	clearLyrics(trackId: Id<'track'>, tenantId: Id<'tenant'>): Promise<TrackDto>;
-	softDeleteTrack(trackId: Id<'track'>, tenantId: Id<'tenant'>): Promise<TrackDto | null>;
+	setCover(input: SetCoverServiceInput): Promise<TrackDto>;
+	softDeleteTrack(input: DeleteTrackServiceInput): Promise<void>;
 	getStream(input: StreamInput): Promise<TrackStreamResult>;
 };
 
@@ -85,6 +89,17 @@ export type UploadFile = {
 	arrayBuffer(): Promise<ArrayBuffer>;
 };
 
+export type StreamedAudio = {
+	stream: ReadableStream<Uint8Array>;
+	contentType: string;
+	sizeBytes: ByteCount;
+	sha256: Sha256Hex;
+};
+
+export type UploadedAudio = { kind: 'file'; file: UploadFile } | ({ kind: 'stream' } & StreamedAudio);
+
+type StorableAudio = StorableFile & { hash: string };
+
 export type ListServiceInput = {
 	tenantId: Id<'tenant'>;
 	isEditor: boolean;
@@ -93,10 +108,17 @@ export type ListServiceInput = {
 
 export type CreateTrackServiceInput = {
 	tenantId: Id<'tenant'>;
-	uploaderId: Id<'user'>;
-	file: UploadFile;
+	uploader: Editor;
+	audio: UploadedAudio;
 	coverFile?: UploadFile | undefined;
+	originalSha256?: Sha256Hex | undefined;
 	metadata: CreateTrackInput;
+};
+
+export type DeleteTrackServiceInput = {
+	trackId: Id<'track'>;
+	tenantId: Id<'tenant'>;
+	actorId: Id<'user'>;
 };
 
 export type FinalizeServiceInput = {
@@ -117,6 +139,13 @@ export type SetLyricsServiceInput = {
 	input: LyricsInput;
 };
 
+export type SetCoverServiceInput = {
+	trackId: Id<'track'>;
+	tenantId: Id<'tenant'>;
+	editor: Editor;
+	coverFile: UploadFile | null;
+};
+
 export type StreamInput = {
 	trackId: Id<'track'>;
 	tenantId: Id<'tenant'>;
@@ -125,6 +154,8 @@ export type StreamInput = {
 
 export type TracksServiceDependencies = {
 	tracksRepository: TracksRepository;
+	store: ObjectStore;
+	activity: ActivityRepository;
 	r2: R2Bucket;
 	now?: () => Date;
 	computeHash?: (buffer: ArrayBuffer) => Promise<string>;
@@ -134,7 +165,29 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 	const now = deps.now ?? (() => new Date());
 	const computeHash = deps.computeHash ?? defaultComputeHash;
 
-	const storeCover = async (file: UploadFile): Promise<string> => {
+	const storableAudio = (hash: string, extension: string, file: Pick<StorableFile, 'contentType' | 'sizeBytes' | 'content'>): StorableAudio => ({
+		...file,
+		kind: 'audio',
+		key: `audio/${hash}.${extension}` as ObjectKey,
+		hash
+	});
+
+	const streamedAudioOf = ({ stream, contentType: declared, sizeBytes, sha256 }: StreamedAudio): StorableAudio => {
+		const contentType = resolveContentType({ type: declared, name: '' });
+		return storableAudio(sha256, MIME_TO_EXT[contentType] ?? 'bin', { contentType, sizeBytes, content: { kind: 'stream', stream, sha256 } });
+	};
+
+	const audioFileOf = async (file: UploadFile): Promise<StorableAudio> => {
+		const contentType = resolveContentType(file);
+		if (file.size === 0) {
+			throw apiError(400, 'upload_missing', 'Audio file is empty.');
+		}
+		const bytes = await file.arrayBuffer();
+		const extension = MIME_TO_EXT[contentType] ?? (getExt(file.name) || 'bin');
+		return storableAudio(await computeHash(bytes), extension, { contentType, sizeBytes: bytes.byteLength, content: { kind: 'buffer', bytes } });
+	};
+
+	const coverFileOf = async (file: UploadFile): Promise<StorableFile> => {
 		const contentType = resolveCoverContentType(file);
 		if (file.size > MAX_COVER_BYTES) {
 			throw apiError(413, 'payload_too_large', 'Cover image exceeds maximum size of 10 MB.');
@@ -142,18 +195,47 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 		if (file.size === 0) {
 			throw apiError(400, 'upload_missing', 'Cover image is empty.');
 		}
-
-		const buffer = await file.arrayBuffer();
-		const hash = await computeHash(buffer);
-		const key = `covers/${hash}.${COVER_MIME_TO_EXT[contentType]}`;
-		const existing = await deps.r2.head(key);
-		if (!existing) {
-			await deps.r2.put(key, buffer, {
-				httpMetadata: { contentType }
-			});
-		}
-		return key;
+		const bytes = await file.arrayBuffer();
+		const hash = await computeHash(bytes);
+		return {
+			kind: 'cover',
+			key: `covers/${hash}.${COVER_MIME_TO_EXT[contentType]}` as ObjectKey,
+			contentType,
+			sizeBytes: bytes.byteLength,
+			content: { kind: 'buffer', bytes }
+		};
 	};
+
+	const storeSong = async (input: CreateTrackServiceInput, title: string): Promise<TrackDto> => {
+		if (sizeOf(input.audio) > MAX_UPLOAD_BYTES) {
+			throw apiError(413, 'payload_too_large', 'Upload exceeds maximum size of 100 MB.');
+		}
+		const audio = input.audio.kind === 'file' ? await audioFileOf(input.audio.file) : streamedAudioOf(input.audio);
+		const cover = input.coverFile ? await coverFileOf(input.coverFile) : null;
+		return deps.store.keep({
+			editor: input.uploader,
+			files: cover ? [audio, cover] : [audio],
+			use: ([audioR2Key, coverR2Key]) =>
+				deps.tracksRepository.createTrack({
+					id: createId<'track'>('trk_'),
+					tenantId: input.tenantId,
+					uploaderId: input.uploader.id,
+					title,
+					artistNames: input.metadata.artistNames,
+					album: input.metadata.album ?? null,
+					contentType: audio.contentType,
+					sizeBytes: audio.sizeBytes,
+					audioHash: audio.hash,
+					originalSha256: input.originalSha256 ?? null,
+					audioR2Key: audioR2Key!,
+					coverR2Key: coverR2Key ?? null,
+					now: now()
+				})
+		});
+	};
+
+	const record = (entry: ActivityEntry): Promise<void> =>
+		deps.activity.record([entry], now()).catch((error) => console.error('Storage activity was not recorded', error));
 
 	return {
 		listTracks: async (input) => {
@@ -161,21 +243,18 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 				throw apiError(403, 'insufficient_role', 'Editor role required to view pending uploads.');
 			}
 
-			const offset = input.query.cursor ? decodeTrackOffset(input.query.cursor, input.query) : 0;
 			const page = await deps.tracksRepository.listTracks({
 				tenantId: input.tenantId,
 				q: input.query.q || undefined,
 				includePending: input.query.includePending,
 				sort: input.query.sort,
 				limit: input.query.limit,
-				offset
+				after: input.query.cursor ? decodeTrackCursor(input.query.cursor, input.query) : undefined
 			});
 
 			return {
 				items: page.items,
-				nextCursor: page.hasMore
-					? encodeTrackCursor(input.query, offset + input.query.limit)
-					: null
+				nextCursor: page.next ? encodeTrackCursor(input.query, page.next) : null
 			};
 		},
 
@@ -184,49 +263,26 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 		},
 
 		createTrack: async (input) => {
-			const contentType = resolveContentType(input.file);
-
-			if (input.file.size > MAX_AUDIO_BYTES) {
-				throw apiError(413, 'payload_too_large', 'Audio file exceeds maximum size of 100 MB.');
-			}
-
-			if (input.file.size === 0) {
-				throw apiError(400, 'upload_missing', 'Audio file is empty.');
-			}
-
-			const buffer = await input.file.arrayBuffer();
-			const hash = await computeHash(buffer);
-			const ext = MIME_TO_EXT[contentType] ?? (getExt(input.file.name) || 'bin');
-			const r2Key = `audio/${hash}.${ext}`;
-
-			const existing = await deps.r2.head(r2Key);
-			if (!existing) {
-				await deps.r2.put(r2Key, buffer, {
-					httpMetadata: { contentType }
-				});
-			}
-
-			const coverR2Key = input.coverFile ? await storeCover(input.coverFile) : null;
-			const trackId = createId('trk_') as Id<'track'>;
-			const title = input.metadata.title || deriveTitleFromFilename(input.file.name);
-			const now_ = now();
-
-			const track = await deps.tracksRepository.createTrack({
-				id: trackId,
+			const title = input.metadata.title || titleOf(input.audio);
+			const entry = {
+				actorId: input.uploader.id,
 				tenantId: input.tenantId,
-				uploaderId: input.uploaderId,
 				title,
-				artistNames: input.metadata.artistNames,
-				album: input.metadata.album ?? null,
-				contentType,
-				sizeBytes: input.file.size,
-				audioHash: hash,
-				audioR2Key: r2Key,
-				coverR2Key,
-				now: now_
-			});
-
-			return track;
+				sizeBytes: sizeOf(input.audio)
+			};
+			try {
+				const track = await storeSong(input, title);
+				await record({ ...entry, kind: 'upload', trackId: track.id, reason: null });
+				return track;
+			} catch (error) {
+				await record({
+					...entry,
+					kind: 'failure',
+					trackId: null,
+					reason: error instanceof ApiError ? error.code : 'internal_error'
+				});
+				throw error;
+			}
 		},
 
 		finalizeTrack: async (input) => {
@@ -301,13 +357,45 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 			return deps.tracksRepository.clearLyrics(trackId, tenantId, now());
 		},
 
-		softDeleteTrack: async (trackId, tenantId) => {
+		setCover: async ({ trackId, tenantId, editor, coverFile }) => {
 			const existing = await deps.tracksRepository.findRowById(trackId, tenantId);
 			if (!existing) {
 				throw apiError(404, 'track_not_found', 'Track not found.');
 			}
+			const attach = async (key: ObjectKey | null) => {
+				const updated = await deps.tracksRepository.setCover(trackId, tenantId, key, now());
+				if (!updated) throw apiError(404, 'track_not_found', 'Track not found.');
+				return updated;
+			};
+			const track = coverFile
+				? await deps.store.keep({
+						editor,
+						files: [await coverFileOf(coverFile)],
+						use: ([key]) => attach(key!)
+					})
+				: await attach(null);
+			if (existing.coverR2Key) {
+				await deps.store
+					.free([existing.coverR2Key as ObjectKey])
+					.catch((error) => console.error('Replaced cover left for the daily cleanup', error));
+			}
+			return track;
+		},
 
-			return deps.tracksRepository.softDelete(trackId, tenantId, now());
+		softDeleteTrack: async ({ trackId, tenantId, actorId }) => {
+			const deleted = await deps.tracksRepository.softDelete(trackId, tenantId, now());
+			if (!deleted) {
+				throw apiError(404, 'track_not_found', 'Track not found.');
+			}
+			await record({
+				kind: 'delete',
+				actorId,
+				tenantId,
+				trackId,
+				title: deleted.title,
+				sizeBytes: deleted.sizeBytes,
+				reason: null
+			});
 		},
 
 		getCover: async (input) => {
@@ -359,51 +447,12 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 	};
 }
 
-type TrackCursorPayload = {
-	v: 1;
-	q: string | null;
-	includePending: boolean;
-	sort: TrackQuery['sort'];
-	offset: number;
-};
-
-function encodeTrackCursor(query: TrackQuery, offset: number): string {
-	return encodeBase64Cursor({
-		v: 1,
-		q: query.q ?? null,
-		includePending: query.includePending,
-		sort: query.sort,
-		offset
-	} satisfies TrackCursorPayload);
-}
-
-function decodeTrackOffset(cursor: string, query: TrackQuery): number {
-	let payload: TrackCursorPayload;
-	try {
-		payload = decodeBase64Cursor<TrackCursorPayload>(cursor);
-	} catch {
-		throw validationError({ cursor: 'Invalid cursor.' });
-	}
-
-	const matchesQuery =
-		payload.v === 1 &&
-		payload.q === (query.q ?? null) &&
-		payload.includePending === query.includePending &&
-		payload.sort === query.sort &&
-		Number.isInteger(payload.offset) &&
-		payload.offset >= 0;
-
-	if (!matchesQuery) {
-		throw validationError({ cursor: 'Invalid cursor.' });
-	}
-
-	return payload.offset;
-}
-
-export function createTracksServiceForDb(db: Db, r2: R2Bucket): TracksService {
+export function createTracksServiceForDb(db: Db, env: StorageEnv): TracksService {
 	return createTracksService({
 		tracksRepository: createTracksRepository(db),
-		r2
+		store: createObjectStore({ db, env }),
+		activity: createActivityRepository(db),
+		r2: env.R2
 	});
 }
 
@@ -434,8 +483,9 @@ function resolveCoverContentType(file: UploadFile): string {
 	);
 }
 
-function resolveContentType(file: UploadFile): string {
-	if (SUPPORTED_MIME_TYPES.has(file.type)) return file.type;
+function resolveContentType(file: Pick<UploadFile, 'type' | 'name'>): string {
+	const type = file.type.split(';')[0]!.trim().toLowerCase();
+	if (SUPPORTED_MIME_TYPES.has(type)) return type;
 	if (file.type && file.type !== 'application/octet-stream') {
 		throw apiError(
 			415,
@@ -451,6 +501,10 @@ function resolveContentType(file: UploadFile): string {
 		`Audio format ${file.type || 'unknown'} is not supported.`
 	);
 }
+
+const sizeOf = (audio: UploadedAudio): ByteCount => (audio.kind === 'file' ? audio.file.size : audio.sizeBytes);
+
+const titleOf = (audio: UploadedAudio): string => (audio.kind === 'file' ? deriveTitleFromFilename(audio.file.name) : 'Untitled');
 
 function deriveTitleFromFilename(filename: string): string {
 	const dotIndex = filename.lastIndexOf('.');

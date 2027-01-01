@@ -6,6 +6,7 @@ import type { TrackStatus } from '../tracks/tracks.type';
 import {
 	buildPlaylistTrackList,
 	toPlaylistDto,
+	type AddPlaylistSongsInput,
 	type AddPlaylistTrackInput,
 	type CreatePlaylistInput,
 	type MovePlaylistTrackInput,
@@ -15,9 +16,9 @@ import {
 } from './playlists.dto';
 import {
 	createPlaylistsRepository,
-	type PlaylistAggregate,
 	type PlaylistsRepository
 } from './playlists.repository';
+import { indexAmongShown } from './playlist-places';
 import type { PlaylistDto, PlaylistTrackDto } from './playlists.type';
 
 const RENORMALIZE_THRESHOLD = 1e-6;
@@ -66,6 +67,11 @@ export type AddPlaylistTrackServiceInput = ScopedTenantInput & {
 	input: AddPlaylistTrackInput;
 };
 
+export type AddPlaylistSongsServiceInput = ScopedTenantInput & {
+	playlistId: Id<'playlist'>;
+	input: AddPlaylistSongsInput;
+};
+
 export type MovePlaylistTrackServiceInput = ScopedTenantInput & {
 	playlistId: Id<'playlist'>;
 	trackId: Id<'track'>;
@@ -85,6 +91,7 @@ export type PlaylistsService = {
 	deletePlaylist(input: DeletePlaylistInput): Promise<void>;
 	listTracks(input: ListPlaylistTracksServiceInput): Promise<ListPlaylistTracksServiceResult>;
 	addTrack(input: AddPlaylistTrackServiceInput): Promise<PlaylistTrackDto>;
+	addSongs(input: AddPlaylistSongsServiceInput): Promise<{ added: number }>;
 	moveTrack(input: MovePlaylistTrackServiceInput): Promise<PlaylistTrackDto>;
 	removeTrack(input: RemovePlaylistTrackServiceInput): Promise<void>;
 };
@@ -96,10 +103,6 @@ export type PlaylistsServiceDependencies = {
 
 export function createPlaylistsService(deps: PlaylistsServiceDependencies): PlaylistsService {
 	const now = deps.now ?? (() => new Date());
-
-	function dto(agg: PlaylistAggregate): PlaylistDto {
-		return toPlaylistDto(agg.row, agg.trackCount, agg.totalDurationMs);
-	}
 
 	async function ensurePlaylist(tenantId: Id<'tenant'>, playlistId: Id<'playlist'>) {
 		const existing = await deps.playlistsRepository.findPlaylist({ tenantId, playlistId });
@@ -124,6 +127,9 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 		}
 	}
 
+	const shownIds = async (playlistId: Id<'playlist'>): Promise<ReadonlySet<string>> =>
+		new Set((await deps.playlistsRepository.listPlaylistTracks({ playlistId })).map(({ row }) => row.id));
+
 	async function renumberDense(
 		playlistId: Id<'playlist'>,
 		ordered: Array<{ id: string }>
@@ -141,13 +147,13 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 				q: input.query.q || undefined
 			});
 			return {
-				items: result.items.map(dto)
+				items: result.items.map(toPlaylistDto)
 			};
 		},
 
 		getPlaylist: async (input) => {
 			const existing = await ensurePlaylist(input.tenantId, input.playlistId);
-			return dto(existing);
+			return toPlaylistDto(existing);
 		},
 
 		createPlaylist: async (input) => {
@@ -161,7 +167,7 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 				description: input.input.description ?? null,
 				now: now()
 			});
-			return dto(agg);
+			return toPlaylistDto(agg);
 		},
 
 		updatePlaylist: async (input) => {
@@ -178,7 +184,7 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 			if (!updated) {
 				throw apiError(404, 'playlist_not_found', 'Playlist not found.');
 			}
-			return dto(updated);
+			return toPlaylistDto(updated);
 		},
 
 		deletePlaylist: async (input) => {
@@ -234,7 +240,7 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 			const insertAt =
 				input.input.position === null || input.input.position === undefined
 					? allRows.length
-					: Math.max(0, Math.min(allRows.length, input.input.position - 1));
+					: indexAmongShown(allRows, await shownIds(input.playlistId), input.input.position - 1);
 
 			const positionFrac = computeMidpoint(allRows, insertAt);
 
@@ -260,6 +266,14 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 			return own ?? dtos[dtos.length - 1]!;
 		},
 
+		addSongs: async ({ tenantId, playlistId, input }) => {
+			await ensurePlaylist(tenantId, playlistId);
+			const stamp = now();
+			const added = await deps.playlistsRepository.appendTracks({ tenantId, playlistId, trackIds: input.trackIds, now: stamp });
+			if (added > 0) await deps.playlistsRepository.touchPlaylist({ tenantId, playlistId, now: stamp });
+			return { added };
+		},
+
 		moveTrack: async (input) => {
 			await ensurePlaylist(input.tenantId, input.playlistId);
 			const existing = await deps.playlistsRepository.findPlaylistTrack({
@@ -274,7 +288,7 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 				playlistId: input.playlistId
 			});
 			const others = allRows.filter((r) => r.id !== existing.id);
-			const targetIdx = Math.max(0, Math.min(others.length, input.input.position - 1));
+			const targetIdx = indexAmongShown(others, await shownIds(input.playlistId), input.input.position - 1);
 			const orderedIds = [
 				...others.slice(0, targetIdx).map((r) => ({ id: r.id })),
 				{ id: existing.id },

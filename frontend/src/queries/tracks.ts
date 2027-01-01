@@ -38,6 +38,7 @@ export function useTracksInfiniteQuery(input: { q: string; sort: TrackSort; limi
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 		enabled: Boolean(session.data?.activeTenantId),
+		placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === tenantId ? previous : undefined),
 		staleTime: input.persistent ? 0 : 20_000,
 		networkMode: 'offlineFirst',
 		meta: input.persistent ? { persist: 'library' } : undefined

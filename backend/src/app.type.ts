@@ -9,6 +9,7 @@ export type BackendBindings = {
 	ENVIRONMENT?: string;
 	API_RATE_LIMIT_MAX?: string;
 	AUTH_RATE_LIMIT_MAX?: string;
+	STORAGE_LIMIT_BYTES?: string;
 };
 
 export type BackendVariables = {

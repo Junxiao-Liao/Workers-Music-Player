@@ -12,6 +12,10 @@ import { createTenantsRepository } from '../tenants/tenants.repository';
 import type { UsersRepository } from '../users/users.repository';
 import { createUsersRepository } from '../users/users.repository';
 import type { UserDto } from '../users/users.type';
+import { DEMO_USERNAME } from '../users/demo-user';
+import type { TenantMembershipDto } from '../tenants/tenants.type';
+import type { SessionContext } from '../middleware/middleware.type';
+import { canStayIn, landingTenant } from './landing';
 import type { Id } from '../shared/shared.type';
 import { toIso8601 } from '../shared/time';
 import { hashPassword as defaultHashPassword, verifyPassword as defaultVerifyPassword } from './password';
@@ -52,6 +56,43 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 	const hashPassword = deps.hashPassword ?? defaultHashPassword;
 	const now = deps.now ?? (() => new Date());
 
+	const openSession = async (
+		user: UserDto,
+		tenants: TenantMembershipDto[],
+		client: DemoSigninInput
+	): Promise<SigninResult> => {
+		const activeTenantId = landingTenant(user, tenants);
+		const [session, preferences] = await Promise.all([
+			deps.authRepository.createSession({
+				userId: user.id,
+				activeTenantId,
+				now: now(),
+				ip: client.ip,
+				userAgent: client.userAgent
+			}),
+			deps.prefsService.getPreferences(user.id)
+		]);
+		return {
+			user: toPublicUser(user),
+			tenants,
+			preferences,
+			activeTenantId,
+			sessionToken: session.token,
+			sessionExpiresAt: toIso8601(session.expiresAt)
+		};
+	};
+
+	const settleSession = async (
+		{ user, sessionTokenHash, activeTenantId }: SessionContext,
+		tenants: TenantMembershipDto[]
+	): Promise<Id<'tenant'> | null> => {
+		if (canStayIn(user, tenants, activeTenantId)) return activeTenantId;
+		const landing = landingTenant(user, tenants);
+		return landing === activeTenantId
+			? landing
+			: deps.authRepository.moveSession({ sessionTokenHash, from: activeTenantId, to: landing });
+	};
+
 	return {
 		signIn: async (input) => {
 			const user = await deps.usersRepository.findByUsername(input.username);
@@ -66,27 +107,10 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 			}
 
 			const tenants = await deps.tenantsRepository.listActiveMembershipsForUser(user.id);
-			const boundTenantId = tenants.length === 1 ? tenants[0]!.tenantId : null;
-			const session = await deps.authRepository.createSession({
-				userId: user.id,
-				activeTenantId: boundTenantId,
-				now: now(),
-				ip: input.ip,
-				userAgent: input.userAgent
-			});
-			const preferences = await deps.prefsService.getPreferences(user.id);
-
-			return {
-				user: toPublicUser(user),
-				tenants,
-				preferences,
-				activeTenantId: boundTenantId,
-				sessionToken: session.token,
-				sessionExpiresAt: toIso8601(session.expiresAt)
-			};
+			return openSession(user, tenants, input);
 		},
 		demoSignIn: async (input) => {
-			const demoUser = await deps.usersRepository.findByUsername('demo');
+			const demoUser = await deps.usersRepository.findByUsername(DEMO_USERNAME);
 			if (!demoUser) {
 				throw apiError(404, 'not_found', 'Demo account is not configured.');
 			}
@@ -100,32 +124,21 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 				throw apiError(403, 'insufficient_role', 'Demo account must be viewer-only.');
 			}
 
-			const boundTenantId = tenants.length === 1 ? tenants[0]!.tenantId : null;
-			const session = await deps.authRepository.createSession({
-				userId: demoUser.id,
-				activeTenantId: boundTenantId,
-				now: now(),
-				ip: input.ip,
-				userAgent: input.userAgent
-			});
-			const preferences = await deps.prefsService.getPreferences(demoUser.id);
-
+			return openSession(demoUser, tenants, input);
+		},
+		getCurrentSession: async ({ session }) => {
+			const [tenants, preferences] = await Promise.all([
+				deps.tenantsRepository.listActiveMembershipsForUser(session.user.id),
+				deps.prefsService.getPreferences(session.user.id)
+			]);
 			return {
-				user: toPublicUser(demoUser),
+				user: toPublicUser(session.user),
 				tenants,
 				preferences,
-				activeTenantId: boundTenantId,
-				sessionToken: session.token,
-				sessionExpiresAt: toIso8601(session.expiresAt)
+				activeTenantId: await settleSession(session, tenants),
+				sessionExpiresAt: session.sessionExpiresAt as CurrentSessionDto['sessionExpiresAt']
 			};
 		},
-		getCurrentSession: async ({ session }) => ({
-			user: toPublicUser(session.user),
-			tenants: await deps.tenantsRepository.listActiveMembershipsForUser(session.user.id),
-			preferences: await deps.prefsService.getPreferences(session.user.id),
-			activeTenantId: session.activeTenantId,
-			sessionExpiresAt: session.sessionExpiresAt as CurrentSessionDto['sessionExpiresAt']
-		}),
 		signOut: async ({ sessionTokenHash }) => {
 			await deps.authRepository.deleteSession(sessionTokenHash);
 		},

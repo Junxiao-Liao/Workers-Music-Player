@@ -1,0 +1,36 @@
+:root {
+	--rl-safe-top: env(safe-area-inset-top, 0px);
+	--rl-safe-right: env(safe-area-inset-right, 0px);
+	--rl-safe-bottom: env(safe-area-inset-bottom, 0px);
+	--rl-safe-left: env(safe-area-inset-left, 0px);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--ui-page);
+	-webkit-text-size-adjust: 100%;
+	scrollbar-color: var(--ui-groove) transparent;
+}
+
+body {
+	margin: 0;
+	background: var(--ui-page);
+	color: var(--ui-text);
+	font: 400 var(--ui-text-md) / 1.4 var(--ui-font-sans);
+	font-variant-numeric: tabular-nums lining-nums;
+	-webkit-font-smoothing: antialiased;
+}
+
+#root {
+	min-height: 100dvh;
+}
+
+::selection {
+	background: var(--ui-prime);
+	color: var(--ui-on-prime);
+}

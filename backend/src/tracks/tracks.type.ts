@@ -8,6 +8,7 @@ export type TrackDto = {
 	id: Id<'track'>;
 	tenantId: Id<'tenant'>;
 	title: string;
+	initial: string;
 	artists: ArtistDto[];
 	album: string | null;
 	trackNumber: number | null;
@@ -23,6 +24,8 @@ export type TrackDto = {
 	createdAt: Iso8601;
 	updatedAt: Iso8601;
 };
+
+export type CoverSong = Pick<TrackDto, 'title' | 'album' | 'artists' | 'coverUrl'>;
 
 export type TrackListPage = {
 	items: TrackDto[];
