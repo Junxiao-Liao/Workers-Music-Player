@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress';
 
-const base = '/workers-music-player/';
-const repository = 'https://github.com/Junxiao-Liao/workers-music-player';
+const base = '/Workers-Music-Player/';
+const repository = 'https://github.com/Junxiao-Liao/Workers-Music-Player';
 
 export default defineConfig({
 	base,
