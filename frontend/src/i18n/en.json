@@ -304,7 +304,7 @@
 	"upload_not_added_one": "1 song not added",
 	"upload_already_present": "{{count}} already in library",
 	"upload_retry_all": "Retry all",
-	"upload_remove_all": "Remove all",
+	"upload_remove_failed": "Remove failed",
 	"upload_lyrics_attached": "Lyrics added to {{count}} songs.",
 	"upload_lyrics_attached_one": "Lyrics added to {{title}}.",
 	"action_view": "View"

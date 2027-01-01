@@ -13,6 +13,7 @@ const fromUnversioned = ({ repeatMode, ...player }: UnversionedPlayer): Persiste
 	...player,
 	queue: rotatedTo(player.queue, player.currentItemId),
 	repeatOne: repeatMode === 'one',
+	shuffle: false,
 	orderBeforeShuffle: []
 });
 

@@ -129,11 +129,7 @@ function followLibrary() {
 		useUploadStore.setState({ libraryId, uploads: [] });
 	} else if (libraryId !== useUploadStore.getState().libraryId) {
 		stopAll();
-		changeUploads(
-			() => true,
-			({ stage }) => ({ stage: restingStage(stage) })
-		);
-		useUploadStore.setState({ libraryId });
+		useUploadStore.setState(({ uploads }) => ({ libraryId, uploads: uploads.map((upload) => ({ ...upload, stage: restingStage(upload.stage) })) }));
 	}
 }
 

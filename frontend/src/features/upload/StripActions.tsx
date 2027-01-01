@@ -38,7 +38,7 @@ export function FailedActions({ summary: { failed, retriable, outdated } }: { su
 					{t(retriable > 1 ? 'upload_retry_all' : 'state_retry')}
 				</Button>
 			) : null}
-			<Button onClick={removeFailed}>{t(failed > 1 ? 'upload_remove_all' : 'upload_remove')}</Button>
+			<Button onClick={removeFailed}>{t(failed > 1 ? 'upload_remove_failed' : 'upload_remove')}</Button>
 		</div>
 	);
 }

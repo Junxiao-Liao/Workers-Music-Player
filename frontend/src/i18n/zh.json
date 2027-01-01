@@ -304,7 +304,7 @@
 	"upload_not_added_one": "1 首未添加",
 	"upload_already_present": "{{count}} 首曲库中已有",
 	"upload_retry_all": "全部重试",
-	"upload_remove_all": "全部移除",
+	"upload_remove_failed": "移除失败项",
 	"upload_lyrics_attached": "已为 {{count}} 首歌曲添加歌词。",
 	"upload_lyrics_attached_one": "已为“{{title}}”添加歌词。",
 	"action_view": "查看"

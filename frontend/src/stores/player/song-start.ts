@@ -10,7 +10,6 @@ export function createSongStart({ setState }: PlayerAccess, { engine, sync }: { 
 	return (queue: PlayerQueueItem[], { autoplay, positionMs }: StartOptions) => {
 		const [item] = queue;
 		if (!item) return;
-		sync.takeLocalControl();
 		setState({
 			queue,
 			currentItemId: item.id,

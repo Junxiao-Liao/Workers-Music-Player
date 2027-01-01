@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
+import { isPlayerEntry } from '../../components/player/player-mark';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useSessionQuery } from '../../queries/session';
 import type { TrackSort } from '../../queries/tracks';
@@ -29,10 +30,10 @@ export function useSongView() {
 	);
 
 	useEffect(() => {
-		if (q === writtenQuery.current) return;
+		if (q === writtenQuery.current || isPlayerEntry(state)) return;
 		writtenQuery.current = q;
 		write('q', q);
-	}, [q, write]);
+	}, [q, state, write]);
 
 	useEffect(() => {
 		if (linkedQuery === writtenQuery.current) return;

@@ -211,15 +211,14 @@ test('several failed songs are retried together and leave only when asked to', a
 	full = false;
 	await uploadStrip(page).getByRole('button', { name: 'Retry all' }).click();
 	await expect(stripToggle(page)).toContainText('Added 2 songs', converted);
-	await navigation(page).getByRole('link', { name: 'Home' }).click();
-	await navigation(page).getByRole('link', { name: 'Songs' }).click();
 	await expect(page.getByRole('row').filter({ hasText: `Again 1 ${stamp}` })).toBeVisible();
+	await uploadStrip(page).getByRole('button', { name: 'Dismiss' }).click();
 	await expect(uploadStrip(page)).toBeHidden();
 
 	await chooseFiles(page, [1, 2].map((index) => ({ name: `ruined-${index}.mp3`, mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, index) })));
 	await expect(stripToggle(page)).toContainText('2 songs not added', converted);
 	await expect(uploadStrip(page).getByRole('button', { name: 'Retry all' })).toHaveCount(0);
-	await uploadStrip(page).getByRole('button', { name: 'Remove all' }).click();
+	await uploadStrip(page).getByRole('button', { name: 'Remove failed' }).click();
 	await expect(uploadStrip(page)).toBeHidden();
 });
 

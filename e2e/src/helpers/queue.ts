@@ -84,7 +84,7 @@ export const finishSong = (page: Page) => seekTo(page, -1);
 
 type OldRepeatMode = 'off' | 'all' | 'one';
 
-export async function leaveUnversionedState(page: Page, songs: readonly Track[], currentIndex: number, repeatMode: OldRepeatMode) {
+export async function leaveUnversionedState(page: Page, songs: readonly Track[], currentIndex: number, repeatMode: OldRepeatMode, shuffle = false) {
 	const state = {
 		queue: songs.map((track, index) => ({ id: `qi_old-${track.id}-${index}`, track, addedAt: new Date().toISOString() })),
 		currentItemId: `qi_old-${songs[currentIndex]!.id}-${currentIndex}`,
@@ -93,7 +93,7 @@ export async function leaveUnversionedState(page: Page, songs: readonly Track[],
 		volume: 1,
 		muted: false,
 		repeatMode,
-		shuffle: false,
+		shuffle,
 		autoPlayNext: true
 	};
 	await page.addInitScript(

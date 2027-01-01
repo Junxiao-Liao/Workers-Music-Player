@@ -21,6 +21,11 @@ const makeItems = (tracks: readonly TrackDto[]): PlayerQueueItem[] =>
 const clampIndex = (index: number, length: number) => Math.max(0, Math.min(index, length - 1));
 
 export function createQueueActions({ getState, setState }: PlayerAccess, { engine, nowPlaying, startWith, upNext, sync }: QueueParts): QueueActions {
+	const startChosen: SongStart = (queue, options) => {
+		sync.takeLocalControl();
+		startWith(queue, options);
+	};
+
 	const changeWaiting = (queue: PlayerQueueItem[]) => {
 		sync.takeLocalControl();
 		setState({ queue });
@@ -30,7 +35,7 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 
 	const changeQueue = (queue: PlayerQueueItem[]) => {
 		if (getState().currentItemId) changeWaiting(queue);
-		else startWith(queue, { autoplay: false });
+		else startChosen(queue, { autoplay: false });
 	};
 
 	const clearQueue = () => {
@@ -46,7 +51,7 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 		if (rest.length === queue.length) return;
 		if (rest.length === 0) clearQueue();
 		else if (rest.some((item) => item.id === currentItemId)) changeWaiting(rest);
-		else startWith(rest, { autoplay: status === 'playing' || status === 'loading' });
+		else startChosen(rest, { autoplay: status === 'playing' || status === 'loading' });
 	};
 
 	return {
@@ -57,7 +62,7 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 			const queue = rotated(makeItems(tracks), clampIndex(startIndex, tracks.length));
 			const { shuffle } = getState();
 			setState({ orderBeforeShuffle: shuffle ? queue.map((item) => item.id) : [] });
-			startWith(shuffle ? withWaitingMixed(queue) : queue, { autoplay, positionMs: startPositionMs });
+			startChosen(shuffle ? withWaitingMixed(queue) : queue, { autoplay, positionMs: startPositionMs });
 		},
 
 		enqueueTracks: (tracks, position = 'end') => {
@@ -68,7 +73,7 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 
 		playItem: (itemId) => {
 			const { queue } = getState();
-			if (queue.some((item) => item.id === itemId)) startWith(rotatedTo(queue, itemId), { autoplay: true });
+			if (queue.some((item) => item.id === itemId)) startChosen(rotatedTo(queue, itemId), { autoplay: true });
 		},
 
 		removeItem: (itemId) => keepOnly((item) => item.id !== itemId),
@@ -80,7 +85,7 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 
 		restoreItems: (before, removed) => changeQueue(withPutBack(getState().queue, before, removed)),
 
-		restoreQueue: (queue, positionMs, autoplay) => startWith(queue, { autoplay, positionMs }),
+		restoreQueue: (queue, positionMs, autoplay) => startChosen(queue, { autoplay, positionMs }),
 
 		amendTrack: (trackId, changes) => {
 			forgetSongLyrics(trackId);

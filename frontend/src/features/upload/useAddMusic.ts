@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router';
+import { currentPath, openPage } from '../../components/player/open-page';
 import { chunk } from '../../chunk-recovery';
 import { useTranslation } from '../../i18n/useTranslation';
 import { showToast } from '../../ui';
@@ -16,10 +16,8 @@ const scrollToStrip = () => window.scrollTo({ top: 0, behavior: window.matchMedi
 
 export function useAddMusic(): (chosen: ChosenFiles) => void {
 	const { t } = useTranslation();
-	const navigate = useNavigate();
-	const { pathname } = useLocation();
 	return (chosen) => {
-		const showStrip = () => (songsTabs.has(pathname) ? scrollToStrip() : void navigate('/library'));
+		const showStrip = () => (songsTabs.has(currentPath()) ? scrollToStrip() : openPage('/library'));
 		const take = (): Promise<void> =>
 			loadIntake()
 				.then((takeFiles) => takeFiles(chosen))

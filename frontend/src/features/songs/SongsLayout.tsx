@@ -5,10 +5,9 @@ import { useLibraryAccess } from '../../hooks/useLibraryAccess';
 import { useTranslation } from '../../i18n/useTranslation';
 import page from '../../styles/page.module.css';
 import { Tabs } from '../../ui';
-import { refreshOutdatedApp } from '../upload/converter-check';
+import { refreshUntouchedApp } from '../upload/converter-check';
 import { DropOverlay } from '../upload/DropOverlay';
 import { showStrip } from '../upload/upload-news';
-import { clearFinished } from '../upload/uploads';
 import { UploadStrip } from '../upload/UploadStrip';
 import { useAddMusic } from '../upload/useAddMusic';
 import { useFileDrop } from '../upload/useFileDrop';
@@ -16,14 +15,6 @@ import type { HeaderSlot } from './HeaderTools';
 import styles from './songs-layout.module.css';
 
 type SongsTab = '/library' | '/artists';
-
-const attendUploads = () => {
-	const hideStrip = showStrip();
-	return () => {
-		hideStrip();
-		clearFinished();
-	};
-};
 
 export function SongsLayout() {
 	const { t } = useTranslation();
@@ -35,10 +26,8 @@ export function SongsLayout() {
 	const tab: SongsTab = pathname.startsWith('/artists') ? '/artists' : '/library';
 	const content = <Outlet context={slot} />;
 
-	useEffect(attendUploads, []);
-	useEffect(() => {
-		if (editable) void refreshOutdatedApp();
-	}, [editable]);
+	useEffect(showStrip, []);
+	useEffect(() => (editable ? refreshUntouchedApp() : undefined), [editable]);
 
 	return (
 		<>

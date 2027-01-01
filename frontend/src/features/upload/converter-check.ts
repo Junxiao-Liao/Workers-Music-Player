@@ -9,6 +9,17 @@ const isBusy = () => {
 	return areFilesWanted() || status === 'playing' || status === 'loading' || useUploadStore.getState().uploads.length > 0;
 };
 
-export async function refreshOutdatedApp(): Promise<void> {
-	if (!isBusy() && (await isConverterMissing())) await reloadLatestOnce(() => !isBusy());
+async function refreshOutdatedApp(signal: AbortSignal): Promise<void> {
+	const isWelcome = () => !signal.aborted && !isBusy();
+	if (isWelcome() && (await isConverterMissing())) await reloadLatestOnce(isWelcome);
+}
+
+export function refreshUntouchedApp(): () => void {
+	const controller = new AbortController();
+	const { signal } = controller;
+	const keep = () => controller.abort();
+	window.addEventListener('pointerdown', keep, { capture: true, signal });
+	window.addEventListener('keydown', keep, { capture: true, signal });
+	void refreshOutdatedApp(signal);
+	return keep;
 }

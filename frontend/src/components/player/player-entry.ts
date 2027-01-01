@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createPath, useLocation, useNavigate } from 'react-router';
 import { hasPreviousPage } from '../navigation/history';
+import { router } from '../../router';
 import { isPlayerEntry, playerMark } from './player-mark';
 
 export function useOpenPlayer(): () => void {
 	const navigate = useNavigate();
-	const location = useLocation();
 	return () => {
+		const { location } = router.state;
 		if (isPlayerEntry(location.state)) return;
 		const state: unknown = { ...location.state, ...playerMark };
 		void navigate(location, { state, preventScrollReset: true });
