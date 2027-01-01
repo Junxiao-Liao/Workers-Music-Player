@@ -5,8 +5,8 @@ You need [Node.js](https://nodejs.org) 22.18 or later. Nothing here touches Clou
 ## Install
 
 ```sh
-git clone https://github.com/Junxiao-Liao/workers-music-player.git
-cd workers-music-player
+git clone https://github.com/Junxiao-Liao/Workers-Music-Player.git
+cd Workers-Music-Player
 npm ci
 cp backend/.dev.vars.example backend/.dev.vars
 npx -w backend wrangler d1 migrations apply r-listener --local
