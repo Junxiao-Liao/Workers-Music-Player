@@ -1,4 +1,4 @@
-# R Listener
+# Workers Music Player
 
 A private music library for you and the people you choose. Upload songs once, then play them from any browser, on your own Cloudflare account.
 
@@ -14,8 +14,8 @@ A private music library for you and the people you choose. Upload songs once, th
 With [Node.js](https://nodejs.org) 22.18 or later:
 
 ```sh
-git clone https://github.com/Junxiao-Liao/r-listener.git
-cd r-listener
+git clone https://github.com/Junxiao-Liao/workers-music-player.git
+cd workers-music-player
 npm ci
 cp backend/.dev.vars.example backend/.dev.vars
 npx -w backend wrangler d1 migrations apply r-listener --local

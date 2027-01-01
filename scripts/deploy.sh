@@ -3,11 +3,11 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-echo "=== r-listener: deploy ==="
+echo "=== Workers Music Player: deploy ==="
 
 # 1. Build frontend
 echo "[1/3] Building frontend..."
-(cd "${ROOT_DIR}" && npm ci && npm run build -w r-listener-frontend)
+(cd "${ROOT_DIR}" && npm ci && npm run build -w workers-music-player-frontend)
 echo "       Done."
 echo ""
 

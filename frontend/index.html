@@ -5,6 +5,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<meta name="theme-color" content="#0e0f10" />
 		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Music" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 		<link rel="icon" type="image/svg+xml" href="/brand.svg" />
@@ -21,7 +22,7 @@
 			(() => {
 				let preference = null;
 				try {
-					preference = localStorage.getItem('r-listener-mui-mode');
+					preference = localStorage.getItem('workers-music-player-mui-mode');
 				} catch {}
 				const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 				const mode = preference === 'light' || preference === 'dark' ? preference : system;
@@ -33,7 +34,7 @@
 			addEventListener(
 				'error',
 				({ target }) => {
-					const key = 'r-listener-chunk-reload';
+					const key = 'workers-music-player-chunk-reload';
 					const entryFailed = target instanceof HTMLScriptElement && navigator.onLine;
 					if (!entryFailed || Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 60_000) return;
 					sessionStorage.setItem(key, String(Date.now()));
@@ -42,7 +43,7 @@
 				true
 			);
 		</script>
-		<title>R Listener</title>
+		<title>Workers Music Player</title>
 	</head>
 	<body>
 		<div id="root"></div>

@@ -1,6 +1,6 @@
 # Storage
 
-R Listener stops at **9 GB** by default, just under Cloudflare R2's 10 GB free allowance. That is about 2,300 four-minute songs at 128 kbps. An upload that would not fit is refused before it is sent.
+Workers Music Player stops at **9 GB** by default, just under Cloudflare R2's 10 GB free allowance. That is about 2,300 four-minute songs at 128 kbps. An upload that would not fit is refused before it is sent.
 
 Admins see the details in **Admin**, then **Storage**.
 

@@ -73,7 +73,7 @@ export async function startStorageServer({ limitBytes, requestsPerMinute = 10_00
 	requestsPerMinute?: number;
 	prepare?: (bindings: StorageBindings) => Promise<void>;
 }): Promise<StorageServer> {
-	const workdir = mkdtempSync(path.join(tmpdir(), 'r-listener-storage-'));
+	const workdir = mkdtempSync(path.join(tmpdir(), 'workers-music-player-storage-'));
 	const state = path.join(workdir, 'state');
 	const seed = path.join(workdir, 'seed.sql');
 	const persisted = ['--local', '--persist-to', state];

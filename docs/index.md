@@ -1,4 +1,4 @@
-# R Listener
+# Workers Music Player
 
 A private music library you share with the people you choose. Upload songs once, then play them from any browser. It runs on your own Cloudflare account.
 

@@ -48,7 +48,7 @@ type InPageHarness = {
 };
 
 export const openWorkbench = async (): Promise<Workbench> => {
-	const directory = mkdtempSync(path.join(tmpdir(), 'r-listener-conversion-'));
+	const directory = mkdtempSync(path.join(tmpdir(), 'workers-music-player-conversion-'));
 	execFileSync(
 		'npx',
 		['vite', 'build', '--config', 'harness/audio-conversion/vite.config.ts', '--outDir', directory, '--emptyOutDir', '--logLevel', 'warn'],

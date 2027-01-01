@@ -1,4 +1,4 @@
-const storageKey = 'r-listener-chunk-reload';
+const storageKey = 'workers-music-player-chunk-reload';
 const retryAfterMs = 60_000;
 const idleFallbackMs = 2_000;
 

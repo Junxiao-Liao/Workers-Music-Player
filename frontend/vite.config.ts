@@ -16,8 +16,8 @@ export default defineConfig({
 			registerType: 'autoUpdate',
 			includeAssets: ['brand.svg', 'icons/*.png'],
 			manifest: {
-				name: 'R Listener',
-				short_name: 'R Listener',
+				name: 'Workers Music Player',
+				short_name: 'Music',
 				description: 'Private music player',
 				start_url: '/',
 				scope: '/',

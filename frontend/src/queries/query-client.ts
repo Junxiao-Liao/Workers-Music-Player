@@ -12,7 +12,7 @@ type InfiniteQueryData = {
 	pageParams: unknown[];
 };
 
-const undefinedPageParam = { type: 'r-listener-undefined-page-param' } as const;
+const undefinedPageParam = { type: 'workers-music-player-undefined-page-param' } as const;
 
 const isInfiniteQueryData = (data: unknown): data is InfiniteQueryData =>
 	Boolean(
@@ -75,7 +75,7 @@ export const queryClient = new QueryClient({
 
 const libraryCachePersister = createAsyncStoragePersister({
 	storage: indexedDbStorage,
-	key: 'r-listener-library-cache',
+	key: 'workers-music-player-library-cache',
 	throttleTime: 750
 });
 
