@@ -29,7 +29,15 @@ export function openingAfresh<Loaded>(load: Load<Loaded>, destination: () => str
 		});
 }
 
+export function whenIdle(run: () => void): () => void {
+	if (!('requestIdleCallback' in window)) {
+		const timer = globalThis.setTimeout(run, idleFallbackMs);
+		return () => globalThis.clearTimeout(timer);
+	}
+	const request = window.requestIdleCallback(run);
+	return () => window.cancelIdleCallback(request);
+}
+
 export function preloadChunksWhenIdle() {
-	const idle = 'requestIdleCallback' in window ? window.requestIdleCallback : (run: () => void) => window.setTimeout(run, idleFallbackMs);
-	window.addEventListener('load', () => idle(() => void preloadChunks()), { once: true });
+	window.addEventListener('load', () => whenIdle(() => void preloadChunks()), { once: true });
 }

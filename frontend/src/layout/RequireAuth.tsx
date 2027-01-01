@@ -1,9 +1,9 @@
 import type { PropsWithChildren } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router';
 import { isAuthError } from '../api/client';
+import { useTranslation } from '../i18n/useTranslation';
 import { useSessionQuery } from '../queries/session';
-import { Button, EmptyState } from '../ui';
+import { PageError } from '../ui';
 
 export function RequireAuth({ children }: PropsWithChildren) {
 	const { t } = useTranslation();
@@ -13,7 +13,11 @@ export function RequireAuth({ children }: PropsWithChildren) {
 	if (isAuthError(session.error)) return <Navigate to="/signin" replace state={{ from: location.pathname + location.search }} />;
 	if (session.data) return children;
 	if (session.isError) {
-		return <EmptyState message={t('state_error')} action={<Button onClick={() => void session.refetch()}>{t('state_retry')}</Button>} />;
+		return (
+			<main>
+				<PageError message={t('state_error')} onRetry={() => void session.refetch()} />
+			</main>
+		);
 	}
 	return <div role="status" aria-label={t('state_loading')} />;
 }

@@ -17,5 +17,6 @@
 .row[data-dragging] {
 	z-index: 1;
 	background: var(--ui-raised);
-	outline: 1px solid var(--ui-line-control);
+	border-radius: var(--ui-radius-md);
+	box-shadow: var(--ui-shadow);
 }

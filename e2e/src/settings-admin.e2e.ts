@@ -141,7 +141,7 @@ test('libraries switch from the header and keep the current section', async ({ p
 	await page.getByRole('menuitem', { name: 'Secondary' }).click();
 	await expect(page.getByRole('button', { name: 'Secondary' })).toBeVisible();
 	await expect(page).toHaveURL(/\/library/);
-	await expect(page.getByText('No songs yet.')).toBeVisible();
+	await expect(page.getByText('No songs yet')).toBeVisible();
 	await expect(song).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Secondary' }).click();

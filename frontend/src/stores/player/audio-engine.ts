@@ -48,7 +48,7 @@ export function createAudioEngine({ getState, setState }: PlayerAccess, upNext: 
 			element.src = sourceUrl;
 			element.load();
 			resetSourceProgress();
-			setState({ positionMs: 0, durationMs: item.track.durationMs ?? 0 });
+			setState({ positionMs: getState().pendingSeekMs ?? 0, durationMs: item.track.durationMs ?? 0 });
 		}
 		if (autoplay) start();
 	}
@@ -87,11 +87,22 @@ export function createAudioEngine({ getState, setState }: PlayerAccess, upNext: 
 		if (autoplay) upNext.prepare();
 	}
 
+	function restoreCurrent() {
+		const { positionMs } = getState();
+		if (positionMs > 0 && element && element.readyState > HTMLMediaElement.HAVE_NOTHING && element.dataset.trackId === currentItemOf(getState())?.track.id) {
+			seekElement(positionMs);
+			return;
+		}
+		setState({ pendingSeekMs: positionMs > 0 ? positionMs : null });
+		loadCurrent(false);
+	}
+
 	return {
 		element: () => element,
 		start,
 		stop,
 		loadCurrent,
+		restoreCurrent,
 		seekElement,
 		attach: (next: HTMLAudioElement) => {
 			element = next;

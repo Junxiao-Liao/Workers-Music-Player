@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useScreenWake } from '../../components/player/useScreenWake';
 import { canEdit } from '../../domain/permissions';
 import { useLibraryAccess } from '../../hooks/useLibraryAccess';
+import { useTranslation } from '../../i18n/useTranslation';
 import page from '../../styles/page.module.css';
 import { cx } from '../../ui/lib/cx';
-import { EmptyState, FileButton, showToast } from '../../ui';
+import { PageState, FileButton, showToast } from '../../ui';
 import { UploadGlyph } from '../../ui/icon/glyphs';
 import { reloadLatestOnce } from '../../app-update';
 import { isConverterMissing } from '../../audio-conversion/worker-asset';
@@ -67,10 +67,10 @@ export function UploadPage() {
 				<h1 className={page.title}>{t('action_add_music')}</h1>
 				{editable && !empty ? choose : null}
 			</div>
-			{editable ? null : <EmptyState message={t('upload_viewer_blocked')} />}
+			{editable ? null : <PageState mark={UploadGlyph} message={t('upload_viewer_blocked')} />}
 			{editable && empty ? (
 				<div className={cx(styles.dropZone, dragging && styles.dragging)}>
-					<UploadGlyph aria-hidden size={28} strokeWidth={1.5} />
+					<UploadGlyph aria-hidden size={40} strokeWidth={1.5} />
 					<p className={styles.dropLabel}>{t('upload_drop_zone_primary')}</p>
 					{choose}
 				</div>

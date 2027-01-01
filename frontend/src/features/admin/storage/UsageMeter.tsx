@@ -1,6 +1,6 @@
 import { Meter } from '@base-ui/react/meter';
-import { useTranslation } from 'react-i18next';
 import { formatUsage } from '../../../domain/byte-size';
+import { useTranslation } from '../../../i18n/useTranslation';
 import type { StorageSummary } from '../../../queries/admin-storage';
 import styles from './storage.module.css';
 

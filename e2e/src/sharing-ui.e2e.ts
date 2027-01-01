@@ -67,7 +67,7 @@ test('an owner shares a library and every access change reaches the other person
 	await chooseAccess(page, friend.username, 'Remove');
 	await expect(personRow(page, friend.username)).toHaveCount(0);
 	await friendPage.reload();
-	await expect(friendPage.getByText('No library yet.')).toBeVisible();
+	await expect(friendPage.getByText('No library yet')).toBeVisible();
 	await expect(friendPage.getByText(track.title)).toHaveCount(0);
 	await friendContext.close();
 });
@@ -86,7 +86,7 @@ test('a person removed while browsing lands on what they can still open', async 
 	await ownerSession.api.dispose();
 
 	await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Songs' }).click();
-	await expect(page.getByText('No library yet.')).toBeVisible({ timeout: 4_000 });
+	await expect(page.getByText('No library yet')).toBeVisible({ timeout: 4_000 });
 	await expect(page.getByText(track.title)).toHaveCount(0);
 });
 

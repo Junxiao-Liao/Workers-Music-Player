@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { QueryState } from '../../components/QueryState';
-import { Button, EmptyState, List } from '../../ui';
+import { useTranslation } from '../../i18n/useTranslation';
+import { Button, PageState, type IconGlyph } from '../../ui';
+import { SearchGlyph } from '../../ui/icon/glyphs';
 import styles from './admin.module.css';
+import { RecordList } from './RecordList';
 
 type PagedQuery<Item> = {
 	isPending: boolean;
@@ -16,12 +18,14 @@ type PagedQuery<Item> = {
 
 type PagedListProps<Item> = {
 	label: string;
+	columns: string;
 	query: PagedQuery<Item>;
 	empty: string;
+	mark?: IconGlyph;
 	children: (item: Item) => ReactNode;
 };
 
-export function PagedList<Item>({ label, query, empty, children }: PagedListProps<Item>) {
+export function PagedList<Item>({ label, columns, query, empty, mark = SearchGlyph, children }: PagedListProps<Item>) {
 	const { t } = useTranslation();
 	const items = query.data?.pages.flatMap((page) => page.items);
 	return (
@@ -30,12 +34,15 @@ export function PagedList<Item>({ label, query, empty, children }: PagedListProp
 			isError={query.isError}
 			data={items}
 			empty={items?.length === 0}
-			emptyState={<EmptyState message={empty} />}
+			failure="page"
+			emptyState={<PageState mark={mark} message={empty} />}
 			onRetry={() => void query.refetch()}
 		>
 			{(shown) => (
 				<>
-					<List label={label}>{shown.map(children)}</List>
+					<RecordList label={label} columns={columns}>
+						{shown.map(children)}
+					</RecordList>
 					{query.hasNextPage ? (
 						<div className={styles.more}>
 							<Button pending={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>

@@ -1,5 +1,5 @@
 import type { Id } from '../shared/shared.type';
-import type { TrackDto } from '../tracks/tracks.type';
+import type { CoverSong, TrackDto } from '../tracks/tracks.type';
 
 export type ArtistDto = {
 	id: Id<'artist'>;
@@ -8,6 +8,7 @@ export type ArtistDto = {
 
 export type ListedArtistDto = ArtistDto & {
 	initial: string;
+	coverSong: CoverSong | null;
 };
 
 export type ListArtistsResult = {

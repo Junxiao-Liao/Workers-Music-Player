@@ -317,7 +317,7 @@ test('unreachable lyrics leave playback alone and can be retried', async ({ page
 	await playFromSongs(page, stamp, song!);
 	await expect.poll(() => cardOf(page)).toEqual({ title: song!.title, artist: 'Steady Artist' });
 	await openLyrics(page);
-	await expect(playerOf(page).getByRole('alert')).toContainText("Couldn't load lyrics.");
+	await expect(playerOf(page).getByRole('alert')).toContainText("Couldn't load lyrics");
 	const retry = playerOf(page).getByRole('button', { name: 'Retry' });
 	await expect(retry).toBeVisible();
 	await expect(audioOf(page)).toHaveJSProperty('paused', false);

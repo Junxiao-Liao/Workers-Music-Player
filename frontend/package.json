@@ -21,7 +21,6 @@
 		"@tanstack/react-virtual": "3.15.6",
 		"hash-wasm": "4.13.0",
 		"hono": "4.13.20",
-		"i18next": "27.2.2",
 		"idb-keyval": "6.3.0",
 		"libopus-wasm": "0.5.2",
 		"lucide-react": "1.98.0",
@@ -29,7 +28,6 @@
 		"music-metadata": "12.8.1",
 		"react": "19.2.7",
 		"react-dom": "19.2.7",
-		"react-i18next": "18.0.2",
 		"react-router": "8.5.1",
 		"zustand": "5.1.0"
 	},

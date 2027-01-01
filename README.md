@@ -2,7 +2,7 @@
 
 A private music library for you and the people you choose. Upload songs once, then play them from any browser, on your own Cloudflare account.
 
-![The Songs screen, with a library called Family and the player bar along the bottom](docs/public/songs.webp)
+![The Home screen: a half-finished song, recently added albums and playlists, with the player bar along the bottom](docs/public/home.webp)
 
 - **Share a library.** Decide who can listen and who can edit.
 - **Follow the lyrics.** Large lines move with the song; choose one to jump there.

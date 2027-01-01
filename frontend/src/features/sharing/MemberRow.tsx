@@ -1,14 +1,16 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useState, type ReactNode } from 'react';
 import { libraryRoles, type LibraryRole } from '../../domain/permissions';
 import { roleLabel } from '../../domain/role-label';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useMemberMutation, type LibraryMember, type MemberChange } from '../../queries/members';
 import { Avatar, Button, ConfirmDialog, ListRow, Menu, showToast, useUndoToast } from '../../ui';
 import { ChevronDownGlyph } from '../../ui/icon/glyphs';
 import { memberErrorKey } from './member-error';
+import styles from './sharing.module.css';
 
 type MemberRowProps = {
 	title?: string;
+	start?: ReactNode;
 	member: Pick<LibraryMember, 'userId' | 'username' | 'role'>;
 	libraryId: string;
 	libraryName: string;
@@ -20,7 +22,7 @@ type MemberRowProps = {
 
 type OwnChange = Exclude<MemberChange, { kind: 'add' }>;
 
-export function MemberRow({ member, title = member.username, libraryId, libraryName, locked, own, losesControl, onControlLost }: MemberRowProps) {
+export function MemberRow({ member, title = member.username, start, libraryId, libraryName, locked, own, losesControl, onControlLost }: MemberRowProps) {
 	const { t } = useTranslation();
 	const undoable = useUndoToast();
 	const change = useMemberMutation(libraryId);
@@ -59,11 +61,11 @@ export function MemberRow({ member, title = member.username, libraryId, libraryN
 	return (
 		<>
 			<ListRow
-				start={<Avatar name={title} />}
+				start={start ?? <Avatar name={title} size={36} />}
 				title={title}
 				end={
 					locked ? (
-						roleLabel(t, shownRole)
+						<span className={styles.locked}>{roleLabel(t, shownRole)}</span>
 					) : (
 						<Menu
 							trigger={

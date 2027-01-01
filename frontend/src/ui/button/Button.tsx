@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Button as BaseButton } from '@base-ui/react/button';
 import { Link, type LinkProps } from 'react-router';
 import { cx } from '../lib/cx';
 import { Icon, type IconGlyph } from '../icon/Icon';
+import { PressButton } from './PressButton';
 import styles from './button.module.css';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid';
@@ -12,7 +12,6 @@ type ButtonLook = {
 	size?: 'small' | 'medium';
 	wide?: boolean;
 	icon?: IconGlyph | undefined;
-	iconFilled?: boolean;
 	iconEnd?: IconGlyph | undefined;
 };
 
@@ -27,38 +26,42 @@ function lookClass({ variant = 'secondary', size = 'medium', wide = false }: But
 	return cx(styles.button, styles[variant], size === 'small' && styles.small, wide && styles.wide);
 }
 
-type ContentProps = Pick<ButtonLook, 'icon' | 'iconFilled' | 'iconEnd'> & { children: ReactNode };
+type ContentProps = Pick<ButtonLook, 'icon' | 'iconEnd'> & { children: ReactNode };
 
-function Content({ icon, iconFilled = false, iconEnd, children }: ContentProps) {
+function Content({ icon, iconEnd, children }: ContentProps) {
 	return (
 		<>
-			{icon ? <Icon glyph={icon} size={16} filled={iconFilled} /> : null}
+			{icon ? <Icon glyph={icon} size={18} /> : null}
 			{children}
 			{iconEnd ? <Icon glyph={iconEnd} size={16} /> : null}
 		</>
 	);
 }
 
-export function Button({ variant, size, wide, icon, iconFilled, iconEnd, pending = false, disabled, children, ...props }: ButtonProps) {
+export function Button({ variant, size, wide, icon, iconEnd, pending = false, disabled, children, ...props }: ButtonProps) {
 	return (
-		<BaseButton
+		<PressButton
 			{...props}
 			className={lookClass({ variant, size, wide })}
-			disabled={Boolean(disabled) || pending}
-			focusableWhenDisabled={pending}
+			disabled={disabled}
+			pending={pending}
 			aria-busy={pending || undefined}
 			data-pending={pending ? '' : undefined}
 		>
-			<Content icon={icon} iconFilled={iconFilled} iconEnd={iconEnd}>{children}</Content>
+			<Content icon={icon} iconEnd={iconEnd}>
+				{children}
+			</Content>
 			{pending ? <span className={styles.spinner} /> : null}
-		</BaseButton>
+		</PressButton>
 	);
 }
 
-export function ButtonLink({ variant, size, wide, icon, iconFilled, iconEnd, children, ...props }: ButtonLinkProps) {
+export function ButtonLink({ variant, size, wide, icon, iconEnd, children, ...props }: ButtonLinkProps) {
 	return (
 		<Link {...props} className={lookClass({ variant, size, wide })}>
-			<Content icon={icon} iconFilled={iconFilled} iconEnd={iconEnd}>{children}</Content>
+			<Content icon={icon} iconEnd={iconEnd}>
+				{children}
+			</Content>
 		</Link>
 	);
 }

@@ -16,7 +16,7 @@
 
 .name {
 	margin: 0;
-	font-size: var(--ui-text-xl);
+	font-size: var(--ui-text-2xl);
 	font-weight: 600;
 	line-height: 1.2;
 }

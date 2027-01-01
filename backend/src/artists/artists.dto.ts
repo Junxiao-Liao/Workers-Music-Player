@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { initialOf } from '../shared/sort-key';
+import type { CoverSong } from '../tracks/tracks.type';
 import type { artists } from './artists.orm';
 import type { ArtistAggregateDto, ArtistDto, ListedArtistDto } from './artists.type';
 
@@ -26,8 +27,8 @@ export function toArtistDto(row: typeof artists.$inferSelect): ArtistDto {
 	};
 }
 
-export function toListedArtistDto(row: typeof artists.$inferSelect): ListedArtistDto {
-	return { ...toArtistDto(row), initial: initialOf(row.sortKey) };
+export function toListedArtistDto(row: typeof artists.$inferSelect, coverSong: CoverSong | null): ListedArtistDto {
+	return { ...toArtistDto(row), initial: initialOf(row.sortKey), coverSong };
 }
 
 export function toArtistAggregateDto(

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { isApiError } from '../../api/client';
 import { BackButton } from '../../components/navigation/BackButton';
 import { errorKeyOf } from '../../domain/error-key';
 import { isStrongPassword } from '../../domain/password';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useChangePasswordMutation } from '../../queries/auth';
 import { useSessionQuery } from '../../queries/session';
 import page from '../../styles/page.module.css';
@@ -80,9 +80,11 @@ export function ChangePasswordPage() {
 					autoComplete="new-password"
 					error={left.has('confirmation') && confirmation && mismatched ? t('change_password_error_mismatch') : null}
 				/>
-				<Button type="submit" variant="primary" disabled={!complete} pending={save.isPending}>
-					{t('change_password_save')}
-				</Button>
+				<div className={styles.save}>
+					<Button type="submit" variant="primary" disabled={!complete} pending={save.isPending}>
+						{t('change_password_save')}
+					</Button>
+				</div>
 			</form>
 		</div>
 	);

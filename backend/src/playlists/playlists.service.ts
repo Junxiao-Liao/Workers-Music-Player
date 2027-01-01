@@ -16,7 +16,6 @@ import {
 } from './playlists.dto';
 import {
 	createPlaylistsRepository,
-	type PlaylistAggregate,
 	type PlaylistsRepository
 } from './playlists.repository';
 import { indexAmongShown } from './playlist-places';
@@ -105,10 +104,6 @@ export type PlaylistsServiceDependencies = {
 export function createPlaylistsService(deps: PlaylistsServiceDependencies): PlaylistsService {
 	const now = deps.now ?? (() => new Date());
 
-	function dto(agg: PlaylistAggregate): PlaylistDto {
-		return toPlaylistDto(agg.row, agg.trackCount, agg.totalDurationMs);
-	}
-
 	async function ensurePlaylist(tenantId: Id<'tenant'>, playlistId: Id<'playlist'>) {
 		const existing = await deps.playlistsRepository.findPlaylist({ tenantId, playlistId });
 		if (!existing) {
@@ -152,13 +147,13 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 				q: input.query.q || undefined
 			});
 			return {
-				items: result.items.map(dto)
+				items: result.items.map(toPlaylistDto)
 			};
 		},
 
 		getPlaylist: async (input) => {
 			const existing = await ensurePlaylist(input.tenantId, input.playlistId);
-			return dto(existing);
+			return toPlaylistDto(existing);
 		},
 
 		createPlaylist: async (input) => {
@@ -172,7 +167,7 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 				description: input.input.description ?? null,
 				now: now()
 			});
-			return dto(agg);
+			return toPlaylistDto(agg);
 		},
 
 		updatePlaylist: async (input) => {
@@ -189,7 +184,7 @@ export function createPlaylistsService(deps: PlaylistsServiceDependencies): Play
 			if (!updated) {
 				throw apiError(404, 'playlist_not_found', 'Playlist not found.');
 			}
-			return dto(updated);
+			return toPlaylistDto(updated);
 		},
 
 		deletePlaylist: async (input) => {

@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
+import { useTranslation } from '../i18n/useTranslation';
 import { Icon } from '../ui';
 import { navItems, sectionOf } from './navigation';
 

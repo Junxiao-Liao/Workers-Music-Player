@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerUiStore } from '../../stores/ui/player-ui';
 import styles from './queue.module.css';
 import { QueueView } from './QueueView';
@@ -10,7 +10,7 @@ export function QueuePanel() {
 	if (!open) return null;
 	return (
 		<aside aria-label={t('queue_title')} className={styles.panel}>
-			<QueueView onClose={() => setOpen(false)} />
+			<QueueView look="panel" onClose={() => setOpen(false)} />
 		</aside>
 	);
 }

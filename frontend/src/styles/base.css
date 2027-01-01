@@ -3,14 +3,6 @@
 	--rl-safe-right: env(safe-area-inset-right, 0px);
 	--rl-safe-bottom: env(safe-area-inset-bottom, 0px);
 	--rl-safe-left: env(safe-area-inset-left, 0px);
-	--rl-accent: var(--ui-accent);
-	--rl-accent-contrast: var(--ui-on-accent);
-	--rl-font-mono: var(--ui-font-mono);
-	--rl-sidebar-width: 232px;
-	--rl-surface-nav: var(--ui-panel);
-	--rl-surface-elevated: var(--ui-raised);
-	--rl-hairline: var(--ui-line);
-	--rl-hairline-strong: var(--ui-line);
 }
 
 *,
@@ -22,16 +14,16 @@
 html {
 	background: var(--ui-page);
 	-webkit-text-size-adjust: 100%;
-	scrollbar-color: var(--ui-line-control) transparent;
+	scrollbar-color: var(--ui-groove) transparent;
 }
 
 body {
 	margin: 0;
 	background: var(--ui-page);
 	color: var(--ui-text);
-	font: 400 var(--ui-text-md) / 1.5 var(--ui-font-sans);
+	font: 400 var(--ui-text-md) / 1.4 var(--ui-font-sans);
+	font-variant-numeric: tabular-nums lining-nums;
 	-webkit-font-smoothing: antialiased;
-	text-rendering: optimizeLegibility;
 }
 
 #root {
@@ -39,11 +31,6 @@ body {
 }
 
 ::selection {
-	background: var(--ui-accent);
-	color: var(--ui-on-accent);
-}
-
-.rl-numeric {
-	font-family: var(--ui-font-mono);
-	font-variant-numeric: tabular-nums;
+	background: var(--ui-prime);
+	color: var(--ui-on-prime);
 }

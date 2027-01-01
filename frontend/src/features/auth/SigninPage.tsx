@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { isApiError } from '../../api/client';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useDemoSigninMutation, useSigninMutation } from '../../queries/auth';
 import { useSessionQuery } from '../../queries/session';
-import { Button, ErrorLine, TextField } from '../../ui';
+import page from '../../styles/page.module.css';
+import { Artwork, Button, ErrorLine, TextField } from '../../ui';
 import styles from './signin.module.css';
 
 const errorKeys: Record<string, string> = {
@@ -49,27 +50,32 @@ export function SigninPage() {
 
 	return (
 		<main className={styles.screen}>
-			<form noValidate className={styles.form} onSubmit={submit}>
-				<h1 className={styles.title}>{t('signin_title')}</h1>
-				{error ? <ErrorLine message={t(errorKeyOf(error))} /> : null}
-				<TextField
-					label={t('auth_username')}
-					value={username}
-					onValueChange={setUsername}
-					autoComplete="username"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellCheck={false}
-					autoFocus
-				/>
-				<TextField label={t('auth_password')} type="password" value={password} onValueChange={setPassword} autoComplete="current-password" />
-				<Button type="submit" variant="primary" wide pending={signin.isPending} disabled={demo.isPending || !username.trim() || !password}>
-					{t('signin_submit')}
-				</Button>
-				<Button wide pending={demo.isPending} disabled={signin.isPending} onClick={listen}>
-					{t('signin_demo_button')}
-				</Button>
-			</form>
+			<div className={styles.stage}>
+				<div className={styles.sleeve}>
+					<Artwork name={t('signin_title')} size="fill" />
+				</div>
+				<form noValidate className={styles.form} onSubmit={submit}>
+					<h1 className={page.hidden}>{t('signin_title')}</h1>
+					{error ? <ErrorLine message={t(errorKeyOf(error))} /> : null}
+					<TextField
+						label={t('auth_username')}
+						value={username}
+						onValueChange={setUsername}
+						autoComplete="username"
+						autoCapitalize="none"
+						autoCorrect="off"
+						spellCheck={false}
+						autoFocus
+					/>
+					<TextField label={t('auth_password')} type="password" value={password} onValueChange={setPassword} autoComplete="current-password" />
+					<Button type="submit" variant="primary" wide pending={signin.isPending} disabled={demo.isPending || !username.trim() || !password}>
+						{t('signin_submit')}
+					</Button>
+					<Button wide pending={demo.isPending} disabled={signin.isPending} onClick={listen}>
+						{t('signin_demo_button')}
+					</Button>
+				</form>
+			</div>
 		</main>
 	);
 }

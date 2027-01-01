@@ -41,7 +41,7 @@ test('invalid credentials are rejected and demo listening is viewer-only', async
 	await expect(page.getByRole('heading', { name: 'Songs' })).toBeAttached();
 	await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(0);
 	await page.goto('/upload');
-	await expect(page.getByText("You can't add songs to this library.")).toBeVisible();
+	await expect(page.getByText("You can't add songs to this library")).toBeVisible();
 });
 
 test('members can sign out and are returned to sign-in', async ({ page }) => {

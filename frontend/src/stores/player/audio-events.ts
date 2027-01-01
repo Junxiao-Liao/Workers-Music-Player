@@ -130,7 +130,7 @@ export function createAudioAttachment({ getState, setState }: PlayerAccess, { en
 		}, flushIntervalMs);
 
 		installActions();
-		engine.loadCurrent(false);
+		engine.restoreCurrent();
 
 		return () => {
 			releases.forEach((release) => release());

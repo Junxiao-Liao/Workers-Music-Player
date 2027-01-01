@@ -32,6 +32,7 @@ test('storage shows what is used, by which library, and the largest songs', asyn
 	await expect(songRow(page, 'Libraries', library.name)).toContainText('6.4 MB');
 	const largest = songRow(page, 'Largest songs', song.title);
 	await expect(largest).toContainText(`Heavy Artist · ${library.name}`);
+	await expect(largest.locator('[data-sleeve]')).toHaveAttribute('data-sleeve', 'E2E Album');
 
 	await largest.getByRole('button', { name: 'Delete for good' }).click();
 	const confirm = page.getByRole('alertdialog');
@@ -58,6 +59,7 @@ test('trashed songs are restored or deleted for good, and activity records it', 
 	await page.goto('/admin/storage');
 	await page.getByRole('tab', { name: /^Trash/ }).click();
 	await expect(songRow(page, 'Trash', kept.title)).toContainText('30 days left');
+	await expect(songRow(page, 'Trash', kept.title).locator('[data-sleeve]')).toHaveAttribute('data-sleeve', 'E2E Album');
 	await songRow(page, 'Trash', kept.title).getByRole('button', { name: 'Restore' }).click();
 	await expect(page.getByText(`“${kept.title}” is back in ${library.name}.`)).toBeVisible();
 	await expect(songRow(page, 'Trash', kept.title)).toHaveCount(0);

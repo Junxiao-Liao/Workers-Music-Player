@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useAdminLibrariesQuery } from '../../../queries/admin-libraries';
-import { Button, SearchField } from '../../../ui';
-import { AddGlyph } from '../../../ui/icon/glyphs';
+import { AdminTools } from '../AdminTools';
 import { PagedList } from '../PagedList';
-import styles from '../admin.module.css';
 import { CreateLibraryDialog } from './CreateLibraryDialog';
 import { LibraryRow } from './LibraryRow';
 
@@ -17,15 +15,8 @@ export function LibrariesPage() {
 	const query = useAdminLibrariesQuery(q);
 	return (
 		<>
-			<div className={styles.toolbar}>
-				<div className={styles.search}>
-					<SearchField label={t('admin_libraries_search')} value={filter} onValueChange={setFilter} />
-				</div>
-				<Button icon={AddGlyph} onClick={() => setCreating(true)}>
-					{t('admin_create_tenant')}
-				</Button>
-			</div>
-			<PagedList label={t('admin_tenants')} query={query} empty={t(q ? 'ui_no_matches' : 'admin_libraries_empty')}>
+			<AdminTools searchLabel={t('admin_libraries_search')} search={filter} onSearchChange={setFilter} addLabel={t('admin_create_tenant')} onAdd={() => setCreating(true)} />
+			<PagedList label={t('admin_tenants')} columns="40px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 36px" query={query} empty={t(q ? 'ui_no_matches' : 'admin_libraries_empty')}>
 				{(library) => <LibraryRow key={library.id} library={library} />}
 			</PagedList>
 			{creating ? <CreateLibraryDialog onClose={() => setCreating(false)} /> : null}

@@ -1,7 +1,7 @@
 import { Select as Base } from '@base-ui/react/select';
 import { cx } from '../lib/cx';
 import { Icon } from '../icon/Icon';
-import { CheckGlyph, ChevronDownGlyph } from '../icon/glyphs';
+import { CheckGlyph, SwitchGlyph } from '../icon/glyphs';
 import field from '../field/field.module.css';
 import popup from '../lib/popup.module.css';
 import styles from './select.module.css';
@@ -42,7 +42,7 @@ export function Select<Value extends string>({
 				<Base.Trigger className={cx(field.control, styles.trigger, quiet && styles.quiet)}>
 					<Base.Value className={styles.value} />
 					<Base.Icon className={styles.icon}>
-						<Icon glyph={ChevronDownGlyph} size={16} />
+						<Icon glyph={SwitchGlyph} size={16} />
 					</Base.Icon>
 				</Base.Trigger>
 			</div>

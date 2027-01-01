@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { uploadsHere, useUploadStore } from '../features/upload/upload-store';
 import { isAdding } from '../features/upload/upload.type';
+import { useTranslation } from '../i18n/useTranslation';
 import { Icon } from '../ui';
 import { UploadGlyph } from '../ui/icon/glyphs';
 import styles from './shell.module.css';
@@ -14,7 +14,7 @@ export function AddingStatus({ compact = false }: { compact?: boolean }) {
 	const label = t('upload_remaining', { count });
 	return (
 		<Link to="/upload" className={styles.adding} aria-label={label}>
-			<Icon glyph={UploadGlyph} size={16} />
+			<Icon glyph={UploadGlyph} size={20} />
 			<span>{compact ? count : label}</span>
 		</Link>
 	);

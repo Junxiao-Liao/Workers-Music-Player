@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next';
 import { useActiveLibrary } from '../../hooks/useActiveLibrary';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Dialog } from '../../ui';
 import { AddMember } from './AddMember';
 import { Members } from './Members';

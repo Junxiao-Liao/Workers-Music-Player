@@ -69,7 +69,7 @@ export function toQueueItemDto(input: QueueItemWithTrack, position: number): Que
 	};
 }
 
-export function buildQueueState(rows: QueueItemWithTrack[]): QueueStateDto {
+export function buildQueueState(rows: QueueItemWithTrack[], currentPositionMs: number): QueueStateDto {
 	const items = rows.map((r, i) => toQueueItemDto(r, i + 1));
 	const currentItem = items.find((i) => i.isCurrent);
 	let latestUpdated: Iso8601 | null = null;
@@ -81,6 +81,7 @@ export function buildQueueState(rows: QueueItemWithTrack[]): QueueStateDto {
 	return {
 		items,
 		currentItemId: currentItem?.id ?? null,
+		currentPositionMs,
 		updatedAt: latestUpdated
 	};
 }

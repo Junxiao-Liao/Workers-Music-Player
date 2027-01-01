@@ -1,10 +1,11 @@
-import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { QueryState } from '../../../components/QueryState';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useStorageQuery } from '../../../queries/admin-storage';
 import { Tabs, type TabOption } from '../../../ui';
 import { ActivityList } from './ActivityList';
 import { SpaceBreakdown } from './SpaceBreakdown';
+import { StorageSkeleton } from './StorageSkeleton';
 import styles from './storage.module.css';
 import { TrashList } from './TrashList';
 import { UsageMeter } from './UsageMeter';
@@ -20,7 +21,7 @@ export function StoragePage() {
 	const query = useStorageQuery();
 	return (
 		<div className={styles.storage}>
-			<QueryState {...query} onRetry={() => void query.refetch()}>
+			<QueryState {...query} loading={<StorageSkeleton />} failure="page" onRetry={() => void query.refetch()}>
 				{(summary) => {
 					const tabs: readonly TabOption<View>[] = [
 						{ value: 'space', label: t('storage_space'), content: <SpaceBreakdown summary={summary} /> },

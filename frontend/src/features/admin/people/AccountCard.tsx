@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { Button, showToast } from '../../../ui';
 import { CheckGlyph, CopyGlyph } from '../../../ui/icon/glyphs';
 import styles from './account-card.module.css';

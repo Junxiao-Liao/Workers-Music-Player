@@ -1,16 +1,15 @@
-import { useTranslation } from 'react-i18next';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { chunk } from '../chunk-recovery';
-import { Deferred } from '../components/Deferred';
 import { PlayerAudio } from '../components/player/PlayerAudio';
 import { SongDialogHost } from '../features/songs/SongDialogHost';
 import { useActiveLibrary } from '../hooks/useActiveLibrary';
 import { useDesktop } from '../hooks/useDesktop';
 import { useEdgeSwipeBack } from '../hooks/useEdgeSwipeBack';
+import { useTranslation } from '../i18n/useTranslation';
 import { useServerQueueBootstrap } from '../queries/queue';
 import { usePlayerStore } from '../stores/player/player-store';
 import { usePlayerUiStore } from '../stores/ui/player-ui';
-import { showToast, UiProvider } from '../ui';
+import { Deferred, showToast, UiProvider } from '../ui';
 import { AddingStatus } from './AddingStatus';
 import { AccountMenu } from './AccountMenu';
 import { LibraryHeader } from './LibraryHeader';
@@ -64,6 +63,7 @@ export function AppShell() {
 					<Page />
 				</main>
 				{!desktop && id ? <NavLinks className={styles.bottomNav} linkClassName={styles.bottomLink} /> : null}
+				{loaded ? <div aria-hidden className={styles.playerPlace} /> : null}
 			</div>
 			{loaded || panelOpen ? (
 				<Deferred

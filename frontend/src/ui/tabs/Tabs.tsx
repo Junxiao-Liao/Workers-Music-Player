@@ -16,19 +16,19 @@ type TabsProps<Value extends string> = {
 	tabs: readonly TabOption<Value>[];
 	size?: 'medium' | 'heading';
 	end?: ReactNode;
+	sticky?: boolean;
 };
 
-export function Tabs<Value extends string>({ label, value, onValueChange, tabs, size = 'medium', end }: TabsProps<Value>) {
+export function Tabs<Value extends string>({ label, value, onValueChange, tabs, size = 'medium', end, sticky = false }: TabsProps<Value>) {
 	return (
 		<Base.Root value={value} onValueChange={(next: Value) => onValueChange(next)}>
-			<div className={cx(styles.bar, size === 'heading' && styles.heading)}>
+			<div className={cx(styles.bar, size === 'heading' && styles.heading, sticky && styles.sticky)}>
 				<Base.List className={styles.list} aria-label={label}>
 					{tabs.map((tab) => (
 						<Base.Tab key={tab.value} value={tab.value} className={styles.tab}>
 							{tab.label}
 						</Base.Tab>
 					))}
-					<Base.Indicator className={styles.indicator} />
 				</Base.List>
 				{end}
 			</div>

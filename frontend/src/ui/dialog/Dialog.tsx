@@ -1,6 +1,6 @@
 import { useRef, type FormEvent, type ReactNode } from 'react';
 import { Drawer } from '@base-ui/react/drawer';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { IconButton } from '../button/IconButton';
 import { CloseGlyph } from '../icon/glyphs';
 import { cx } from '../lib/cx';

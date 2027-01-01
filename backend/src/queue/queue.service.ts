@@ -51,7 +51,9 @@ export function createQueueService(deps: QueueServiceDependencies): QueueService
 
 	async function loadState(input: ScopedInput): Promise<QueueStateDto> {
 		const rows = await deps.queueRepository.listItemsWithTracks(input);
-		return buildQueueState(rows);
+		const current = rows.find(({ row }) => row.isCurrent);
+		const position = current ? await deps.queueRepository.findResumePosition({ ...input, trackId: current.track.id as Id<'track'> }) : 0;
+		return buildQueueState(rows, position);
 	}
 
 	async function renumberDense(input: ScopedInput, stamp: Date) {

@@ -3,6 +3,8 @@ import type { Db } from '../db';
 import { positionSource } from '../db/positions';
 import { collectInBatches, runInBatches } from '../db/batch';
 import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
+import { playbackHistory } from '../playback/playback.orm';
+import { isResumable } from '../playback/resumable';
 import type { Id } from '../shared/shared.type';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
@@ -77,6 +79,7 @@ export type SoftDeleteAllInput = {
 
 export type QueueRepository = {
 	listItemsWithTracks(input: ListItemsInput): Promise<QueueItemWithTrack[]>;
+	findResumePosition(input: ListItemsInput & { trackId: Id<'track'> }): Promise<number>;
 	findItem(input: FindItemInput): Promise<QueueItemRow | null>;
 	findTrackStatuses(trackIds: readonly Id<'track'>[], tenantId: Id<'tenant'>): Promise<Map<string, TrackStatus>>;
 	insertManyItems(input: InsertManyInput): Promise<void>;
@@ -112,6 +115,23 @@ export function createQueueRepository(db: Db): QueueRepository {
 			}));
 			const artistMap = await loadArtistsByTrackIds(db, result.map((item) => item.track.id));
 			return result.map((item) => ({ ...item, artists: artistMap.get(item.track.id) ?? [] }));
+		},
+
+		findResumePosition: async ({ userId, tenantId, trackId }) => {
+			const rows = await db
+				.select({ positionMs: playbackHistory.lastPositionMs })
+				.from(playbackHistory)
+				.innerJoin(tracks, eq(tracks.id, playbackHistory.trackId))
+				.where(
+					and(
+						eq(playbackHistory.userId, userId),
+						eq(playbackHistory.tenantId, tenantId),
+						eq(playbackHistory.trackId, trackId),
+						isResumable
+					)
+				)
+				.limit(1);
+			return rows[0]?.positionMs ?? 0;
 		},
 
 		findItem: async (input) => {

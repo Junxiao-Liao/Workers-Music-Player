@@ -157,7 +157,8 @@ test('long title lists follow the alphabet in both scripts and jump by letter', 
 	const rail = page.getByRole('navigation', { name: 'Jump to letter' });
 	const song = (word: string) => page.getByRole('row').filter({ hasText: `${word} Stream ${stamp}` }).first();
 	await page.goto('/library?sort=title:asc');
-	await page.getByLabel('Search songs').fill(`Stream ${stamp}`);
+	await page.getByRole('button', { name: 'Search songs' }).click();
+	await page.getByRole('searchbox', { name: 'Search songs' }).fill(`Stream ${stamp}`);
 	await expect(page.getByText('101 songs', { exact: true })).toBeVisible({ timeout: 20_000 });
 	await expect(rail.getByRole('button')).toHaveText(['#', 'A', 'M', 'W', 'Z']);
 	await rail.getByRole('button', { name: 'W' }).click();
@@ -168,12 +169,14 @@ test('long title lists follow the alphabet in both scripts and jump by letter', 
 	expect(Math.min(target!.width, target!.height)).toBeGreaterThanOrEqual(24);
 
 	await page.goto('/library?sort=createdAt:desc');
-	await page.getByLabel('Search songs').fill(`Stream ${stamp}`);
+	await page.getByRole('button', { name: 'Search songs' }).click();
+	await page.getByRole('searchbox', { name: 'Search songs' }).fill(`Stream ${stamp}`);
 	await expect(page.getByText('101 songs', { exact: true })).toBeVisible({ timeout: 20_000 });
 	await expect(rail).toHaveCount(0);
 
 	await page.goto('/artists');
-	await page.getByLabel('Search artists').fill(`Stream ${stamp}`);
+	await page.getByRole('button', { name: 'Search artists' }).click();
+	await page.getByRole('searchbox', { name: 'Search artists' }).fill(`Stream ${stamp}`);
 	await rail.getByRole('button', { name: 'Z', exact: true }).click();
 	await expect(page.getByRole('link', { name: `Zulu Stream ${stamp}` })).toBeInViewport();
 });

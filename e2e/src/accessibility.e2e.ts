@@ -23,13 +23,13 @@ test.beforeAll(async () => {
 	const api = await createApiSession('admin');
 	const stamp = Date.now();
 	const tracks = await uploadTracks(api, [
-		{ title: `Accessible One ${stamp}`, artist: '王菲', album: '寓言', seconds: 40, lyricsLrc: '[00:00.00]first line\n[00:20.00]second line' },
-		{ title: `Accessible Two ${stamp}`, artist: 'Accessible Artist', seconds: 40 }
+		{ title: `Accessible Two ${stamp}`, artist: 'Accessible Artist', seconds: 40 },
+		{ title: `Accessible One ${stamp}`, artist: '王菲', album: '寓言', seconds: 40, lyricsLrc: '[00:00.00]first line\n[00:20.00]second line' }
 	]);
 	const playlist = await api.post(apiUrl('/api/playlists'), { data: { name: `Accessible Playlist ${stamp}` } });
 	expect(playlist.status(), await playlist.text()).toBe(201);
 	const progress = await api.post(apiUrl('/api/playback-events'), {
-		data: { events: [{ trackId: tracks[1]!.id, playlistId: null, startedAt: new Date().toISOString(), positionMs: 12_000, event: 'progress' }] }
+		data: { events: [{ trackId: tracks[0]!.id, playlistId: null, startedAt: new Date().toISOString(), positionMs: 12_000, event: 'progress' }] }
 	});
 	expect(progress.status(), await progress.text()).toBe(204);
 	await api.dispose();
@@ -46,7 +46,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
 			await expectAccessible(page, 'Home');
 
 			await page.goto('/library');
-			await page.getByLabel('Search songs').fill('Accessible One');
+			if (device === 'phone') await page.getByRole('button', { name: 'Search songs' }).click();
+			await page.getByRole('searchbox', { name: 'Search songs' }).fill('Accessible');
 			await page.getByRole('row').getByRole('button', { name: /Accessible One/ }).first().click();
 			const playerBar = page.getByRole('region', { name: 'Player' });
 			await expect(playerBar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();

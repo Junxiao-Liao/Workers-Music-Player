@@ -1,0 +1,36 @@
+.sleeves {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.sleeves > span {
+	width: 84px;
+	height: 84px;
+	border-radius: var(--ui-radius-sm);
+}
+
+.sleeves > .banded {
+	margin-right: -14px;
+	background: linear-gradient(var(--ui-blank-deep) 42%, var(--ui-blank) 42%);
+}
+
+.sleeves > .spined {
+	margin-left: -14px;
+	background: linear-gradient(90deg, var(--ui-blank) 70%, var(--ui-blank-deep) 70%);
+}
+
+.sleeves > .labelled {
+	position: relative;
+	width: 116px;
+	height: 116px;
+	background: var(--ui-blank-front);
+	box-shadow: 0 0 0 5px var(--ui-page);
+}
+
+.labelled::before {
+	content: '';
+	position: absolute;
+	inset: 8px 8px 50px;
+	background: var(--ui-blank-label);
+}

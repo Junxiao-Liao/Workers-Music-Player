@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { isStrongPassword, temporaryPassword } from '../../../domain/password';
 import type { LibraryRole } from '../../../domain/permissions';
 import { isValidUsername } from '../../../domain/username';
 import { useActiveLibrary } from '../../../hooks/useActiveLibrary';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { searchLibraries, type LibraryChoice } from '../../../queries/admin-libraries';
 import { useAddPersonMutation } from '../../../queries/admin-people';
 import { Button, Combobox, Dialog, ErrorLine, Select, TextField } from '../../../ui';

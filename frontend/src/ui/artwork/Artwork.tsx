@@ -1,30 +1,48 @@
 import { useState } from 'react';
-import { cx } from '../lib/cx';
 import styles from './artwork.module.css';
+import type { SleeveCut } from './sleeve/choose-design';
+import { Sleeve } from './sleeve/Sleeve';
 
-type ArtworkProps = {
+export type Cover = {
 	src?: string | null | undefined;
 	name: string;
-	alt?: string;
-	size?: number | 'fill';
+	artist?: string | null | undefined;
 };
 
-const initialOf = (name: string): string => (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '').toLocaleUpperCase();
+type ArtworkSize = number | 'fill';
 
-export function Artwork({ src, name, alt = '', size = 32 }: ArtworkProps) {
+type ArtworkProps = Cover & {
+	alt?: string;
+	size?: ArtworkSize;
+	cut?: SleeveCut | undefined;
+};
+
+const largestMini = 100;
+
+function MissingCover({ name, artist, size, cut }: Omit<Cover, 'src'> & { size: ArtworkSize; cut: SleeveCut | undefined }) {
+	if (cut) return <Sleeve title={name} artist={artist} cut={cut} />;
+	if (size !== 'fill') return <Sleeve title={name} artist={artist} cut={size <= largestMini ? 'mini' : 'full'} />;
+	return (
+		<>
+			<Sleeve title={name} artist={artist} cut="full" className={styles.whenLarge} />
+			<Sleeve title={name} artist={artist} cut="mini" className={styles.whenSmall} />
+		</>
+	);
+}
+
+export function Artwork({ src, name, artist, alt = '', size = 40, cut }: ArtworkProps) {
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
-	const width = size === 'fill' ? '100%' : size;
 	const image = src && src !== failedSrc ? src : null;
 	return (
 		<span
-			className={cx(styles.artwork, (size === 'fill' || size > 80) && styles.large)}
-			style={{ width }}
+			className={styles.artwork}
+			style={{ width: size === 'fill' ? '100%' : size }}
 			{...(!image && alt ? { role: 'img', 'aria-label': alt } : {})}
 		>
 			{image ? (
 				<img src={image} alt={alt} loading="lazy" decoding="async" className={styles.image} onError={() => setFailedSrc(image)} />
 			) : (
-				<span aria-hidden data-initial={initialOf(name)} className={styles.sleeve} />
+				<MissingCover name={name} artist={artist} size={size} cut={cut} />
 			)}
 		</span>
 	);

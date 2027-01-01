@@ -6,8 +6,7 @@
 .control {
 	display: flex;
 	align-items: center;
-	height: var(--ui-control-sm);
-	padding: 0 2px;
+	height: 20px;
 	touch-action: none;
 	cursor: pointer;
 	user-select: none;
@@ -17,26 +16,31 @@
 .track {
 	width: 100%;
 	height: 4px;
-	border-radius: 1px;
-	background: color-mix(in srgb, var(--ui-line-control) 70%, transparent);
+	border-radius: 2px;
+	background: var(--ui-groove);
 }
 
 .indicator {
-	border-radius: 1px;
-	background: var(--ui-slider-fill, var(--ui-accent-mark));
+	border-radius: 2px 0 0 2px;
+	background: var(--ui-text);
 }
 
 .thumb {
 	width: 4px;
-	height: 16px;
-	border-radius: 1px;
+	height: 14px;
+	border-radius: 1.5px;
 	background: var(--ui-text);
-	box-shadow: 0 0 0 2px var(--ui-slider-surface, var(--ui-page));
+	box-shadow: 0 0 0 2px var(--ui-plane, var(--ui-page));
+	transition: height var(--ui-fast) var(--ui-ease);
+}
+
+.thumb[data-dragging] {
+	height: 20px;
 }
 
 .thumb:has(:focus-visible) {
-	outline: 2px solid var(--ui-accent-mark);
-	outline-offset: 2px;
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 3px;
 }
 
 .root[data-disabled] {
@@ -45,4 +49,20 @@
 
 .root[data-disabled] .control {
 	cursor: default;
+}
+
+@media (hover: hover) {
+	.control:hover .thumb {
+		height: 18px;
+	}
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+	.control {
+		height: 32px;
+	}
+
+	.thumb {
+		height: 16px;
+	}
 }

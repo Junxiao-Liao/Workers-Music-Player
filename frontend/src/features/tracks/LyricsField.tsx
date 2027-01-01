@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next';
 import { readLyricsFile } from '../../domain/lyrics-file';
+import { useTranslation } from '../../i18n/useTranslation';
 import { FileButton, TextArea } from '../../ui';
 import styles from './song-form.module.css';
 
@@ -15,8 +15,10 @@ export function LyricsField({ value, onValueChange }: LyricsFieldProps) {
 	};
 	return (
 		<div className={styles.lyrics}>
-			<TextArea label={t('lyrics_title')} rows={8} spellCheck={false} value={value} onValueChange={onValueChange} />
-			<FileButton size="small" accept=".lrc,.txt,text/plain" label={t('lyrics_choose_file')} onFiles={([file]) => void read(file)} />
+			<TextArea label={t('lyrics_title')} rows={9} spellCheck={false} value={value} onValueChange={onValueChange} />
+			<div className={styles.lyricsFile}>
+				<FileButton size="small" variant="ghost" accept=".lrc,.txt,text/plain" label={t('lyrics_choose_file')} onFiles={([file]) => void read(file)} />
+			</div>
 		</div>
 	);
 }

@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { ScreenHeader } from '../../components/navigation/ScreenHeader';
+import { PageSection } from '../../components/PageSection';
 import { QueryState } from '../../components/QueryState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useSearchQuery } from '../../queries/search';
-import page from '../../styles/page.module.css';
-import { Artwork, EmptyState, List, ListRow, SearchField } from '../../ui';
-import { PageSection } from '../../components/PageSection';
-import { PlaylistRows } from '../playlists/PlaylistRows';
+import { PageState, phoneQuery, SearchField, useMediaQuery } from '../../ui';
+import { SearchGlyph } from '../../ui/icon/glyphs';
+import { ArtistGrid } from '../artists/ArtistGrid';
+import { PlaylistCards } from '../playlists/PlaylistCards';
 import { SongTable } from '../songs/SongTable';
+import { SearchStart } from './SearchStart';
+import styles from './search.module.css';
 
 export function SearchPage() {
 	const { t } = useTranslation();
+	const phone = useMediaQuery(phoneQuery);
 	const [params, setParams] = useSearchParams();
 	const [input, setInput] = useState(params.get('q') ?? '');
 	const q = useDebouncedValue(input.trim(), 250);
@@ -23,20 +28,21 @@ export function SearchPage() {
 	}, [q, setParams]);
 
 	return (
-		<div className={page.page}>
-			<div className={page.header}>
-				<h1 className={page.title}>{t('search_title')}</h1>
+		<div className={styles.page}>
+			<ScreenHeader title={t('search_title')} />
+			<div className={styles.field}>
+				<SearchField label={t('search_placeholder')} value={input} onValueChange={setInput} autoFocus={!phone} />
 			</div>
-			<SearchField label={t('search_placeholder')} value={input} onValueChange={setInput} autoFocus />
 			{q ? (
 				<QueryState
 					{...query}
 					empty={!found?.tracks.length && !found?.artists.length && !found?.playlists.length}
-					emptyState={<EmptyState message={t('search_empty', { q })} />}
+					failure="page"
+					emptyState={<PageState mark={SearchGlyph} message={t('search_empty', { q })} />}
 					onRetry={() => void query.refetch()}
 				>
 					{({ tracks, artists, playlists }) => (
-						<>
+						<div className={styles.results}>
 							{tracks.length > 0 ? (
 								<PageSection title={t('songs_title')}>
 									<SongTable songs={tracks} />
@@ -44,22 +50,20 @@ export function SearchPage() {
 							) : null}
 							{artists.length > 0 ? (
 								<PageSection title={t('artists_title')}>
-									<List label={t('artists_title')}>
-										{artists.map((artist) => (
-											<ListRow key={artist.id} start={<Artwork name={artist.name} size={40} />} title={artist.name} to={`/artists/${artist.id}`} />
-										))}
-									</List>
+									<ArtistGrid artists={artists} />
 								</PageSection>
 							) : null}
 							{playlists.length > 0 ? (
 								<PageSection title={t('playlists_title')}>
-									<PlaylistRows playlists={playlists} />
+									<PlaylistCards playlists={playlists} />
 								</PageSection>
 							) : null}
-						</>
+						</div>
 					)}
 				</QueryState>
-			) : null}
+			) : (
+				<SearchStart />
+			)}
 		</div>
 	);
 }

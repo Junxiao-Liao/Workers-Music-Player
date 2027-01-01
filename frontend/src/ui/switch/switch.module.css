@@ -3,9 +3,9 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--ui-space-4);
-	min-height: var(--ui-row);
+	min-height: 48px;
 	color: var(--ui-text);
-	font: 400 var(--ui-text-md) / 1.4 var(--ui-font-sans);
+	font: 400 var(--ui-text-row) / 1.4 var(--ui-font-sans);
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
 }
@@ -16,42 +16,38 @@
 }
 
 .track {
-	box-sizing: border-box;
 	display: inline-flex;
 	flex-shrink: 0;
 	align-items: center;
-	width: 38px;
-	height: 22px;
-	padding: 2px;
-	border: 1px solid var(--ui-line-control);
-	border-radius: var(--ui-radius-md);
-	background: var(--ui-page);
-	transition:
-		background-color var(--ui-fast) linear,
-		border-color var(--ui-fast) linear;
+	width: 42px;
+	height: 26px;
+	padding: 3px;
+	border: 0;
+	border-radius: 13px;
+	background: var(--ui-groove);
+	transition: background-color var(--ui-slow) var(--ui-ease);
 }
 
 .track:focus-visible {
-	outline: 2px solid var(--ui-accent-mark);
+	outline: 2px solid var(--ui-focus);
 	outline-offset: 2px;
 }
 
 .thumb {
-	width: 16px;
-	height: 16px;
-	border-radius: var(--ui-radius-sm);
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
 	background: var(--ui-muted);
 	transition:
-		transform var(--ui-fast) var(--ui-ease),
-		background-color var(--ui-fast) linear;
+		transform var(--ui-slow) var(--ui-ease),
+		background-color var(--ui-slow) var(--ui-ease);
 }
 
 .track[data-checked] {
-	border-color: var(--ui-text);
-	background: var(--ui-text);
+	background: var(--ui-prime);
 }
 
 .track[data-checked] .thumb {
-	background: var(--ui-page);
+	background: var(--ui-on-prime);
 	transform: translateX(16px);
 }

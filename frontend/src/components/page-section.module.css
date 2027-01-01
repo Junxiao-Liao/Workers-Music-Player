@@ -1,0 +1,14 @@
+.large {
+	margin: 0 0 18px;
+	font-size: var(--ui-text-2xl);
+	font-weight: 600;
+	line-height: 1.2;
+	letter-spacing: var(--ui-track-md);
+}
+
+@media (max-width: 639px) {
+	.large {
+		margin-bottom: var(--ui-space-4);
+		font-size: var(--ui-text-3xl);
+	}
+}

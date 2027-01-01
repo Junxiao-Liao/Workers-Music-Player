@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, createPath, Navigate, Outlet } from 'react-router';
 import { chunk, openingAfresh } from './chunk-recovery';
-import { AppErrorPage, NotFoundPage } from './features/placeholder/AppErrorPage';
+import { AppErrorPage, AppErrorScreen, NotFoundPage } from './features/placeholder/AppErrorPage';
 import { RequireAuth } from './layout/RequireAuth';
 
 const intendedPath = () => createPath(router.state.navigation.location ?? window.location);
@@ -18,7 +18,7 @@ function pageOf<Name extends string>(load: () => Promise<Record<Name, ComponentT
 export const router: ReturnType<typeof createBrowserRouter> = createBrowserRouter([
 	{
 		hydrateFallbackElement: <></>,
-		errorElement: <AppErrorPage />,
+		errorElement: <AppErrorScreen />,
 		children: [
 			{ path: 'design', lazy: pageOf(() => import('./features/design/DesignGallery'), 'DesignGallery') },
 			{ path: 'signin', lazy: page(() => import('./features/auth/SigninPage'), 'SigninPage') },

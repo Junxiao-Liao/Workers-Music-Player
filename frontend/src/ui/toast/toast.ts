@@ -1,29 +1,23 @@
-import { Toast } from '@base-ui/react/toast';
-
-export const toastManager = Toast.createToastManager();
+import { create } from 'zustand';
 
 type ToastAction = { label: string; onAction: () => void };
 
-type ToastOptions = {
-	action?: ToastAction;
-	tone?: 'plain' | 'error';
+export type ToastMessage = {
+	message: string;
+	tone: 'plain' | 'error';
+	action: ToastAction | undefined;
 };
 
-export function showToast(message: string, { action, tone = 'plain' }: ToastOptions = {}): string {
-	const id = toastManager.add({
-		title: message,
-		type: tone,
-		priority: tone === 'error' ? 'high' : 'low',
-		timeout: action ? 8000 : 4000,
-		...(action && {
-			actionProps: {
-				children: action.label,
-				onClick: () => {
-					toastManager.close(id);
-					action.onAction();
-				}
-			}
-		})
-	});
-	return id;
+type ToastOptions = Partial<Pick<ToastMessage, 'tone' | 'action'>>;
+
+export const useWaitingToasts = create<{ waiting: readonly ToastMessage[] }>()(() => ({ waiting: [] }));
+
+export function showToast(message: string, { action, tone = 'plain' }: ToastOptions = {}) {
+	useWaitingToasts.setState(({ waiting }) => ({ waiting: [...waiting, { message, tone, action }] }));
+}
+
+export function takeWaitingToasts(): readonly ToastMessage[] {
+	const { waiting } = useWaitingToasts.getState();
+	if (waiting.length > 0) useWaitingToasts.setState({ waiting: [] });
+	return waiting;
 }

@@ -1,12 +1,13 @@
-import { useTranslation } from 'react-i18next';
 import { PageSection } from '../../../components/PageSection';
 import { formatBytes } from '../../../domain/byte-size';
+import { useTranslation } from '../../../i18n/useTranslation';
 import type { StorageSummary } from '../../../queries/admin-storage';
-import { EmptyState, List, ListRow, Numeric } from '../../../ui';
+import { Artwork, EmptyState, List, ListRow, Numeric } from '../../../ui';
 import { LargeSongRow } from './LargeSongRow';
+import { SpaceShare } from './SpaceShare';
 import styles from './storage.module.css';
 
-export function SpaceBreakdown({ summary: { libraries, largestSongs, unassignedBytes } }: { summary: StorageSummary }) {
+export function SpaceBreakdown({ summary: { libraries, largestSongs, unassignedBytes, usedBytes } }: { summary: StorageSummary }) {
 	const { t } = useTranslation();
 	return (
 		<div className={styles.breakdown}>
@@ -15,9 +16,10 @@ export function SpaceBreakdown({ summary: { libraries, largestSongs, unassignedB
 					{libraries.map((library) => (
 						<ListRow
 							key={library.id}
+							start={<Artwork name={library.name} />}
 							title={library.name}
 							subtitle={[library.isDeleted ? t('storage_library_deleted') : null, t('songs_count', { count: library.songCount })].filter(Boolean).join(' · ')}
-							end={<Numeric>{formatBytes(library.usedBytes)}</Numeric>}
+							end={<SpaceShare bytes={library.usedBytes} of={usedBytes} />}
 						/>
 					))}
 					{unassignedBytes > 0 ? <ListRow title={t('storage_unused_files')} end={<Numeric>{formatBytes(unassignedBytes)}</Numeric>} /> : null}

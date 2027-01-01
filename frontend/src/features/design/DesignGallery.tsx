@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Artwork, Select, UiProvider, useThemeMode } from '../../ui';
 import { ButtonGallery, FieldGallery, TransportGallery } from './ControlsGallery';
 import { GallerySection } from './GallerySection';
@@ -7,7 +7,7 @@ import { ListGallery, OverlayGallery, StateGallery } from './SurfaceGallery';
 import { longCollection, shortCollection } from './sample-songs';
 import styles from './design-gallery.module.css';
 
-const swatches = ['page', 'panel', 'raised', 'line', 'line-control', 'muted', 'text', 'accent', 'accent-ink', 'accent-mark', 'danger'];
+const swatches = ['page', 'panel', 'raised', 'stage', 'key', 'fill', 'groove', 'muted', 'text', 'prime', 'current', 'danger'];
 
 export function DesignGallery() {
 	const { t } = useTranslation();
@@ -44,8 +44,8 @@ export function DesignGallery() {
 				<ListGallery />
 				<GallerySection name="Artwork">
 					<div className={styles.sleeves}>
-						{shortCollection.map(({ id, album }) => (
-							<Artwork key={id} name={album} alt={album} size="fill" />
+						{shortCollection.map(({ id, album, artist }) => (
+							<Artwork key={id} name={album} artist={artist} alt={album} size="fill" />
 						))}
 					</div>
 				</GallerySection>

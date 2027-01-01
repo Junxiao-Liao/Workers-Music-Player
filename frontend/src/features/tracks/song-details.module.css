@@ -1,49 +1,79 @@
-.header {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	grid-template-rows: 1fr auto;
-	column-gap: var(--ui-space-6);
-	row-gap: var(--ui-space-4);
+.details {
+	container-type: inline-size;
 }
 
-.header > :first-child {
-	grid-row: 1 / -1;
+.overview + section {
+	margin-top: var(--ui-space-4);
 }
 
-.headerText {
+.overview {
 	display: flex;
 	flex-direction: column;
-	align-self: end;
-	gap: var(--ui-space-2);
+	gap: var(--ui-space-8);
+}
+
+.header {
+	display: grid;
+	flex: 1;
+	grid-template-columns: 232px minmax(0, 1fr);
+	grid-template-rows: 1fr auto;
+	column-gap: 28px;
+	row-gap: var(--ui-space-5);
 	min-width: 0;
 }
 
-.artists {
+.cover {
+	grid-row: 1 / -1;
+	aspect-ratio: 1;
+}
+
+.headerText {
+	min-width: 0;
 	overflow-wrap: anywhere;
 }
 
+.loadingText {
+	display: grid;
+	align-content: start;
+	gap: 10px;
+}
+
+.title {
+	margin: -5px 0 8px;
+	font-size: 2.25rem;
+	font-weight: 600;
+	line-height: 1.08;
+	letter-spacing: -0.03em;
+}
+
+.title[data-long] {
+	margin-top: -3px;
+	font-size: var(--ui-text-2xl);
+	line-height: 1.2;
+	letter-spacing: var(--ui-track-md);
+}
+
+.artists {
+	font-size: var(--ui-text-lg);
+}
+
 .album {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--ui-space-1) var(--ui-space-4);
+	margin-top: 2px;
 	color: var(--ui-muted);
-	font-size: var(--ui-text-sm);
-	overflow-wrap: anywhere;
 }
 
 .actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--ui-space-2);
+	align-items: center;
+	gap: 10px;
 }
 
 .facts {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-	gap: var(--ui-space-4) var(--ui-space-6);
+	grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+	gap: var(--ui-space-5) var(--ui-space-6);
 	margin: 0;
-	padding: var(--ui-space-4) 0;
-	border-block: 1px solid var(--ui-line);
 }
 
 .fact {
@@ -52,8 +82,7 @@
 
 .fact dt {
 	color: var(--ui-muted);
-	font-size: var(--ui-text-xs);
-	font-weight: 500;
+	font-size: var(--ui-text-sm);
 }
 
 .fact dd {
@@ -63,8 +92,9 @@
 }
 
 .lyrics {
-	max-width: 60ch;
+	max-width: 34em;
 	margin: 0;
+	font-size: var(--ui-text-xl);
 	line-height: 1.7;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
@@ -73,37 +103,132 @@
 .verse {
 	display: flex;
 	flex-direction: column;
+	gap: 2px;
 	margin: 0;
-	line-height: 1.5;
+	font-weight: 500;
+	line-height: 1.4;
 }
 
 .verse + .verse {
-	margin-top: var(--ui-space-3);
+	margin-top: var(--ui-space-4);
 }
 
 .verse + .verse[data-spaced] {
-	margin-top: var(--ui-space-8);
+	margin-top: 40px;
 }
 
 .translation {
 	color: var(--ui-muted);
-	font-size: var(--ui-text-sm);
+	font-size: var(--ui-text-base);
+	font-weight: 400;
+}
+
+@container (min-width: 960px) {
+	.overview {
+		flex-direction: row;
+		gap: 56px;
+	}
+
+	.facts {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 10px;
+		width: 300px;
+	}
+
+	.fact {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--ui-space-4);
+	}
+
+	.fact dt {
+		flex-shrink: 0;
+		font-size: inherit;
+	}
+
+	.fact dd {
+		margin: 0;
+		text-align: right;
+	}
 }
 
 @media (max-width: 639px) {
-	.header {
-		column-gap: var(--ui-space-4);
+	.overview {
+		gap: var(--ui-space-6);
 	}
 
-	.header > :first-child {
+	.header {
+		grid-template-columns: 148px minmax(0, 1fr);
+		grid-template-rows: auto;
+		column-gap: 18px;
+	}
+
+	.cover {
 		grid-row: 1;
 	}
 
-	.headerText {
-		align-self: center;
+	.title {
+		margin: -3px 0 6px;
+		font-size: 1.5625rem;
+	}
+
+	.title[data-long] {
+		margin-top: 0;
+		font-size: var(--ui-text-xl);
+		line-height: 1.25;
+	}
+
+	.artists {
+		font-size: var(--ui-text-base);
+	}
+
+	.album {
+		font-size: var(--ui-text-sm);
 	}
 
 	.actions {
 		grid-column: 1 / -1;
+		flex-wrap: nowrap;
+		gap: 2px;
+		margin-right: -10px;
+	}
+
+	.actions > :first-child {
+		flex: 1;
+		margin-right: var(--ui-space-2);
+	}
+
+	.facts {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+
+	.fact {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--ui-space-4);
+		min-height: 40px;
+		font-size: var(--ui-text-base);
+	}
+
+	.fact dt {
+		flex-shrink: 0;
+		font-size: inherit;
+	}
+
+	.fact dd {
+		margin: 0;
+		text-align: right;
+	}
+}
+
+@media (max-width: 359px) {
+	.header {
+		grid-template-columns: 112px minmax(0, 1fr);
+		column-gap: var(--ui-space-4);
 	}
 }

@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { QueryState } from '../../../components/QueryState';
 import type { LibraryRole } from '../../../domain/permissions';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { searchLibraries, type LibraryChoice } from '../../../queries/admin-libraries';
 import { usePersonLibrariesQuery, type PersonChoice } from '../../../queries/admin-people';
 import { useMemberMutation } from '../../../queries/members';
-import { Button, Combobox, Dialog, EmptyState, List, Select, SkeletonRows } from '../../../ui';
+import { Artwork, Combobox, Dialog, EmptyState, List, SkeletonRows } from '../../../ui';
+import { AccessForm } from '../../sharing/AccessForm';
 import { memberErrorKey } from '../../sharing/member-error';
 import { MemberRow } from '../../sharing/MemberRow';
-import { useAccessOptions } from '../../sharing/useAccessOptions';
-import styles from '../libraries/library-people.module.css';
 
 type PersonLibrariesDialogProps = {
 	person: PersonChoice;
@@ -19,43 +18,29 @@ type PersonLibrariesDialogProps = {
 
 function AddToLibrary({ username, present }: { username: string; present: ReadonlySet<string> }) {
 	const { t } = useTranslation();
-	const access = useAccessOptions();
 	const [library, setLibrary] = useState<LibraryChoice | null>(null);
 	const [role, setRole] = useState<LibraryRole>('viewer');
 	const add = useMemberMutation(library?.id ?? '');
 	const search = async (query: string, signal: AbortSignal) => (await searchLibraries(query, signal)).filter(({ id }) => !present.has(id));
 	const submit = () => {
-		if (!library || add.isPending) return;
-		add.mutate({ kind: 'add', username, role }, { onSuccess: () => setLibrary(null) });
+		if (library) add.mutate({ kind: 'add', username, role }, { onSuccess: () => setLibrary(null) });
 	};
 	return (
-		<form
-			noValidate
-			className={styles.add}
-			onSubmit={(event) => {
-				event.preventDefault();
-				submit();
-			}}
-		>
-			<div className={styles.person}>
-				<Combobox
-					label={t('library_label')}
-					value={library}
-					onValueChange={(next) => {
-						setLibrary(next);
-						add.reset();
-					}}
-					search={search}
-					itemKey={({ id }) => id}
-					itemLabel={({ name }) => name}
-					error={add.isError ? t(memberErrorKey(add.error)) : null}
-				/>
-			</div>
-			<Select label={t('library_access')} options={access} value={role} onValueChange={setRole} />
-			<Button type="submit" variant="primary" disabled={!library} pending={add.isPending}>
-				{t('share_add')}
-			</Button>
-		</form>
+		<AccessForm role={role} onRoleChange={setRole} ready={library !== null} pending={add.isPending} onAdd={submit}>
+			<Combobox
+				label={t('library_label')}
+				hideLabel
+				value={library}
+				onValueChange={(next) => {
+					setLibrary(next);
+					add.reset();
+				}}
+				search={search}
+				itemKey={({ id }) => id}
+				itemLabel={({ name }) => name}
+				error={add.isError ? t(memberErrorKey(add.error)) : null}
+			/>
+		</AccessForm>
 	);
 }
 
@@ -79,6 +64,7 @@ export function PersonLibrariesDialog({ person: { id, username }, own, onClose }
 							<MemberRow
 								key={tenantId}
 								title={tenantName}
+								start={<Artwork name={tenantName} />}
 								member={{ userId: id, username, role }}
 								libraryId={tenantId}
 								libraryName={tenantName}

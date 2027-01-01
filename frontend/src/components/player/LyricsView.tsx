@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { TrackDto } from '../../api/client';
+import { useTranslation } from '../../i18n/useTranslation';
 import { loadSongLyrics, useSongLyricsStore } from '../../stores/player/song-lyrics';
 import { Button, EmptyState, SkeletonRows } from '../../ui';
 import styles from './lyrics.module.css';

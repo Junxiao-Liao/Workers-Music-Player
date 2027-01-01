@@ -65,7 +65,7 @@ for (const { name, ...look } of looks) {
 			const created = await page.request.post(apiUrl('/api/playlists'), { data: { name: `Late evening ${stamp}`, description: 'Songs for driving' } });
 			const { id } = (await created.json()) as { id: string };
 			await page.goto(`/playlists/${id}`);
-			await expect(page.getByText('This playlist is empty.')).toBeVisible();
+			await expect(page.getByRole('heading', { name: `Late evening ${stamp}` })).toBeVisible();
 			await settle(page, `${name}-playlist-empty`);
 			for (const { id: trackId } of songs) await page.request.post(apiUrl(`/api/playlists/${id}/tracks`), { data: { trackId } });
 			await page.reload();

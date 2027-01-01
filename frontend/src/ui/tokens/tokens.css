@@ -5,9 +5,16 @@
 	--ui-text-xs: 0.75rem;
 	--ui-text-sm: 0.8125rem;
 	--ui-text-md: 0.875rem;
+	--ui-text-base: 0.9375rem;
 	--ui-text-lg: 1rem;
-	--ui-text-xl: 1.25rem;
-	--ui-text-2xl: 1.75rem;
+	--ui-text-xl: 1.125rem;
+	--ui-text-2xl: 1.5rem;
+	--ui-text-3xl: 1.75rem;
+	--ui-text-row: var(--ui-text-md);
+
+	--ui-track-sm: -0.012em;
+	--ui-track-md: -0.018em;
+	--ui-track-lg: -0.026em;
 
 	--ui-space-1: 4px;
 	--ui-space-2: 8px;
@@ -18,19 +25,23 @@
 	--ui-space-8: 32px;
 	--ui-space-12: 48px;
 
-	--ui-radius-sm: 2px;
-	--ui-radius-md: 4px;
-	--ui-radius-lg: 6px;
+	--ui-radius-sm: 4px;
+	--ui-radius-md: 8px;
+	--ui-radius-lg: 12px;
 
-	--ui-control: 36px;
-	--ui-control-sm: 28px;
-	--ui-menu-item: 32px;
-	--ui-row: 44px;
+	--ui-control: 38px;
+	--ui-control-sm: 32px;
+	--ui-icon-control: 36px;
+	--ui-icon: 20px;
+	--ui-menu-item: 36px;
+	--ui-row: 56px;
+	--ui-row-art: 40px;
 	--ui-input-text: var(--ui-text-md);
+	--ui-gutter: 32px;
 
 	--ui-fast: 90ms;
 	--ui-slow: 220ms;
-	--ui-ease: cubic-bezier(0.2, 0, 0, 1);
+	--ui-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
 	--ui-z-dialog: 1350;
 	--ui-z-popup: 1400;
@@ -40,53 +51,90 @@
 :root,
 [data-theme='dark'] {
 	--ui-page: #0e0f10;
-	--ui-panel: #151718;
-	--ui-raised: #1c1f20;
-	--ui-line: #2a2e30;
-	--ui-line-control: #686d70;
-	--ui-text: #e8e6e1;
-	--ui-muted: #9a9c98;
-	--ui-accent: #ffb000;
-	--ui-accent-hover: #ffc13b;
-	--ui-accent-ink: #ffb000;
-	--ui-accent-mark: #ffb000;
-	--ui-on-accent: #1a1200;
-	--ui-danger: #ff8674;
-	--ui-on-danger: #1d0a07;
-	--ui-backdrop: rgb(4 5 5 / 68%);
-	--ui-hover: rgb(232 230 225 / 6%);
-	--ui-active: rgb(232 230 225 / 11%);
-	--ui-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+	--ui-panel: #1b1c1d;
+	--ui-raised: #28292b;
+	--ui-stage: #141617;
+	--ui-line: rgb(242 240 235 / 10%);
+	--ui-line-control: #84827c;
+	--ui-text: #f2f0eb;
+	--ui-muted: #b0aea8;
+	--ui-faint: #93918b;
+	--ui-current: #ff7d45;
+	--ui-focus: #f2f0eb;
+	--ui-prime: #f2f0eb;
+	--ui-prime-hover: #ffffff;
+	--ui-on-prime: #161617;
+	--ui-key: #2b2c2e;
+	--ui-key-hover: #353638;
+	--ui-avatar: #2b2c2e;
+	--ui-blank: #1f2021;
+	--ui-blank-deep: #191a1b;
+	--ui-blank-front: #353638;
+	--ui-blank-label: #4a4b4d;
+	--ui-danger: #ff8d7c;
+	--ui-on-danger: #220a06;
+	--ui-backdrop: rgb(4 5 5 / 64%);
+	--ui-hover: rgb(242 240 235 / 6%);
+	--ui-fill: rgb(242 240 235 / 7%);
+	--ui-active: rgb(242 240 235 / 11%);
+	--ui-groove: rgb(242 240 235 / 20%);
+	--ui-cover-edge: rgb(255 255 255 / 8%);
+	--ui-shadow: 0 16px 40px rgb(0 0 0 / 46%), 0 2px 6px rgb(0 0 0 / 30%);
+	--ui-shadow-cover: 0 18px 40px rgb(0 0 0 / 38%);
+	--ui-shadow-key: 0 1px 2px rgb(0 0 0 / 50%);
 }
 
 [data-theme='light'] {
-	--ui-page: #d9dad7;
-	--ui-panel: #e6e7e4;
-	--ui-raised: #f2f2ef;
-	--ui-line: #bcbeba;
-	--ui-line-control: #767a78;
-	--ui-text: #17191a;
-	--ui-muted: #505452;
-	--ui-accent: #ffb000;
-	--ui-accent-hover: #f0a500;
-	--ui-accent-ink: #7d4b00;
-	--ui-accent-mark: #9a6200;
-	--ui-on-accent: #1a1200;
-	--ui-danger: #a02318;
+	--ui-page: #fbfaf8;
+	--ui-panel: #ecebe7;
+	--ui-raised: #ffffff;
+	--ui-stage: #f3f2ee;
+	--ui-line: rgb(25 26 27 / 11%);
+	--ui-line-control: #7c7a73;
+	--ui-text: #191a1b;
+	--ui-muted: #5a5953;
+	--ui-faint: #615f59;
+	--ui-current: #aa3507;
+	--ui-focus: #191a1b;
+	--ui-prime: #1f2021;
+	--ui-prime-hover: #343537;
+	--ui-on-prime: #f7f5f0;
+	--ui-key: #e1dfd9;
+	--ui-key-hover: #d7d5ce;
+	--ui-avatar: #d8d6d0;
+	--ui-blank: #ebe9e4;
+	--ui-blank-deep: #f1efeb;
+	--ui-blank-front: #d5d2ca;
+	--ui-blank-label: #bbb7ad;
+	--ui-danger: #a3271a;
 	--ui-on-danger: #ffffff;
-	--ui-backdrop: rgb(23 25 26 / 42%);
-	--ui-hover: rgb(23 25 26 / 6%);
-	--ui-active: rgb(23 25 26 / 11%);
-	--ui-shadow: 0 8px 24px rgb(23 25 26 / 18%);
+	--ui-backdrop: rgb(25 26 27 / 38%);
+	--ui-hover: rgb(25 26 27 / 5%);
+	--ui-fill: rgb(60 50 30 / 7.5%);
+	--ui-active: rgb(25 26 27 / 9%);
+	--ui-groove: rgb(25 26 27 / 17%);
+	--ui-cover-edge: rgb(0 0 0 / 9%);
+	--ui-shadow: 0 16px 40px rgb(25 26 27 / 18%), 0 2px 6px rgb(25 26 27 / 9%);
+	--ui-shadow-cover: 0 18px 36px rgb(0 0 0 / 18%);
+	--ui-shadow-key: 0 1px 2px rgb(0 0 0 / 18%);
 }
 
 @media (max-width: 639px), (pointer: coarse) {
 	:root {
 		--ui-control: 44px;
 		--ui-control-sm: 44px;
-		--ui-menu-item: 44px;
-		--ui-row: 56px;
+		--ui-icon-control: 44px;
+		--ui-menu-item: 46px;
+		--ui-row: 62px;
+		--ui-row-art: 48px;
+		--ui-text-row: var(--ui-text-lg);
 		--ui-input-text: 1rem;
+	}
+}
+
+@media (max-width: 899px) {
+	:root {
+		--ui-gutter: 20px;
 	}
 }
 

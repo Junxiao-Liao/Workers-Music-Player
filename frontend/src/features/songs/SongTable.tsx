@@ -1,26 +1,28 @@
 import type { ReactNode, Ref } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { TrackDto } from '../../api/client';
 import { formatDuration } from '../../components/player/format';
+import { useTranslation } from '../../i18n/useTranslation';
 import type { TrackSort } from '../../queries/tracks';
 import { Cell, HeaderCell, phoneQuery, Table, TableHead, TableRow, TitleCell, useMediaQuery, VirtualRows, type VirtualRowsHandle } from '../../ui';
+import { addedDate } from './added-date';
 import { ArtistLinks } from './ArtistLinks';
 import { SongArtwork } from './SongArtwork';
 import { SongMenu } from './SongMenu';
 import { nextSort, sortDirection, type SongSortField } from './song-sort';
-import { artistNames, addedDate } from './song-text';
+import { artistNames } from './song-text';
+import { useRowArtSize } from './useRowArtSize';
 import { useSongPlayback } from './useSongPlayback';
 
-const columns = {
+export const songColumns = {
 	compact: 'minmax(0, 1fr) auto',
-	regular: 'minmax(0, 5fr) minmax(0, 3fr) 52px var(--ui-control-sm)',
-	wide: 'minmax(0, 5fr) minmax(0, 3fr) 64px var(--ui-control-sm)'
+	regular: 'minmax(0, 6fr) minmax(0, 4fr) 48px var(--ui-control-sm)',
+	wide: 'minmax(0, 6fr) minmax(0, 5fr) 52px var(--ui-control-sm)'
 };
 
 const columnsWithAdded = {
-	compact: columns.compact,
-	regular: 'minmax(0, 5fr) minmax(0, 3fr) 92px 52px var(--ui-control-sm)',
-	wide: 'minmax(0, 5fr) minmax(0, 3fr) 112px 64px var(--ui-control-sm)'
+	compact: songColumns.compact,
+	regular: 'minmax(0, 6fr) minmax(0, 4fr) 92px 48px var(--ui-control-sm)',
+	wide: 'minmax(0, 6fr) minmax(0, 5fr) 104px 52px var(--ui-control-sm)'
 };
 
 export type SongSorting = {
@@ -48,7 +50,9 @@ function SongTableHead({ sorting, added }: { sorting: SongSorting | undefined; a
 		};
 	return (
 		<TableHead>
-			<HeaderCell {...sortOf('title')}>{t('track_field_title')}</HeaderCell>
+			<HeaderCell besideArtwork {...sortOf('title')}>
+				{t('track_field_title')}
+			</HeaderCell>
 			<HeaderCell from="regular" {...sortOf('album')}>
 				{t('track_field_album')}
 			</HeaderCell>
@@ -79,12 +83,13 @@ function songSubtitle({ song, artistId, phone, touch }: SongSubtitleProps): Reac
 }
 
 export function SongTable({ songs, sorting, added = false, artistId, stickyTop = 0, ref }: SongTableProps) {
-	const { t, i18n } = useTranslation();
+	const { t, language } = useTranslation();
 	const phone = useMediaQuery(phoneQuery);
+	const artSize = useRowArtSize();
 	const touch = useMediaQuery('(hover: none)');
 	const { isCurrent, playing, toggle } = useSongPlayback();
 	return (
-		<Table label={t('songs_title')} columns={added ? columnsWithAdded : columns} rowCount={songs.length}>
+		<Table label={t('songs_title')} columns={added ? columnsWithAdded : songColumns} rowCount={songs.length}>
 			{phone ? null : <SongTableHead sorting={sorting} added={added} />}
 			<VirtualRows
 				ref={ref}
@@ -96,13 +101,13 @@ export function SongTable({ songs, sorting, added = false, artistId, stickyTop =
 					return (
 						<TableRow index={index} current={current}>
 							<TitleCell
-								artwork={<SongArtwork song={song} size={phone ? 40 : 32} current={current} playing={playing} />}
+								artwork={<SongArtwork song={song} size={artSize} current={current} playing={playing} />}
 								title={song.title}
 								subtitle={songSubtitle({ song, artistId, phone, touch })}
 								onSelect={() => toggle(songs, index)}
 							/>
 							<Cell from="regular">{song.album}</Cell>
-							{added ? <Cell from="regular">{addedDate(song.createdAt, i18n.language)}</Cell> : null}
+							{added ? <Cell from="regular">{addedDate(song.createdAt, language)}</Cell> : null}
 							<Cell from="regular" align="end" numeric>
 								{formatDuration(song.durationMs)}
 							</Cell>

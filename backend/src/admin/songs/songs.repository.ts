@@ -18,6 +18,7 @@ const AUDIT_ROWS_PER_INSERT = 12;
 
 export type SongsRepository = {
 	list(query: SongListQuery): Promise<AdminListResponse<SongDto>>;
+	findCoverKey(trackId: Id<'track'>): Promise<string | null>;
 	recordDeletions(input: {
 		actorId: Id<'user'>;
 		now: Date;
@@ -83,6 +84,10 @@ export function createSongsRepository(db: Db): SongsRepository {
 				})),
 				nextCursor: rows.length > query.limit ? encodeOffsetCursor(offset + query.limit) : null
 			};
+		},
+		findCoverKey: async (trackId) => {
+			const rows = await db.select({ key: tracks.coverR2Key }).from(tracks).where(eq(tracks.id, trackId)).limit(1);
+			return rows[0]?.key ?? null;
 		},
 		recordDeletions: async ({ actorId, now, entries }) => {
 			await runInBatches(

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../../api/client';
 import { errorKeyOf } from '../../../domain/error-key';
 import type { LibraryRole } from '../../../domain/permissions';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useCreateLibraryMutation } from '../../../queries/admin-libraries';
 import type { PersonChoice } from '../../../queries/admin-people';
 import { useSessionQuery } from '../../../queries/session';

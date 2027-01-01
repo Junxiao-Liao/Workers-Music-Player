@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { draftOf, detailsFrom, isValidYear, type SongDetails, type SongDraft } from '../../domain/song-details';
+import { useTranslation } from '../../i18n/useTranslation';
 import type { CoverChange } from '../../queries/trackMutations';
 import { Button, Dialog, ErrorLine, TextField } from '../../ui';
 import { CoverField } from './CoverField';
@@ -57,7 +57,7 @@ export function SongForm({ details, coverUrl, pending = false, error = null, onS
 		>
 			{error ? <ErrorLine message={error} /> : null}
 			<div className={styles.main}>
-				<CoverField coverUrl={coverUrl} name={draft.album || draft.title} change={cover} onChange={setCover} />
+				<CoverField coverUrl={coverUrl} name={draft.album || draft.title} artist={draft.artists.split(',')[0]?.trim() || null} change={cover} onChange={setCover} />
 				<div className={styles.fields}>
 					<TextField label={t('track_field_title')} {...field('title')} />
 					<TextField label={t('track_field_artist')} {...field('artists')} />

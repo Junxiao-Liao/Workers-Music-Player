@@ -3,7 +3,7 @@ export type ThemeMode = 'light' | 'dark';
 
 const storageKey = 'r-listener-mui-mode';
 const darkQuery = '(prefers-color-scheme: dark)';
-const pageColors: Record<ThemeMode, string> = { dark: '#0e0f10', light: '#d9dad7' };
+const pageColors: Record<ThemeMode, string> = { dark: '#0e0f10', light: '#fbfaf8' };
 const listeners = new Set<() => void>();
 
 export function isThemePreference(value: unknown): value is ThemePreference {

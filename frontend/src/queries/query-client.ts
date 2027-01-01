@@ -116,7 +116,7 @@ export const clearPersistedQueryCache = () => libraryCachePersister.removeClient
 export const queryPersistence = {
 	persister: libraryCachePersister,
 	maxAge: cacheDurationMs,
-	buster: 'library-cache-v4',
+	buster: 'library-cache-v6',
 	dehydrateOptions: {
 		serializeData: serializePageParams,
 		shouldDehydrateQuery: (query: Parameters<typeof defaultShouldDehydrateQuery>[0]) => query.meta?.['persist'] === 'library' && query.state.data !== undefined

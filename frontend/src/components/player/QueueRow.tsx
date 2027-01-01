@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
-import { useTranslation } from 'react-i18next';
 import { SongArtwork } from '../../features/songs/SongArtwork';
 import { artistNames } from '../../features/songs/song-text';
+import { useTranslation } from '../../i18n/useTranslation';
 import type { PlayerQueueItem } from '../../stores/player/types';
 import { IconButton, ReorderHandle } from '../../ui';
 import { CloseGlyph } from '../../ui/icon/glyphs';
@@ -9,6 +9,7 @@ import { formatDuration } from './format';
 import styles from './queue.module.css';
 
 type QueueRowProps = {
+	look: 'panel' | 'stage';
 	item: PlayerQueueItem;
 	index: number;
 	count: number;
@@ -23,7 +24,7 @@ type QueueRowProps = {
 	onStep: (step: 1 | -1) => void;
 };
 
-export function QueueRow({ item, index, count, offset, current, playing, dragging, settling, handleProps, onPlay, onRemove, onStep }: QueueRowProps) {
+export function QueueRow({ look, item, index, count, offset, current, playing, dragging, settling, handleProps, onPlay, onRemove, onStep }: QueueRowProps) {
 	const { t } = useTranslation();
 	const song = item.track;
 	return (
@@ -36,16 +37,18 @@ export function QueueRow({ item, index, count, offset, current, playing, draggin
 			data-settling={settling || undefined}
 			style={{ transform: `translateY(${offset}px)` }}
 		>
-			<ReorderHandle label={t('queue_move', { title: song.title })} onStep={onStep} {...handleProps} />
 			<button type="button" className={styles.song} onClick={onPlay}>
-				<SongArtwork song={song} size={40} current={current} playing={playing} />
+				<SongArtwork song={song} size={look === 'stage' ? 44 : 40} current={current} playing={playing} />
 				<span className={styles.names}>
 					<span className={styles.title}>{song.title}</span>
 					<span className={styles.artists}>{artistNames(song)}</span>
 				</span>
-				<span className={styles.duration}>{formatDuration(song.durationMs)}</span>
 			</button>
-			<IconButton size="small" label={t('queue_remove')} icon={CloseGlyph} onClick={onRemove} />
+			<div className={styles.actions}>
+				<IconButton size="small" label={t('queue_remove')} icon={CloseGlyph} onClick={onRemove} />
+				<ReorderHandle label={t('queue_move', { title: song.title })} onStep={onStep} {...handleProps} />
+			</div>
+			<span className={styles.duration}>{formatDuration(song.durationMs)}</span>
 		</li>
 	);
 }

@@ -36,7 +36,7 @@ export type QueueActions = {
 	amendTrack(trackId: string, changes: Partial<TrackDto>): void;
 	moveItem(itemId: string, targetIndex: number): void;
 	clearQueue(): void;
-	hydrateQueue(queue: PlayerQueueItem[], currentItemId: string | null): void;
+	hydrateQueue(queue: PlayerQueueItem[], currentItemId: string | null, savedPositionMs: number): void;
 };
 
 export type TransportActions = {

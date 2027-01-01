@@ -64,7 +64,7 @@ export function createTransportActions(
 			}
 			const targetMs = Math.max(0, positionMs);
 			engine.seekElement(targetMs);
-			setState({ positionMs: targetMs });
+			setState({ positionMs: targetMs, pendingSeekMs: element.readyState > HTMLMediaElement.HAVE_NOTHING ? null : targetMs });
 			nowPlaying.showCard();
 			nowPlaying.showPosition();
 		},

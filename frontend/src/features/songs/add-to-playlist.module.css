@@ -8,10 +8,16 @@
 	margin-top: 23px;
 }
 
+.cover {
+	flex: 0 0 var(--ui-row-art);
+}
+
 .mark {
 	display: grid;
 	place-items: center;
-	width: 36px;
-	height: 36px;
+	width: var(--ui-row-art);
+	height: var(--ui-row-art);
+	border-radius: var(--ui-radius-sm);
+	background: var(--ui-fill);
 	color: var(--ui-muted);
 }

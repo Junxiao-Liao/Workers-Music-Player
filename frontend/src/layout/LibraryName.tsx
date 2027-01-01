@@ -1,9 +1,9 @@
-import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { useActiveLibrary } from '../hooks/useActiveLibrary';
+import { useTranslation } from '../i18n/useTranslation';
 import { useSwitchTenantMutation } from '../queries/session';
 import { Icon, Menu, showToast } from '../ui';
-import { ChevronDownGlyph } from '../ui/icon/glyphs';
+import { SwitchGlyph } from '../ui/icon/glyphs';
 import { sectionRoot } from './navigation';
 import styles from './shell.module.css';
 
@@ -32,7 +32,7 @@ export function LibraryName() {
 			trigger={
 				<button type="button" className={styles.librarySwitcher} disabled={switchLibrary.isPending}>
 					<span className={styles.libraryName}>{label}</span>
-					<Icon glyph={ChevronDownGlyph} size={16} />
+					<Icon glyph={SwitchGlyph} size={16} />
 				</button>
 			}
 			groups={[

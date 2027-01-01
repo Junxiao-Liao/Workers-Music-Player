@@ -1,35 +1,39 @@
-import i18n from 'i18next';
-import { initReactI18next } from 'react-i18next';
 import { loadCatalog } from './catalogs';
 import { detectInitialLanguage, persistLanguage, type Language } from './language';
+import { createTranslation, type Translate, type Translation } from './translation';
 
 const initialLanguage = detectInitialLanguage();
 document.documentElement.lang = initialLanguage;
 
+const listeners = new Set<() => void>();
+
 let wantedLanguage = initialLanguage;
+let translation = createTranslation(initialLanguage, {});
 
-export const i18nReady = loadCatalog(initialLanguage).then((translation) =>
-	i18n.use(initReactI18next).init({
-		resources: { [initialLanguage]: { translation } },
-		lng: initialLanguage,
-		fallbackLng: false,
-		interpolation: {
-			escapeValue: false
-		},
-		returnNull: false
-	})
-);
+const load = async (language: Language): Promise<Translation> => createTranslation(language, await loadCatalog(language));
 
-i18n.on('languageChanged', (language) => {
-	if (language === 'en' || language === 'zh') persistLanguage(language);
-});
+function show(next: Translation) {
+	translation = next;
+	listeners.forEach((notify) => notify());
+}
+
+export const i18nReady = load(initialLanguage).then(show);
+
+export const currentTranslation = (): Translation => translation;
+
+export function subscribeTranslation(notify: () => void) {
+	listeners.add(notify);
+	return () => void listeners.delete(notify);
+}
+
+export const translate: Translate = (key, values) => translation.t(key, values);
 
 export async function setLanguage(language: Language) {
 	wantedLanguage = language;
-	if (!i18n.hasResourceBundle(language, 'translation')) {
-		i18n.addResourceBundle(language, 'translation', await loadCatalog(language));
+	if (language !== translation.language) {
+		const next = await load(language);
+		if (wantedLanguage !== language) return;
+		show(next);
 	}
-	if (wantedLanguage === language) await i18n.changeLanguage(language);
+	persistLanguage(language);
 }
-
-export default i18n;

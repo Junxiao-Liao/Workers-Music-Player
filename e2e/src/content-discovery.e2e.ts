@@ -24,7 +24,7 @@ test('playlists can be created, filled, reordered, edited, emptied, and deleted'
 	await expect(page.getByText(originalName)).toBeVisible();
 	await page.getByText(originalName).click();
 	await expect(page.getByRole('heading', { name: originalName })).toBeVisible();
-	await expect(page.getByText('This playlist is empty.')).toBeVisible();
+	await expect(page.getByRole('row')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Add songs' }).click();
 	const addDialog = page.getByRole('dialog', { name: 'Add songs' });
@@ -163,12 +163,12 @@ test('a song, playlist or artist that is gone says so and leads to the others', 
 		if (/\/api\/[a-z]+\/[a-z]+_gone$/.test(request.url())) attempts.push(request.url());
 	});
 	for (const [path, message, link] of [
-		['/library/trk_gone', 'Song not found.', 'Songs'],
-		['/playlists/pls_gone', 'Playlist not found.', 'Playlists'],
-		['/artists/art_gone', 'Artist not found.', 'Artists']
+		['/library/trk_gone', 'Song not found', 'Songs'],
+		['/playlists/pls_gone', 'Playlist not found', 'Playlists'],
+		['/artists/art_gone', 'Artist not found', 'Artists']
 	] as const) {
 		await page.goto(path);
-		await expect(page.getByText(message)).toBeVisible();
+		await expect(page.getByRole('heading', { name: message, exact: true })).toBeVisible();
 		expect(attempts.splice(0)).toHaveLength(1);
 		await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 		await page.getByRole('main').getByRole('link', { name: link }).click();
@@ -185,13 +185,44 @@ test('an empty library offers one way to add music and an empty playlist nothing
 	await context.addCookies([{ name: 'session', value: token, url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173' }]);
 	for (const path of ['/library', '/artists']) {
 		await page.goto(path);
-		await expect(page.getByText('No songs yet.')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'No songs yet', exact: true })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(1);
 		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	}
 	const { id } = (await (await api.post(apiUrl('/api/playlists'), { data: { name: 'Nothing yet' } })).json()) as { id: string };
 	await page.goto(`/playlists/${id}`);
-	await expect(page.getByText('This playlist is empty.')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Nothing yet' })).toBeVisible();
+	await expect(page.getByRole('main').getByRole('button', { name: 'Add songs' })).toHaveCount(1);
 	await expect(page.getByRole('main').getByRole('button', { name: /^(Play|Shuffle)$/ })).toHaveCount(0);
 	await api.dispose();
+});
+
+test('a playlist shows the covers of its first four albums without asking for its songs', async ({ page }) => {
+	await authenticatePage(page, 'member');
+	const stamp = Date.now();
+	const albums = ['One', 'Two', 'Three', 'Four', 'Five'].map((name) => `Mosaic ${name} ${stamp}`);
+	const songs = await uploadTracks(page.request, albums.map((album) => ({ title: `Song of ${album}`, album, seconds: 2 })));
+	const openers = await uploadTracks(
+		page.request,
+		Array.from({ length: 9 }, (_, index) => ({ title: `Opener ${index} ${stamp}`, album: albums[0]!, seconds: 2 }))
+	);
+	const name = `Mosaic ${stamp}`;
+	const { id } = await (await page.request.post(apiUrl('/api/playlists'), { data: { name } })).json();
+	await page.request.post(apiUrl(`/api/playlists/${id}/songs`), { data: { trackIds: [...openers, ...songs].map((song) => song.id) } });
+	const songRequests: string[] = [];
+	page.on('request', (request) => {
+		if (/\/playlists\/[^/]+\/tracks/.test(request.url())) songRequests.push(request.url());
+	});
+	await page.goto('/playlists');
+	const covers = page.getByRole('link', { name }).locator('[data-sleeve]');
+	const coverNames = () => covers.evaluateAll((sleeves) => [...new Set(sleeves.map((sleeve) => sleeve.getAttribute('data-sleeve')))]);
+	await expect.poll(coverNames).toEqual(albums.slice(0, 4));
+	expect(songRequests).toEqual([]);
+
+	await page.getByRole('link', { name }).click();
+	const headerCovers = page.locator('main [data-sleeve]:not([role="row"] *)');
+	await expect(page.getByRole('row').first()).toBeVisible();
+	await expect
+		.poll(() => headerCovers.evaluateAll((sleeves) => [...new Set(sleeves.map((sleeve) => sleeve.getAttribute('data-sleeve')))]))
+		.toEqual(albums.slice(0, 4));
 });

@@ -115,8 +115,12 @@ export const coverFormSchema = z.object({
 
 export type LyricsInput = z.infer<typeof lyricsInputSchema>;
 
-export function coverUrlForTrack(track: typeof tracks.$inferSelect): string | null {
+export function coverUrlForTrack(track: Pick<typeof tracks.$inferSelect, 'id' | 'coverR2Key'>): string | null {
 	return track.coverR2Key ? `/api/tracks/${track.id}/cover?v=${coverVersion(track.coverR2Key)}` : null;
+}
+
+export function adminCoverUrlForTrack(track: Pick<typeof tracks.$inferSelect, 'id' | 'coverR2Key'>): string | null {
+	return track.coverR2Key ? `/api/admin/tracks/${track.id}/cover?v=${coverVersion(track.coverR2Key)}` : null;
 }
 
 const coverVersion = (key: string): string => (key.split('/').at(-1) ?? '').slice(0, 12);

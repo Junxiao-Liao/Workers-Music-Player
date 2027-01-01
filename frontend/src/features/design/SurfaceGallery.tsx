@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { libraryRoles } from '../../domain/permissions';
 import { roleLabel } from '../../domain/role-label';
 import {
@@ -19,6 +18,7 @@ import {
 	TextField,
 	useUndoToast
 } from '../../ui';
+import { useTranslation } from '../../i18n/useTranslation';
 import { AddGlyph, ChevronDownGlyph } from '../../ui/icon/glyphs';
 import { GallerySection } from './GallerySection';
 import { people } from './sample-people';
@@ -110,7 +110,7 @@ export function StateGallery() {
 		{
 			value: 'empty',
 			label: 'EmptyState',
-			content: <EmptyState message={t('library_empty')} action={<Button icon={AddGlyph}>{t('playlist_detail_add_music')}</Button>} />
+			content: <EmptyState message={t('library_empty')} action={<Button icon={AddGlyph}>{t('action_add_music')}</Button>} />
 		},
 		{
 			value: 'error',

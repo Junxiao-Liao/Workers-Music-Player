@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 import { parseLyrics, type LyricCue } from '../../domain/lyrics';
+import { useTranslation } from '../../i18n/useTranslation';
 import page from '../../styles/page.module.css';
 import styles from './song-details.module.css';
 

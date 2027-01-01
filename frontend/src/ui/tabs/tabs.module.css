@@ -3,72 +3,78 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--ui-space-3);
-	border-bottom: 1px solid var(--ui-line);
+	min-height: var(--ui-control);
 }
 
-.heading {
-	min-height: 52px;
-}
-
-.heading .list {
-	align-self: stretch;
-	gap: var(--ui-space-5);
-}
-
-.heading .tab {
-	font-size: var(--ui-text-xl);
-	font-weight: 600;
+.sticky {
+	position: sticky;
+	top: var(--shell-top, 0);
+	z-index: 10;
+	height: 60px;
+	margin-top: -12px;
+	background: var(--ui-page);
 }
 
 .list {
-	position: relative;
 	display: flex;
 	min-width: 0;
-	gap: var(--ui-space-6);
+	gap: var(--ui-space-1);
+	margin-inline: calc(var(--ui-space-1) * -1);
+	padding-inline: var(--ui-space-1);
 	overflow-x: auto;
 	scrollbar-width: none;
 }
 
 .tab {
 	flex-shrink: 0;
-	min-height: 44px;
+	min-height: var(--ui-icon-control);
 	margin: 0;
-	padding: 0;
+	padding: 0 14px;
 	border: 0;
+	border-radius: var(--ui-radius-md);
 	background: transparent;
 	color: var(--ui-muted);
-	font: 500 var(--ui-text-md) / 1 var(--ui-font-sans);
+	font: 500 var(--ui-text-row) / 1 var(--ui-font-sans);
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
-	transition: color var(--ui-fast) linear;
+	transition:
+		color var(--ui-fast) linear,
+		background-color var(--ui-fast) linear;
 }
 
 .tab[data-active] {
+	background: var(--ui-fill);
 	color: var(--ui-text);
 }
 
 .tab:focus-visible {
-	outline: 2px solid var(--ui-accent-mark);
-	outline-offset: -4px;
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+}
+
+.heading .list {
+	gap: 22px;
+}
+
+.heading .tab {
+	min-height: 44px;
+	padding: 0;
+	background: transparent;
+	color: var(--ui-faint);
+	font-size: var(--ui-text-3xl);
+	font-weight: 600;
+	letter-spacing: -0.024em;
+}
+
+.heading .tab[data-active] {
+	color: var(--ui-text);
 }
 
 @media (hover: hover) {
-	.tab:hover {
+	.tab:hover,
+	.heading .tab:hover {
 		color: var(--ui-text);
 	}
-}
-
-.indicator {
-	position: absolute;
-	bottom: 0;
-	left: 0;
-	width: var(--active-tab-width);
-	height: 2px;
-	background: var(--ui-text);
-	transform: translateX(var(--active-tab-left));
-	transition:
-		transform var(--ui-slow) var(--ui-ease),
-		width var(--ui-slow) var(--ui-ease);
 }
 
 .panel {
@@ -76,6 +82,12 @@
 }
 
 .panel:focus-visible {
-	outline: 2px solid var(--ui-accent-mark);
+	outline: 2px solid var(--ui-focus);
 	outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+	.heading .list {
+		gap: var(--ui-space-4);
+	}
 }

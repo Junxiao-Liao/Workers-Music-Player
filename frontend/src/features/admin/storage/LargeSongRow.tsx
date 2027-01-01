@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../../domain/byte-size';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useDeleteSongForGoodMutation, type LargeSong } from '../../../queries/admin-storage';
 import { IconButton, ListRow, Numeric } from '../../../ui';
-import { PurgeGlyph } from '../../../ui/icon/glyphs';
+import { DeleteGlyph } from '../../../ui/icon/glyphs';
 import { DeleteForGoodDialog } from './DeleteForGoodDialog';
+import { StoredSongArtwork } from './StoredSongArtwork';
 
 export function LargeSongRow({ song }: { song: LargeSong }) {
 	const { t } = useTranslation();
@@ -12,12 +13,13 @@ export function LargeSongRow({ song }: { song: LargeSong }) {
 	return (
 		<>
 			<ListRow
+				start={<StoredSongArtwork song={song} />}
 				title={song.title}
 				subtitle={[song.artistNames.join(', '), song.library.name].filter(Boolean).join(' · ')}
 				end={
 					<>
 						<Numeric>{formatBytes(song.sizeBytes)}</Numeric>
-						<IconButton label={t('storage_delete_for_good')} icon={PurgeGlyph} onClick={() => setConfirming(true)} />
+						<IconButton label={t('storage_delete_for_good')} icon={DeleteGlyph} onClick={() => setConfirming(true)} />
 					</>
 				}
 			/>

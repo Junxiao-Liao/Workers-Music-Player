@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { isStrongPassword, temporaryPassword } from '../../../domain/password';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useResetPasswordMutation, type AdminPerson } from '../../../queries/admin-people';
 import { Button, Dialog, ErrorLine } from '../../../ui';
 import { AccountCard } from './AccountCard';

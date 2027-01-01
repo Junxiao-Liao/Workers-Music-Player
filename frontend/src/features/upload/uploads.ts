@@ -1,5 +1,5 @@
 import type { SessionDto } from '../../api/client';
-import i18n from '../../i18n';
+import { translate } from '../../i18n';
 import type { SongDetails } from '../../domain/song-details';
 import { queryClient } from '../../queries/query-client';
 import { sessionKeys } from '../../queries/session';
@@ -24,10 +24,10 @@ const announceWhenDone = () => {
 	if (pageOpen || uploads.some(isAdding)) return;
 	const added = landedSongs(uploads.filter(({ stage }) => stage.kind === 'landed' && !stage.found));
 	const failed = uploads.filter((upload) => isFailed(upload) && upload.approved).length;
-	if (failed > 0) showToast(i18n.t('upload_some_failed', { count: failed }), { tone: 'error' });
+	if (failed > 0) showToast(translate('upload_some_failed', { count: failed }), { tone: 'error' });
 	else if (added.length > 0) {
-		const play = { label: i18n.t('upload_play_now'), onAction: () => usePlayerStore.getState().playTracks(added) };
-		showToast(i18n.t('upload_finished', { count: added.length }), { action: play });
+		const play = { label: translate('upload_play_now'), onAction: () => usePlayerStore.getState().playTracks(added) };
+		showToast(translate('upload_finished', { count: added.length }), { action: play });
 	}
 };
 

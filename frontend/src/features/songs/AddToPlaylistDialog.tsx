@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useState, type ReactNode } from 'react';
 import { isApiError, type TrackDto } from '../../api/client';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useAddSongsToPlaylistMutation, type PlaylistTarget } from '../../queries/playlist-songs';
 import { usePlaylistsQuery } from '../../queries/playlists';
-import { Artwork, Button, Dialog, ErrorLine, Icon, List, ListRow, showToast, SkeletonRows, TextField } from '../../ui';
+import { Button, Dialog, ErrorLine, Icon, List, ListRow, showToast, SkeletonRows, TextField } from '../../ui';
 import { AddGlyph } from '../../ui/icon/glyphs';
+import { PlaylistCover } from '../playlists/cover/PlaylistCover';
 import styles from './add-to-playlist.module.css';
 
 type AddToPlaylistDialogProps = {
@@ -12,6 +13,10 @@ type AddToPlaylistDialogProps = {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 };
+
+function RowCover({ children }: { children: ReactNode }) {
+	return <span className={styles.cover}>{children}</span>;
+}
 
 function NewPlaylistMark() {
 	return (
@@ -56,7 +61,7 @@ export function AddToPlaylistDialog({ songs, open, onOpenChange }: AddToPlaylist
 				{playlists.data?.items.map((playlist) => (
 					<ListRow
 						key={playlist.id}
-						start={<Artwork name={playlist.name} size={36} />}
+						start={<RowCover><PlaylistCover playlist={playlist} /></RowCover>}
 						title={playlist.name}
 						subtitle={t('songs_count', { count: playlist.trackCount })}
 						onSelect={() => addTo({ id: playlist.id, name: playlist.name })}

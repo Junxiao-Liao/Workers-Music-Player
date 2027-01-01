@@ -39,6 +39,7 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 			positionMs: 0,
 			durationMs: item.track.durationMs ?? 0,
 			pendingPlay: true,
+			pendingSeekMs: null,
 			lastError: null
 		});
 		engine.loadCurrent(true);

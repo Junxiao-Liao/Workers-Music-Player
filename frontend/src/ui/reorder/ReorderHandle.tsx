@@ -22,7 +22,7 @@ export function ReorderHandle({ label, onStep, ...props }: ReorderHandleProps) {
 	};
 	return (
 		<button {...props} type="button" className={styles.handle} aria-label={label} data-base-ui-swipe-ignore="" onKeyDown={stepWithKeys}>
-			<Icon glyph={DragGlyph} size={16} />
+			<Icon glyph={DragGlyph} size={20} />
 		</button>
 	);
 }

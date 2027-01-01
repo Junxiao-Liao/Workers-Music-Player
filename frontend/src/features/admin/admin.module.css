@@ -1,15 +1,16 @@
-.toolbar {
+.admin [role='tabpanel'] {
+	padding-top: var(--ui-space-4);
+}
+
+.tools {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--ui-space-2);
-	padding-block: var(--ui-space-3);
+	gap: var(--ui-space-3);
 }
 
 .search {
 	flex: 1;
 	min-width: 0;
-	max-width: 310px;
 }
 
 .more {
@@ -25,7 +26,32 @@
 	gap: var(--ui-space-2);
 }
 
+@media (min-width: 900px) {
+	.search {
+		flex: none;
+		width: 248px;
+	}
+}
+
+@media (max-width: 899px) {
+	.tools {
+		padding-bottom: var(--ui-space-3);
+	}
+}
+
 @media (max-width: 379px) {
+	.tools {
+		flex-wrap: wrap;
+	}
+
+	.search {
+		flex-basis: 100%;
+	}
+
+	.tools > :last-child {
+		flex: 1;
+	}
+
 	.pair {
 		grid-template-columns: minmax(0, 1fr);
 	}

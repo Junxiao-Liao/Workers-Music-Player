@@ -15,6 +15,7 @@ import type {
 
 export type SongsService = {
 	list(query: SongListQuery): Promise<Awaited<ReturnType<SongsRepository['list']>>>;
+	getCover(trackId: Id<'track'>): Promise<R2ObjectBody>;
 	deleteForGood(input: {
 		actor: AdminActor;
 		input: DeleteSongsInput;
@@ -24,6 +25,7 @@ export type SongsService = {
 export type SongsServiceDependencies = {
 	repository: SongsRepository;
 	purge: SongPurge;
+	r2: StorageEnv['R2'];
 	now?: () => Date;
 };
 
@@ -32,6 +34,12 @@ export function createSongsService(deps: SongsServiceDependencies): SongsService
 
 	return {
 		list: (query) => deps.repository.list(query),
+		getCover: async (trackId) => {
+			const key = await deps.repository.findCoverKey(trackId);
+			const object = key ? await deps.r2.get(key) : null;
+			if (!object) throw apiError(404, 'cover_not_found', 'Cover image not found.');
+			return object;
+		},
 		deleteForGood: async ({ actor, input }) => {
 			const timestamp = now();
 			const { songs, freed } = await deps.purge({
@@ -72,6 +80,7 @@ export function createSongsService(deps: SongsServiceDependencies): SongsService
 export function createSongsServiceForDb(db: Db, env: StorageEnv): SongsService {
 	return createSongsService({
 		repository: createSongsRepository(db),
+		r2: env.R2,
 		purge: createSongPurge({
 			db,
 			store: createObjectStore({ db, env }),

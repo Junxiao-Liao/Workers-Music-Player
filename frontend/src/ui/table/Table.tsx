@@ -17,13 +17,15 @@ type CellProps = {
 	align?: CellAlign;
 	numeric?: boolean;
 	controls?: boolean;
+	besideArtwork?: boolean;
 };
 
-function cellClass({ from = 'compact', align = 'start', numeric = false, controls = false }: CellProps) {
+function cellClass({ from = 'compact', align = 'start', numeric = false, controls = false, besideArtwork = false }: CellProps) {
 	return cx(
 		styles.cell,
 		numeric && styles.numeric,
 		controls && styles.controls,
+		besideArtwork && styles.besideArtwork,
 		align !== 'start' && styles[align],
 		from !== 'compact' && styles[from]
 	);

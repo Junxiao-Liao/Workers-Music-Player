@@ -1,7 +1,7 @@
 import { useMemo, useState, type UIEvent } from 'react';
-import { useTranslation } from 'react-i18next';
-import { artworkName } from '../../domain/artwork-name';
+import { songCover } from '../../domain/song-cover';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useAddSongsToPlaylistMutation } from '../../queries/playlist-songs';
 import { useTracksInfiniteQuery } from '../../queries/tracks';
 import { Artwork, Button, Checkbox, Dialog, EmptyState, ErrorLine, List, ListRow, SearchField, SkeletonRows } from '../../ui';
@@ -62,7 +62,7 @@ export function AddSongsDialog({ playlist, present, onClose }: AddSongsDialogPro
 							return (
 								<ListRow
 									key={song.id}
-									start={<Artwork src={song.coverUrl} name={artworkName(song)} size={36} />}
+									start={<Artwork {...songCover(song)} size={40} />}
 									title={song.title}
 									subtitle={artistNames(song)}
 									end={<Checkbox label={song.title} checked={included || chosen.has(song.id)} disabled={included} onCheckedChange={choose} />}

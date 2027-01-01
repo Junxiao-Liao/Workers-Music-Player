@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { chunk } from '../chunk-recovery';
-import { Deferred } from '../components/Deferred';
 import { canShare } from '../domain/permissions';
 import { useActiveLibrary } from '../hooks/useActiveLibrary';
 import { useLibraryAccess } from '../hooks/useLibraryAccess';
-import { Button, showToast } from '../ui';
+import { useTranslation } from '../i18n/useTranslation';
+import { Deferred, IconButton, showToast } from '../ui';
+import { SharePersonGlyph } from '../ui/icon/glyphs';
 import { LibraryName } from './LibraryName';
 import styles from './shell.module.css';
 
@@ -23,9 +23,7 @@ export function LibraryHeader() {
 		<div className={styles.library}>
 			<LibraryName />
 			{canShare(access) ? (
-				<Button size="small" onClick={() => setShare('open')}>
-					{t('share_action')}
-				</Button>
+				<IconButton label={t('share_action')} icon={SharePersonGlyph} onClick={() => setShare('open')} />
 			) : null}
 			{share === 'unopened' ? null : (
 				<Deferred

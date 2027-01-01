@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { errorKeyOf } from '../../../domain/error-key';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useDeleteLibraryMutation, type AdminLibrary } from '../../../queries/admin-libraries';
-import { Avatar, ConfirmDialog, IconButton, ListRow, Menu, showToast } from '../../../ui';
+import { Artwork, ConfirmDialog, IconButton, Menu, showToast } from '../../../ui';
 import { MoreGlyph } from '../../../ui/icon/glyphs';
+import { RecordRow } from '../RecordRow';
 import { LibraryPeopleDialog } from './LibraryPeopleDialog';
 import { RenameLibraryDialog } from './RenameLibraryDialog';
 
@@ -25,10 +26,11 @@ export function LibraryRow({ library }: { library: AdminLibrary }) {
 		});
 	return (
 		<>
-			<ListRow
-				start={<Avatar name={library.name} />}
+			<RecordRow
+				start={<Artwork name={library.name} />}
 				title={library.name}
-				subtitle={[t('admin_people_count', { count: library.memberCount }), t('songs_count', { count: library.trackCount })].join(' · ')}
+				facts={[t('admin_people_count', { count: library.memberCount }), t('songs_count', { count: library.trackCount })]}
+				endOnHover
 				onSelect={() => setTask('people')}
 				end={
 					<Menu

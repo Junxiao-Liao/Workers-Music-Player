@@ -1,0 +1,26 @@
+.compact {
+	display: inline-flex;
+	flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+	.compact > a:has(> svg:first-child):first-child {
+		width: 44px;
+		padding: 0;
+		background: transparent;
+		color: var(--ui-muted);
+	}
+
+	.compact > a > svg {
+		width: 24px;
+		height: 24px;
+	}
+
+	.compact .label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}

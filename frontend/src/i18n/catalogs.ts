@@ -1,7 +1,6 @@
 import { chunk, openingAfresh } from '../chunk-recovery';
 import type { Language } from './language';
-
-type Catalog = Record<string, string>;
+import type { Catalog } from './translation';
 
 const currentPath = () => window.location.pathname + window.location.search;
 

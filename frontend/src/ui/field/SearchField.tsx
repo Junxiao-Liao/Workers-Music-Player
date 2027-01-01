@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { IconButton } from '../button/IconButton';
 import { CloseGlyph, SearchGlyph } from '../icon/glyphs';
 import { TextField } from './TextField';

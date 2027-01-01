@@ -42,9 +42,7 @@ export function createHomeService(deps: {
 				continueListening: continueListening.items,
 				recentlyPlayed: recentlyPlayed.items,
 				recentlyAdded: recentlyAdded.items,
-				playlists: playlists.items.map((playlist) =>
-					toPlaylistDto(playlist.row, playlist.trackCount, playlist.totalDurationMs)
-				)
+				playlists: playlists.items.map(toPlaylistDto)
 			};
 		}
 	};

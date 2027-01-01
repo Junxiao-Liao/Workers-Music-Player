@@ -1,23 +1,27 @@
-import { useTranslation } from 'react-i18next';
 import type { HomeDto } from '../../api/client';
-import { QueryState } from '../../components/QueryState';
-import { useHomeQuery } from '../../queries/home';
-import { EmptyState } from '../../ui';
-import page from '../../styles/page.module.css';
-import { AddMusicLink } from '../songs/AddMusicLink';
-import { ContinueListening } from './ContinueListening';
+import { ScreenHeader } from '../../components/navigation/ScreenHeader';
 import { PageSection } from '../../components/PageSection';
-import { PlaylistLinks } from './PlaylistLinks';
-import { SongTiles } from './SongTiles';
+import { QueryState } from '../../components/QueryState';
+import { useTranslation } from '../../i18n/useTranslation';
+import { useHomeQuery } from '../../queries/home';
+import page from '../../styles/page.module.css';
+import { PageState } from '../../ui';
+import { PlaylistCards } from '../playlists/PlaylistCards';
+import { AddMusicLink } from '../songs/AddMusicLink';
+import { SongTiles } from '../songs/SongTiles';
+import { ContinueListening } from './ContinueListening';
+import { HomeSkeleton } from './HomeSkeleton';
+import { homeSongLimit } from './home-limits';
+import styles from './home.module.css';
 
-const shown = { resumes: 6, songs: 12, playlists: 6 };
+const shown = { resumes: 4, playlists: 4 };
 
 function HomeSections({ home }: { home: HomeDto }) {
 	const { t } = useTranslation();
 	return (
-		<>
+		<div className={styles.sections}>
 			{home.continueListening.length > 0 ? (
-				<PageSection title={t('home_continue_listening')}>
+				<PageSection size="large" title={t('home_continue_listening')}>
 					<ContinueListening entries={home.continueListening.slice(0, shown.resumes)} />
 				</PageSection>
 			) : null}
@@ -28,24 +32,27 @@ function HomeSections({ home }: { home: HomeDto }) {
 			) : null}
 			{home.playlists.length > 0 ? (
 				<PageSection title={t('nav_playlists')} to="/playlists">
-					<PlaylistLinks playlists={home.playlists.slice(0, shown.playlists)} />
+					<PlaylistCards playlists={home.playlists.slice(0, shown.playlists)} />
 				</PageSection>
 			) : null}
-		</>
+		</div>
 	);
 }
 
 export function HomePage() {
 	const { t } = useTranslation();
-	const query = useHomeQuery(shown.songs);
+	const query = useHomeQuery(homeSongLimit);
 	const empty = [query.data?.continueListening, query.data?.recentlyAdded, query.data?.playlists].every((items) => !items?.length);
+	const filled = query.isPending || (query.data !== undefined && !empty);
 	return (
-		<div className={page.page}>
-			<h1 className={page.hidden}>{t('nav_home')}</h1>
+		<div className={styles.home}>
+			{filled ? <h1 className={page.hidden}>{t('nav_home')}</h1> : <ScreenHeader title={t('nav_home')} />}
 			<QueryState
 				{...query}
+				loading={<HomeSkeleton />}
 				empty={empty}
-				emptyState={<EmptyState message={t('songs_empty')} action={<AddMusicLink primary />} />}
+				failure="page"
+				emptyState={<PageState message={t('songs_empty')} action={<AddMusicLink primary />} />}
 				onRetry={() => void query.refetch()}
 			>
 				{(home) => <HomeSections home={home} />}

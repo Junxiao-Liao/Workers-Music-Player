@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useMembersQuery } from '../../queries/members';
 import { useSessionQuery } from '../../queries/session';
 import { ErrorLine, List, SkeletonRows } from '../../ui';

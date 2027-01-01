@@ -1,6 +1,7 @@
-import { useTranslation } from 'react-i18next';
 import type { TrackDto } from '../../api/client';
+import { formatDuration } from '../../components/player/format';
 import { formatBytes } from '../../domain/byte-size';
+import { useTranslation } from '../../i18n/useTranslation';
 import { addedDate } from '../songs/song-text';
 import styles from './song-details.module.css';
 
@@ -15,12 +16,13 @@ const formatNames: Readonly<Record<string, string>> = {
 const formatName = (contentType: string) => formatNames[contentType] ?? contentType.replace(/^audio\/(x-)*(pn-)?/, '').toUpperCase();
 
 export function SongFacts({ song }: { song: TrackDto }) {
-	const { t, i18n } = useTranslation();
+	const { t, language } = useTranslation();
 	const facts = [
+		[t('song_duration'), formatDuration(song.durationMs)],
 		[t('track_field_genre'), song.genre],
 		[t('track_field_year'), song.year],
 		[t('track_field_track_number'), song.trackNumber],
-		[t('song_added'), addedDate(song.createdAt, i18n.language)],
+		[t('song_added'), addedDate(song.createdAt, language)],
 		[t('track_field_format'), formatName(song.contentType)],
 		[t('track_field_size'), formatBytes(song.sizeBytes)]
 	] as const;

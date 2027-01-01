@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Combobox as Base } from '@base-ui/react/combobox';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Icon } from '../icon/Icon';
 import { CheckGlyph, ChevronDownGlyph, CloseGlyph, SearchGlyph } from '../icon/glyphs';
 import { cx } from '../lib/cx';
@@ -69,6 +69,7 @@ export function Combobox<Item>({
 					<Base.Input
 						id={inputId}
 						className={field.input}
+						placeholder={hideLabel ? label : undefined}
 						autoComplete="off"
 						aria-invalid={Boolean(error) || undefined}
 						aria-describedby={error ? errorId : undefined}

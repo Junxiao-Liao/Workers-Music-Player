@@ -44,7 +44,7 @@ test('a dialog script that drops leaves the page and its audio in place', async 
 	await page.goto('/library');
 	await page.locator('audio').evaluate((element) => element.setAttribute('data-kept', 'true'));
 	await page.getByRole('button', { name: 'Share', exact: true }).click();
-	await expect(page.getByText('Something went wrong.').first()).toBeVisible();
+	await expect(page.getByText('Something went wrong').first()).toBeVisible();
 	await expect(page.locator('audio')).toHaveAttribute('data-kept', 'true');
 	connection.down = false;
 	await page.getByRole('button', { name: 'Share', exact: true }).click();

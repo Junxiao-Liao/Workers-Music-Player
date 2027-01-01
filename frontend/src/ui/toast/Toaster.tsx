@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { Toast } from '@base-ui/react/toast';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Button } from '../button/Button';
 import { IconButton } from '../button/IconButton';
-import { CloseGlyph } from '../icon/glyphs';
-import { toastManager } from './toast';
+import { Icon } from '../icon/Icon';
+import { CloseGlyph, WarningGlyph } from '../icon/glyphs';
+import { presentToasts, toastManager } from './toast-manager';
 import styles from './toast.module.css';
 
 function ToastList() {
@@ -12,8 +14,9 @@ function ToastList() {
 	return toasts.map((item) => (
 		<Toast.Root key={item.id} toast={item} className={styles.toast} swipeDirection={['right', 'down']}>
 			<Toast.Content className={styles.content}>
+				{item.type === 'error' ? <Icon glyph={WarningGlyph} size={18} className={styles.warning} /> : null}
 				<Toast.Title className={styles.message} />
-				{item.actionProps ? <Toast.Action render={<Button size="small" variant="ghost" />} /> : null}
+				{item.actionProps ? <Toast.Action render={<Button size="small" />} /> : null}
 				<Toast.Close render={<IconButton size="small" label={t('ui_dismiss')} icon={CloseGlyph} />} />
 			</Toast.Content>
 		</Toast.Root>
@@ -21,6 +24,7 @@ function ToastList() {
 }
 
 export function Toaster() {
+	useEffect(presentToasts, []);
 	return (
 		<Toast.Provider toastManager={toastManager} limit={3}>
 			<Toast.Portal>

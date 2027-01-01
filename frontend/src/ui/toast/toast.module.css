@@ -3,7 +3,7 @@
 	right: max(var(--ui-space-4), env(safe-area-inset-right, 0px));
 	bottom: calc(var(--ui-toast-offset, var(--ui-space-4)) + env(safe-area-inset-bottom, 0px));
 	z-index: var(--ui-z-toast);
-	width: min(360px, calc(100vw - 2 * var(--ui-space-4)));
+	width: min(380px, calc(100vw - 2 * var(--ui-space-4)));
 }
 
 .toast {
@@ -11,22 +11,16 @@
 	right: 0;
 	bottom: 0;
 	z-index: calc(100 - var(--toast-index));
-	box-sizing: border-box;
 	width: 100%;
-	border: 1px solid var(--ui-line-control);
 	border-radius: var(--ui-radius-lg);
 	background: var(--ui-raised);
 	box-shadow: var(--ui-shadow);
 	color: var(--ui-text);
-	font: 400 var(--ui-text-md) / 1.4 var(--ui-font-sans);
+	font: 400 var(--ui-text-row) / 1.4 var(--ui-font-sans);
 	transform: translate(var(--toast-swipe-movement-x), calc(var(--toast-swipe-movement-y) - var(--toast-offset-y) - var(--toast-index) * var(--ui-space-2)));
 	transition:
 		transform var(--ui-slow) var(--ui-ease),
 		opacity var(--ui-fast) linear;
-}
-
-.toast[data-type='error'] {
-	border-color: var(--ui-danger);
 }
 
 .toast[data-starting-style],
@@ -44,15 +38,19 @@
 }
 
 .toast:focus-visible {
-	outline: 2px solid var(--ui-accent-mark);
+	outline: 2px solid var(--ui-focus);
 }
 
 .content {
 	display: flex;
 	align-items: center;
-	gap: var(--ui-space-1);
-	min-height: 46px;
-	padding: 0 var(--ui-space-1) 0 var(--ui-space-4);
+	gap: var(--ui-space-2);
+	min-height: 52px;
+	padding: 0 10px 0 var(--ui-space-4);
+}
+
+.warning {
+	color: var(--ui-danger);
 }
 
 .message {

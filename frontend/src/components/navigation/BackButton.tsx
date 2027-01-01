@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Button } from '../../ui';
 import { BackGlyph } from '../../ui/icon/glyphs';
 import styles from './back-button.module.css';

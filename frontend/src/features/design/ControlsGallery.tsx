@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { libraryRoles, type LibraryRole } from '../../domain/permissions';
 import { roleLabel } from '../../domain/role-label';
 import { formatDuration } from '../../components/player/format';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Avatar, Button, Combobox, IconButton, Numeric, SearchField, Select, Slider, Switch, TextArea, TextField } from '../../ui';
 import { AddGlyph, NextGlyph, PauseGlyph, PlayGlyph, PreviousGlyph, RepeatGlyph, ShuffleGlyph } from '../../ui/icon/glyphs';
 import { GallerySection } from './GallerySection';
@@ -16,10 +16,10 @@ export function ButtonGallery() {
 	return (
 		<GallerySection name="Button">
 			<div className={styles.row}>
-				<Button variant="primary" icon={PlayGlyph} iconFilled>
-					{t('playlist_detail_play')}
+				<Button variant="primary" icon={PlayGlyph}>
+					{t('player_play')}
 				</Button>
-				<Button icon={AddGlyph}>{t('playlist_detail_add_music')}</Button>
+				<Button icon={AddGlyph}>{t('action_add_music')}</Button>
 				<Button variant="ghost">{t('action_cancel')}</Button>
 				<Button variant="danger">{t('playlist_edit_delete')}</Button>
 				<Button variant="dangerSolid">{t('action_delete')}</Button>
@@ -47,16 +47,15 @@ export function TransportGallery() {
 		<GallerySection name="IconButton, Slider">
 			<div className={styles.transport}>
 				<IconButton label={t('player_shuffle')} icon={ShuffleGlyph} pressed={shuffle} onClick={() => setShuffle(!shuffle)} />
-				<IconButton label={t('player_prev')} icon={PreviousGlyph} filled />
+				<IconButton label={t('player_prev')} icon={PreviousGlyph} />
 				<IconButton
 					size="large"
 					variant="primary"
-					filled
 					label={t(playing ? 'player_pause' : 'player_play')}
 					icon={playing ? PauseGlyph : PlayGlyph}
 					onClick={() => setPlaying(!playing)}
 				/>
-				<IconButton label={t('player_next')} icon={NextGlyph} filled />
+				<IconButton label={t('player_next')} icon={NextGlyph} />
 				<IconButton label={t('player_repeat')} icon={RepeatGlyph} pressed={false} />
 			</div>
 			<div className={styles.seek}>

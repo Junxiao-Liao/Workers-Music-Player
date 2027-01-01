@@ -3,6 +3,7 @@ import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import type { Db } from '../db';
 import type { Id } from '../shared/shared.type';
 import { tenants } from '../tenants/tenants.orm';
+import { adminCoverUrlForTrack } from '../tracks/tracks.dto';
 import { tracks } from '../tracks/tracks.orm';
 import { storageUsage, storedObjects } from './storage.orm';
 import { isReferenced } from './sql-fragments';
@@ -52,17 +53,19 @@ const readLibraries = async (db: Db): Promise<LibraryUsageDto[]> => {
 
 const readLargestSongs = async (db: Db): Promise<LargestSongDto[]> => {
 	const rows = await db
-		.select({ id: tracks.id, title: tracks.title, sizeBytes: tracks.sizeBytes, libraryId: tenants.id, libraryName: tenants.name })
+		.select({ id: tracks.id, title: tracks.title, album: tracks.album, coverR2Key: tracks.coverR2Key, sizeBytes: tracks.sizeBytes, libraryId: tenants.id, libraryName: tenants.name })
 		.from(tracks)
 		.innerJoin(tenants, eq(tenants.id, tracks.tenantId))
 		.where(isLiveSong)
 		.orderBy(desc(tracks.sizeBytes), desc(tracks.id))
 		.limit(LARGEST_SONGS);
 	const artists = await loadArtistsByTrackIds(db, rows.map(({ id }) => id));
-	return rows.map(({ id, title, sizeBytes, libraryId, libraryName }) => ({
+	return rows.map(({ id, title, album, coverR2Key, sizeBytes, libraryId, libraryName }) => ({
 		id: id as Id<'track'>,
 		title,
 		artistNames: (artists.get(id) ?? []).map(({ name }) => name),
+		album,
+		coverUrl: adminCoverUrlForTrack({ id, coverR2Key }),
 		library: { id: libraryId as Id<'tenant'>, name: libraryName, isDeleted: false },
 		sizeBytes
 	}));

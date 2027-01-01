@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../../domain/byte-size';
 import { errorKeyOf } from '../../../domain/error-key';
 import { daysUntil } from '../../../domain/moment';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useEmptySongMutation, useRestoreSongMutation, useTrashQuery, type TrashedSong } from '../../../queries/admin-storage';
-import { Button, IconButton, ListRow, phoneQuery, showToast, useMediaQuery } from '../../../ui';
-import { PurgeGlyph } from '../../../ui/icon/glyphs';
+import { Button, IconButton, showToast } from '../../../ui';
+import { DeleteGlyph } from '../../../ui/icon/glyphs';
 import { PagedList } from '../PagedList';
+import { RecordRow } from '../RecordRow';
 import { DeleteForGoodDialog } from './DeleteForGoodDialog';
+import { StoredSongArtwork } from './StoredSongArtwork';
 
 function TrashRow({ song }: { song: TrashedSong }) {
 	const { t } = useTranslation();
 	const restore = useRestoreSongMutation();
-	const phone = useMediaQuery(phoneQuery);
 	const [confirming, setConfirming] = useState(false);
 	const bringBack = () =>
 		restore.mutateAsync(song.id).then(
@@ -21,9 +22,10 @@ function TrashRow({ song }: { song: TrashedSong }) {
 		);
 	return (
 		<>
-			<ListRow
+			<RecordRow
+				start={<StoredSongArtwork song={song} />}
 				title={song.title}
-				subtitle={[t('storage_days_left', { count: daysUntil(song.purgeAt) }), formatBytes(song.sizeBytes), song.library.name].join(' · ')}
+				facts={[t('storage_days_left', { count: daysUntil(song.purgeAt) }), formatBytes(song.sizeBytes), song.library.name]}
 				end={
 					<>
 						{song.library.isDeleted ? null : (
@@ -31,13 +33,7 @@ function TrashRow({ song }: { song: TrashedSong }) {
 								{t('storage_restore')}
 							</Button>
 						)}
-						{phone ? (
-							<IconButton label={t('storage_delete_now')} icon={PurgeGlyph} onClick={() => setConfirming(true)} />
-						) : (
-							<Button size="small" variant="danger" onClick={() => setConfirming(true)}>
-								{t('storage_delete_now')}
-							</Button>
-						)}
+						<IconButton label={t('storage_delete_now')} icon={DeleteGlyph} onClick={() => setConfirming(true)} />
 					</>
 				}
 			/>
@@ -50,7 +46,7 @@ export function TrashList() {
 	const { t } = useTranslation();
 	const query = useTrashQuery();
 	return (
-		<PagedList label={t('storage_trash')} query={query} empty={t('storage_trash_empty')}>
+		<PagedList label={t('storage_trash')} columns="40px minmax(0, 2fr) minmax(0, 0.7fr) minmax(0, 0.5fr) minmax(0, 1fr) 140px" query={query} empty={t('storage_trash_empty')} mark={DeleteGlyph}>
 			{(song) => <TrashRow key={song.id} song={song} />}
 		</PagedList>
 	);

@@ -1,16 +1,23 @@
 .trigger {
 	justify-content: space-between;
-	cursor: pointer;
-	font-size: var(--ui-text-md);
+	font-size: var(--ui-text-row);
 	text-align: left;
+	cursor: pointer;
 	user-select: none;
 	-webkit-tap-highlight-color: transparent;
 }
 
-.trigger:focus-visible,
+.trigger:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+.trigger:focus:not(:focus-visible) {
+	outline: 0;
+}
+
 .trigger[data-popup-open] {
-	border-color: var(--ui-accent-mark);
-	outline: 1px solid var(--ui-accent-mark);
+	background: var(--ui-active);
 }
 
 .trigger[data-disabled] {
@@ -20,8 +27,8 @@
 
 .quiet {
 	width: auto;
-	border-color: transparent;
 	background: transparent;
+	color: var(--ui-muted);
 }
 
 .value {
@@ -38,6 +45,6 @@
 
 @media (hover: hover) {
 	.quiet:hover {
-		background: var(--ui-hover);
+		color: var(--ui-text);
 	}
 }

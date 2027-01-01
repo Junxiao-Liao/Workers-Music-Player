@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { errorKeyOf } from '../../domain/error-key';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Button, Dialog, TextField } from '../../ui';
 
 type RenameDialogProps = {

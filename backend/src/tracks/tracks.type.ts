@@ -25,6 +25,8 @@ export type TrackDto = {
 	updatedAt: Iso8601;
 };
 
+export type CoverSong = Pick<TrackDto, 'title' | 'album' | 'artists' | 'coverUrl'>;
+
 export type TrackListPage = {
 	items: TrackDto[];
 	nextCursor: string | null;

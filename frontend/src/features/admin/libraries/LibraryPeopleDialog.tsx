@@ -1,52 +1,37 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { LibraryRole } from '../../../domain/permissions';
+import { useTranslation } from '../../../i18n/useTranslation';
 import type { LibraryChoice } from '../../../queries/admin-libraries';
 import type { PersonChoice } from '../../../queries/admin-people';
 import { useMemberMutation } from '../../../queries/members';
-import { Button, Dialog, Select } from '../../../ui';
+import { Dialog } from '../../../ui';
+import { AccessForm } from '../../sharing/AccessForm';
 import { memberErrorKey } from '../../sharing/member-error';
 import { Members } from '../../sharing/Members';
-import { useAccessOptions } from '../../sharing/useAccessOptions';
 import { PersonPicker } from '../PersonPicker';
-import styles from './library-people.module.css';
 
 function AddLibraryPerson({ libraryId }: { libraryId: string }) {
 	const { t } = useTranslation();
-	const access = useAccessOptions();
 	const add = useMemberMutation(libraryId);
 	const [person, setPerson] = useState<PersonChoice | null>(null);
 	const [role, setRole] = useState<LibraryRole>('viewer');
 	const submit = () => {
-		if (!person || add.isPending) return;
-		add.mutate({ kind: 'add', username: person.username, role }, { onSuccess: () => setPerson(null) });
+		if (person) add.mutate({ kind: 'add', username: person.username, role }, { onSuccess: () => setPerson(null) });
 	};
 	return (
-		<form
-			noValidate
-			className={styles.add}
-			onSubmit={(event) => {
-				event.preventDefault();
-				submit();
-			}}
-		>
-			<div className={styles.person}>
-				<PersonPicker
-					label={t('admin_person')}
-					value={person}
-					onValueChange={(next) => {
-						setPerson(next);
-						add.reset();
-					}}
-					outsideLibraryId={libraryId}
-					error={add.isError ? t(memberErrorKey(add.error)) : null}
-				/>
-			</div>
-			<Select label={t('library_access')} options={access} value={role} onValueChange={setRole} />
-			<Button type="submit" variant="primary" disabled={!person} pending={add.isPending}>
-				{t('share_add')}
-			</Button>
-		</form>
+		<AccessForm role={role} onRoleChange={setRole} ready={person !== null} pending={add.isPending} onAdd={submit}>
+			<PersonPicker
+				label={t('admin_person')}
+				hideLabel
+				value={person}
+				onValueChange={(next) => {
+					setPerson(next);
+					add.reset();
+				}}
+				outsideLibraryId={libraryId}
+				error={add.isError ? t(memberErrorKey(add.error)) : null}
+			/>
+		</AccessForm>
 	);
 }
 

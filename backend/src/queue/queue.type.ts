@@ -16,5 +16,6 @@ export type QueueItemDto = {
 export type QueueStateDto = {
 	items: QueueItemDto[];
 	currentItemId: Id<'queue_item'> | null;
+	currentPositionMs: number;
 	updatedAt: Iso8601 | null;
 };

@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next';
 import { errorKeyOf } from '../../../domain/error-key';
+import { useTranslation } from '../../../i18n/useTranslation';
 import type { useDeleteSongForGoodMutation } from '../../../queries/admin-storage';
 import { ConfirmDialog, showToast } from '../../../ui';
 

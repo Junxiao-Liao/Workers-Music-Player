@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { PlaylistTrackDto } from '../../api/client';
 import { formatDuration } from '../../components/player/format';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlaylistOrder } from '../../queries/playlists';
 import {
 	Cell,
@@ -24,23 +24,19 @@ import { CloseGlyph } from '../../ui/icon/glyphs';
 import { ArtistLinks } from '../songs/ArtistLinks';
 import { SongArtwork } from '../songs/SongArtwork';
 import { SongMenu } from '../songs/SongMenu';
+import { songColumns } from '../songs/SongTable';
 import { artistNames } from '../songs/song-text';
+import { useRowArtSize } from '../songs/useRowArtSize';
 import { useSongPlayback } from '../songs/useSongPlayback';
 import styles from './playlist.module.css';
 
-const listenColumns = {
-	compact: 'minmax(0, 1fr) auto',
-	regular: 'minmax(0, 5fr) minmax(0, 3fr) 52px var(--ui-control-sm)',
-	wide: 'minmax(0, 5fr) minmax(0, 3fr) 64px var(--ui-control-sm)'
-};
-
 const editColumns = {
-	compact: `auto ${listenColumns.compact}`,
-	regular: `32px ${listenColumns.regular}`,
-	wide: `32px ${listenColumns.wide}`
+	compact: songColumns.compact,
+	regular: `32px ${songColumns.regular}`,
+	wide: `32px ${songColumns.wide}`
 };
 
-const coveredByChrome = { top: 85, bottom: 140 };
+const coveredByChrome = { top: 88, bottom: 156 };
 
 type PlaylistSongsProps = {
 	playlistId: string;
@@ -53,7 +49,7 @@ function PlaylistSongsHead({ editable }: { editable: boolean }) {
 	return (
 		<TableHead>
 			{editable ? <HeaderCell label={t('playlist_order')} /> : null}
-			<HeaderCell>{t('track_field_title')}</HeaderCell>
+			<HeaderCell besideArtwork>{t('track_field_title')}</HeaderCell>
 			<HeaderCell from="regular">{t('track_field_album')}</HeaderCell>
 			<HeaderCell from="regular" align="end">
 				{t('song_duration')}
@@ -66,6 +62,7 @@ function PlaylistSongsHead({ editable }: { editable: boolean }) {
 export function PlaylistSongs({ playlistId, entries, editable }: PlaylistSongsProps) {
 	const { t } = useTranslation();
 	const phone = useMediaQuery(phoneQuery);
+	const artSize = useRowArtSize();
 	const touch = useMediaQuery('(hover: none)');
 	const rowHeight = useRowHeight();
 	const undoable = useUndoToast();
@@ -92,7 +89,7 @@ export function PlaylistSongs({ playlistId, entries, editable }: PlaylistSongsPr
 
 	return (
 		<div className={styles.songs}>
-			<Table label={t('songs_title')} columns={editable ? editColumns : listenColumns} rowCount={entries.length}>
+			<Table label={t('songs_title')} columns={editable ? editColumns : songColumns} rowCount={entries.length}>
 				{phone ? null : <PlaylistSongsHead editable={editable} />}
 				<VirtualRows
 					items={entries}
@@ -101,19 +98,18 @@ export function PlaylistSongs({ playlistId, entries, editable }: PlaylistSongsPr
 					renderRow={(entry, index) => {
 						const song = entry.track;
 						const current = isCurrent(song.id);
+						const handle = (
+							<ReorderHandle
+								label={t('queue_move', { title: song.title })}
+								onStep={(step) => moveTo(index, index + step)}
+								{...handleProps(entry.trackId, index)}
+							/>
+						);
 						return (
 							<TableRow index={index} current={current}>
-								{editable ? (
-									<Cell controls>
-										<ReorderHandle
-											label={t('queue_move', { title: song.title })}
-											onStep={(step) => moveTo(index, index + step)}
-											{...handleProps(entry.trackId, index)}
-										/>
-									</Cell>
-								) : null}
+								{editable && !phone ? <Cell controls>{handle}</Cell> : null}
 								<TitleCell
-									artwork={<SongArtwork song={song} size={phone ? 40 : 32} current={current} playing={playing} />}
+									artwork={<SongArtwork song={song} size={artSize} current={current} playing={playing} />}
 									title={song.title}
 									subtitle={touch ? artistNames(song) : <ArtistLinks artists={song.artists} />}
 									onSelect={() => toggle(songs, index)}
@@ -127,6 +123,7 @@ export function PlaylistSongs({ playlistId, entries, editable }: PlaylistSongsPr
 										song={song}
 										extra={editable ? [{ label: t('playlist_track_remove'), icon: CloseGlyph, onSelect: () => remove(entry, index) }] : []}
 									/>
+									{editable && phone ? handle : null}
 								</Cell>
 							</TableRow>
 						);

@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useRenameLibraryMutation, type LibraryChoice } from '../../../queries/admin-libraries';
 import { RenameDialog } from '../RenameDialog';
 

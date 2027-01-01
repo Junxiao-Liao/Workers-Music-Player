@@ -1,6 +1,6 @@
 import { memo, type FocusEvent, type KeyboardEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { LyricCue } from '../../domain/lyrics';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { Button } from '../../ui';
 import styles from './lyrics.module.css';

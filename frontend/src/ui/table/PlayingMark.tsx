@@ -6,6 +6,7 @@ export function PlayingMark({ playing }: { playing: boolean }) {
 			<span />
 			<span />
 			<span />
+			<span />
 		</span>
 	);
 }

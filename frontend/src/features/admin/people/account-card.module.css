@@ -1,5 +1,8 @@
 .account {
 	margin: 0;
+	padding: var(--ui-space-4) var(--ui-space-5);
+	border-radius: var(--ui-radius-md);
+	background: var(--ui-fill);
 }
 
 .account dt {
@@ -8,13 +11,13 @@
 }
 
 .account dd {
-	margin: 0;
+	margin: 2px 0 0;
 	overflow-wrap: anywhere;
 	font-family: var(--ui-font-mono);
-	font-size: var(--ui-text-lg);
+	font-size: var(--ui-text-xl);
 	user-select: all;
 }
 
 .account dd + dt {
-	margin-top: var(--ui-space-3);
+	margin-top: var(--ui-space-4);
 }

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { IconGlyph } from '../icon/Icon';
+import { IconButton } from './IconButton';
 import { Button, type ButtonVariant } from './Button';
 
 type FileButtonProps = {
@@ -9,12 +10,14 @@ type FileButtonProps = {
 	variant?: ButtonVariant;
 	size?: 'small' | 'medium';
 	icon?: IconGlyph;
+	iconOnly?: boolean;
 	disabled?: boolean;
 	onFiles: (files: readonly File[]) => void;
 };
 
-export function FileButton({ label, accept, multiple = false, variant = 'secondary', size = 'medium', icon, disabled = false, onFiles }: FileButtonProps) {
+export function FileButton({ label, accept, multiple = false, variant = 'secondary', size = 'medium', icon, iconOnly = false, disabled = false, onFiles }: FileButtonProps) {
 	const input = useRef<HTMLInputElement>(null);
+	const open = () => input.current?.click();
 	return (
 		<>
 			<input
@@ -30,9 +33,13 @@ export function FileButton({ label, accept, multiple = false, variant = 'seconda
 					if (files.length > 0) onFiles(files);
 				}}
 			/>
-			<Button variant={variant} size={size} icon={icon} disabled={disabled} onClick={() => input.current?.click()}>
-				{label}
-			</Button>
+			{iconOnly && icon ? (
+				<IconButton label={label} icon={icon} variant="secondary" size={size} disabled={disabled} onClick={open} />
+			) : (
+				<Button variant={variant} size={size} icon={icon} disabled={disabled} onClick={open}>
+					{label}
+				</Button>
+			)}
 		</>
 	);
 }

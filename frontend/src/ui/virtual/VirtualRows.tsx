@@ -16,8 +16,8 @@ type VirtualRowsProps<Item> = {
 	ref?: Ref<VirtualRowsHandle>;
 };
 
-const phoneRowHeight = 56;
-const desktopRowHeight = 44;
+const phoneRowHeight = 62;
+const desktopRowHeight = 56;
 const tallRowsQuery = `${phoneQuery}, (pointer: coarse)`;
 
 export const useRowHeight = (): number => (useMediaQuery(tallRowsQuery) ? phoneRowHeight : desktopRowHeight);

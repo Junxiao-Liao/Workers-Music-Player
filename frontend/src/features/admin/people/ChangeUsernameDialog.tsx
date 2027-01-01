@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next';
 import { isValidUsername } from '../../../domain/username';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useChangePersonMutation, type AdminPerson } from '../../../queries/admin-people';
 import { RenameDialog } from '../RenameDialog';
 

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { errorKeyOf } from '../../../domain/error-key';
 import { roleLabel } from '../../../domain/role-label';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useChangePersonMutation, useRemovePersonMutation, type AdminPerson, type PersonChange } from '../../../queries/admin-people';
-import { Avatar, ConfirmDialog, IconButton, ListRow, Menu, showToast, useUndoToast, type MenuEntry } from '../../../ui';
+import { Avatar, ConfirmDialog, IconButton, Menu, showToast, useUndoToast, type MenuEntry } from '../../../ui';
 import { MoreGlyph } from '../../../ui/icon/glyphs';
+import { RecordRow } from '../RecordRow';
 import { ChangeUsernameDialog } from './ChangeUsernameDialog';
 import { PersonLibrariesDialog } from './PersonLibrariesDialog';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
@@ -53,12 +54,12 @@ export function PersonRow({ person, own }: { person: AdminPerson; own: boolean }
 
 	return (
 		<>
-			<ListRow
-				start={<Avatar name={username} />}
+			<RecordRow
+				start={<Avatar name={username} size={36} />}
 				title={username}
-				subtitle={[isActive ? null : t('admin_inactive'), isAdmin ? t('admin_role_admin') : null, libraries]
-					.filter(Boolean)
-					.join(' · ')}
+				tags={[isAdmin ? t('admin_role_admin') : '', isActive ? '' : t('admin_inactive')].filter(Boolean)}
+				facts={[libraries]}
+				endOnHover
 				onSelect={() => setTask('libraries')}
 				end={
 					<Menu

@@ -34,9 +34,7 @@ export function createSearchService(deps: {
 			return {
 				tracks: tracks.items,
 				artists: artists.items,
-				playlists: playlists.items.map((playlist) =>
-					toPlaylistDto(playlist.row, playlist.trackCount, playlist.totalDurationMs)
-				)
+				playlists: playlists.items.map(toPlaylistDto)
 			};
 		}
 	};

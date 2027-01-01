@@ -47,7 +47,7 @@ test('playback transport and local-first queue reconcile with the server', async
 	]);
 
 	await drawer.getByRole('button', { name: 'Clear' }).click();
-	await expect(page.getByText('Your queue is empty.')).toBeVisible();
+	await expect(page.getByText('Your queue is empty')).toBeVisible();
 	await expect.poll(async () => {
 		const response = await page.request.get(apiUrl('/api/queue'));
 		const body = await response.json();
@@ -116,7 +116,7 @@ test('synced lyrics render in the full player and support seek interactions', as
 	await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click();
 	await page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Open player', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('button', { name: 'Lyrics' }).click();
+	await dialog.getByRole('button', { name: 'Lyrics', exact: true }).click();
 	await expect(dialog.getByText('opening line', { exact: true })).toBeVisible();
 	await expect(dialog.getByText('later line', { exact: true })).toBeVisible();
 	await dialog.getByText('later line', { exact: true }).click();
@@ -146,6 +146,7 @@ test('continue listening resumes the restored song where it stopped', async ({ p
 
 	await page.goto('/');
 	await expect(player.getByText(track!.title)).toBeVisible();
+	await expect.poll(async () => Number(await player.getByRole('slider', { name: 'Seek' }).getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(40);
 	await page.getByRole('main').getByRole('button', { name: new RegExp(track!.title) }).first().click();
 	await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).currentTime)).toBeGreaterThanOrEqual(40);

@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { Button } from '../../ui';
 import { AddToPlaylistGlyph, PlayGlyph } from '../../ui/icon/glyphs';
@@ -33,7 +33,7 @@ export function UploadActions({ uploads }: { uploads: readonly Upload[] }) {
 	if (songs.length === 0) return null;
 	return (
 		<div className={styles.actions}>
-			<Button variant="primary" icon={PlayGlyph} iconFilled onClick={() => playTracks(songs)}>
+			<Button variant="primary" icon={PlayGlyph} onClick={() => playTracks(songs)}>
 				{t('upload_play_now')}
 			</Button>
 			<Button icon={AddToPlaylistGlyph} onClick={() => openSongDialog({ kind: 'playlist', songs })}>

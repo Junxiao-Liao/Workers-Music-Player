@@ -50,9 +50,11 @@ export const usePlayerStore = create<PlayerStore>()(
 		}),
 		{
 			name: 'r-listener-player',
-			partialize: ({ queue, currentItemId, volume, muted, repeatMode, shuffle, autoPlayNext }) => ({
+			partialize: ({ queue, currentItemId, positionMs, durationMs, volume, muted, repeatMode, shuffle, autoPlayNext }) => ({
 				queue,
 				currentItemId,
+				positionMs,
+				durationMs,
 				volume,
 				muted,
 				repeatMode,

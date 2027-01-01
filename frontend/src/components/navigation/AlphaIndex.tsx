@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import styles from './alpha-index.module.css';
 
 type AlphaIndexProps = {

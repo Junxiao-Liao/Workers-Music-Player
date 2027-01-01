@@ -26,7 +26,7 @@
 	border: 0;
 	background: transparent;
 	color: var(--ui-muted);
-	font: 400 0.6875rem / 1 var(--ui-font-mono);
+	font: 400 0.6875rem / 1 var(--ui-font-sans);
 	text-align: right;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
@@ -37,7 +37,7 @@
 }
 
 .letter:focus-visible {
-	outline: 2px solid var(--ui-accent-mark);
+	outline: 2px solid var(--ui-focus);
 	outline-offset: -2px;
 }
 

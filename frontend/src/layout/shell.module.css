@@ -1,22 +1,41 @@
 :root:has(.shell) {
+	--shell-sidebar: 228px;
+	--shell-fade: 40px;
+	--shell-inset: 0px;
+	--shell-nav: calc(54px + max(8px, var(--rl-safe-bottom)));
 	--shell-top: calc(52px + var(--rl-safe-top));
-	--shell-bottom: calc(64px + var(--rl-safe-bottom));
-	--ui-toast-offset: 80px;
+	--shell-bottom: var(--shell-nav);
+	--ui-toast-offset: 78px;
 }
 
 :root:has(.shell[data-player]) {
-	--shell-bottom: calc(128px + var(--rl-safe-bottom));
-	--ui-toast-offset: 136px;
+	--shell-bottom: calc(64px + var(--shell-nav));
+	--ui-toast-offset: 142px;
 }
 
 .shell {
 	min-height: 100dvh;
 }
 
+.shell::before {
+	content: '';
+	position: fixed;
+	right: calc(var(--shell-inset) + var(--shell-end, 0px));
+	bottom: var(--shell-bottom);
+	left: 0;
+	z-index: 19;
+	height: var(--shell-fade);
+	background: linear-gradient(transparent, var(--ui-page));
+	pointer-events: none;
+}
+
 .main {
 	min-width: 0;
-	padding: var(--ui-space-4) calc(var(--ui-space-4) + var(--rl-safe-right)) calc(var(--shell-bottom) + var(--ui-space-6))
-		calc(var(--ui-space-4) + var(--rl-safe-left));
+	padding: 10px calc(var(--ui-gutter) + var(--rl-safe-right)) calc(var(--shell-bottom) + var(--shell-fade)) calc(var(--ui-gutter) + var(--rl-safe-left));
+}
+
+.topBar + .main {
+	--state-above: var(--shell-top);
 }
 
 .topBar {
@@ -25,12 +44,10 @@
 	z-index: 20;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--ui-space-2);
+	gap: 2px;
 	height: var(--shell-top);
-	padding: var(--rl-safe-top) calc(var(--ui-space-2) + var(--rl-safe-right)) 0 calc(var(--ui-space-4) + var(--rl-safe-left));
-	border-bottom: 1px solid var(--ui-line);
-	background: var(--ui-panel);
+	padding: var(--rl-safe-top) calc(14px + var(--rl-safe-right)) 0 calc(var(--ui-gutter) + var(--rl-safe-left));
+	background: var(--ui-page);
 	color: var(--ui-text);
 }
 
@@ -46,11 +63,17 @@
 .libraryName {
 	min-width: 0;
 	overflow: hidden;
-	font-size: var(--ui-text-lg);
+	font-size: var(--ui-text-xl);
 	font-weight: 600;
 	line-height: 1.3;
+	letter-spacing: var(--ui-track-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.topBar .libraryName {
+	color: var(--ui-muted);
+	font-size: var(--ui-text-lg);
 }
 
 .librarySwitcher,
@@ -59,6 +82,7 @@
 	display: flex;
 	align-items: center;
 	margin: 0;
+	padding: 0;
 	border: 0;
 	border-radius: var(--ui-radius-md);
 	background: transparent;
@@ -70,21 +94,13 @@
 }
 
 .librarySwitcher {
-	gap: var(--ui-space-1);
+	gap: 6px;
 	min-width: 0;
 	min-height: 44px;
-	margin-left: calc(var(--ui-space-2) * -1);
-	padding: 0 var(--ui-space-2);
 }
 
 .librarySwitcher > svg {
-	color: var(--ui-muted);
-}
-
-.librarySwitcher[data-popup-open],
-.account[data-popup-open],
-.accountIcon[data-popup-open] {
-	background: var(--ui-active);
+	color: var(--ui-faint);
 }
 
 .librarySwitcher:focus-visible,
@@ -93,15 +109,20 @@
 .adding:focus-visible,
 .sideLink:focus-visible,
 .bottomLink:focus-visible {
-	outline: 2px solid var(--ui-accent-mark);
+	outline: 2px solid var(--ui-focus);
 	outline-offset: -2px;
 }
 
+.librarySwitcher:focus-visible {
+	outline-offset: 2px;
+}
+
 .account {
-	gap: var(--ui-space-3);
+	gap: 11px;
 	width: 100%;
-	min-height: 44px;
-	padding: 0 var(--ui-space-2);
+	min-height: 48px;
+	padding: 0 var(--ui-space-3);
+	font-weight: 500;
 }
 
 .accountName {
@@ -115,22 +136,26 @@
 	justify-content: center;
 	width: 44px;
 	height: 44px;
-	padding: 0;
+	border-radius: 50%;
 }
 
 .adding {
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
-	gap: var(--ui-space-2);
+	gap: 13px;
 	min-height: 44px;
-	padding: 0 var(--ui-space-2);
+	padding: 0 var(--ui-space-3);
 	border-radius: var(--ui-radius-md);
-	color: var(--ui-accent-ink);
-	font-size: var(--ui-text-sm);
-	font-variant-numeric: tabular-nums;
+	color: var(--ui-muted);
+	font-weight: 500;
 	text-decoration: none;
 	-webkit-tap-highlight-color: transparent;
+}
+
+.topBar .adding {
+	gap: 6px;
+	padding-inline: var(--ui-space-2);
 }
 
 .bottomNav {
@@ -142,9 +167,8 @@
 	display: grid;
 	grid-auto-columns: minmax(0, 1fr);
 	grid-auto-flow: column;
-	height: calc(64px + var(--rl-safe-bottom));
-	padding: 0 var(--rl-safe-right) var(--rl-safe-bottom) var(--rl-safe-left);
-	border-top: 1px solid var(--ui-line);
+	height: var(--shell-nav);
+	padding: 0 var(--rl-safe-right) max(8px, var(--rl-safe-bottom)) var(--rl-safe-left);
 	background: var(--ui-panel);
 	color: var(--ui-text);
 }
@@ -154,77 +178,116 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
+	gap: 4px;
 	color: var(--ui-muted);
-	font-size: var(--ui-text-xs);
+	font-size: 0.6875rem;
 	font-weight: 500;
-	line-height: 1;
+	line-height: 1.2;
 	text-decoration: none;
 	-webkit-tap-highlight-color: transparent;
+}
+
+.bottomLink > svg {
+	width: 24px;
+	height: 24px;
 }
 
 .bottomLink[aria-current] {
 	color: var(--ui-text);
 }
 
-.bottomLink[aria-current] > svg {
-	fill: currentColor;
+.playerPlace {
+	position: fixed;
+	right: 0;
+	bottom: var(--shell-nav);
+	left: 0;
+	z-index: 21;
+	height: 64px;
+	background: var(--ui-panel);
 }
 
 @media (min-width: 900px) {
 	:root:has(.shell) {
-		--shell-top: 0px;
-		--shell-bottom: 0px;
-		--ui-toast-offset: 16px;
+		--shell-inset: 8px;
+		--shell-top: var(--shell-inset);
+		--shell-bottom: var(--shell-inset);
+		--ui-toast-offset: 24px;
 	}
 
 	:root:has(.shell[data-player]) {
-		--shell-bottom: 82px;
-		--ui-toast-offset: 98px;
+		--shell-bottom: 96px;
+		--ui-toast-offset: 112px;
 	}
 
 	.shell {
 		display: grid;
-		grid-template-columns: var(--rl-sidebar-width) minmax(0, 1fr);
+		grid-template-columns: var(--shell-sidebar) minmax(0, 1fr);
+	}
+
+	.shell::before {
+		left: var(--shell-sidebar);
+	}
+
+	.shell::after {
+		content: '';
+		position: fixed;
+		top: var(--shell-inset);
+		right: calc(var(--shell-inset) + var(--shell-end, 0px));
+		bottom: var(--shell-bottom);
+		left: var(--shell-sidebar);
+		z-index: 20;
+		border-radius: var(--ui-radius-lg);
+		box-shadow: 0 0 0 32px var(--ui-panel);
+		pointer-events: none;
 	}
 
 	.main {
-		width: calc(100% - var(--shell-end, 0px));
-		max-width: 1440px;
-		padding: var(--ui-space-6) var(--ui-space-8) calc(var(--shell-bottom) + var(--ui-space-8));
+		--shell-room: calc(100% - var(--shell-inset) - var(--shell-end, 0px));
+		width: min(var(--shell-room), 1760px);
+		margin-left: max(0px, (var(--shell-room) - 1760px) / 2);
+		padding: calc(26px + var(--shell-inset)) var(--ui-gutter) calc(var(--shell-bottom) + var(--shell-fade));
 	}
 
 	.sidebar {
 		position: sticky;
 		top: 0;
+		z-index: 25;
 		display: flex;
 		flex-direction: column;
-		gap: var(--ui-space-4);
-		height: 100dvh;
-		padding: var(--ui-space-4) var(--ui-space-3) var(--ui-space-3);
+		height: calc(100dvh - var(--shell-bottom) + var(--shell-inset));
+		padding: 14px var(--ui-space-3) var(--ui-space-2);
 		overflow-y: auto;
-		border-right: 1px solid var(--ui-line);
 		background: var(--ui-panel);
+	}
+
+	.shell[data-player] .sidebar {
+		height: calc(100dvh - var(--shell-bottom));
+		padding-bottom: 4px;
+	}
+
+	.playerPlace {
+		bottom: 0;
+		height: var(--shell-bottom);
 	}
 
 	.sidebar .library {
 		flex: none;
 		min-height: 44px;
-		padding-left: var(--ui-space-2);
+		margin-bottom: 14px;
+		padding-left: var(--ui-space-3);
 	}
 
 	.sideNav {
-		display: flex;
-		flex-direction: column;
+		display: grid;
 		gap: 2px;
 	}
 
 	.sideLink {
 		display: flex;
 		align-items: center;
-		gap: var(--ui-space-3);
+		gap: 13px;
 		min-height: 40px;
-		padding: 0 var(--ui-space-2);
+		padding: 0 var(--ui-space-3);
 		border-radius: var(--ui-radius-md);
 		color: var(--ui-muted);
 		font-weight: 500;
@@ -232,7 +295,7 @@
 	}
 
 	.sideLink[aria-current] {
-		background: var(--ui-active);
+		background: var(--ui-fill);
 		color: var(--ui-text);
 	}
 
@@ -242,21 +305,14 @@
 }
 
 @media (hover: hover) {
-	.librarySwitcher:hover,
 	.account:hover,
-	.accountIcon:hover,
-	.adding:hover,
-	.sideLink:not([aria-current]):hover {
+	.account[data-popup-open],
+	.adding:hover {
 		background: var(--ui-hover);
 	}
 
-	.sideLink:hover {
+	.sideLink:hover,
+	.adding:hover {
 		color: var(--ui-text);
-	}
-}
-
-@media (max-width: 899px) {
-	.library > button {
-		border-color: transparent;
 	}
 }

@@ -44,6 +44,6 @@ export function useServerQueueBootstrap() {
 			track: item.track,
 			addedAt: item.addedAt
 		}));
-		usePlayerStore.getState().hydrateQueue(items, query.data.currentItemId);
+		usePlayerStore.getState().hydrateQueue(items, query.data.currentItemId, query.data.currentPositionMs);
 	}, [query.data]);
 }

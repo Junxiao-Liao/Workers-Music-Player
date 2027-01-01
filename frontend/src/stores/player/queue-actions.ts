@@ -21,7 +21,7 @@ const clampIndex = (index: number, length: number) => Math.max(0, Math.min(index
 export function createQueueActions({ getState, setState }: PlayerAccess, { engine, nowPlaying, upNext, sync }: QueueParts): QueueActions {
 	const indexOf = (itemId: string | null) => getState().queue.findIndex((item) => item.id === itemId);
 
-	const transitionTo = (index: number, autoplay: boolean) => {
+	const transitionTo = (index: number, autoplay: boolean, startPositionMs: number | null = null) => {
 		sync.takeLocalControl();
 		const item = getState().queue[index];
 		if (!item) return;
@@ -31,6 +31,7 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 			positionMs: 0,
 			durationMs: item.track.durationMs ?? 0,
 			pendingPlay: autoplay,
+			pendingSeekMs: startPositionMs,
 			lastError: null
 		});
 		engine.loadCurrent(autoplay);
@@ -68,8 +69,8 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 			sync.takeLocalControl();
 			upNext.reshuffle();
 			const queue = makeItems(tracks);
-			setState({ queue, currentItemId: null, positionMs: 0, durationMs: 0, pendingSeekMs: startPositionMs ?? null, lastError: null });
-			transitionTo(clampIndex(startIndex, queue.length), autoplay && queue.length > 0);
+			setState({ queue, currentItemId: null, positionMs: 0, durationMs: 0, lastError: null });
+			transitionTo(clampIndex(startIndex, queue.length), autoplay && queue.length > 0, startPositionMs);
 		},
 
 		enqueueTracks: (tracks, position = 'end') => {
@@ -132,10 +133,12 @@ export function createQueueActions({ getState, setState }: PlayerAccess, { engin
 			sync.schedule();
 		},
 
-		hydrateQueue: (queue, currentItemId) => {
+		hydrateQueue: (queue, currentItemId, savedPositionMs) => {
 			if (!sync.acceptsServerQueue()) return;
-			setState({ queue, currentItemId, status: currentItemId ? 'paused' : 'idle', positionMs: 0, pendingPlay: false });
-			engine.loadCurrent(false);
+			const local = getState();
+			const positionMs = local.currentItemId === currentItemId && local.positionMs > 0 ? local.positionMs : savedPositionMs;
+			setState({ queue, currentItemId, status: currentItemId ? 'paused' : 'idle', positionMs, pendingPlay: false });
+			engine.restoreCurrent();
 		}
 	};
 }

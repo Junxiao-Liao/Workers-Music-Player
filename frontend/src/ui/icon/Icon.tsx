@@ -1,25 +1,22 @@
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, CSSProperties } from 'react';
 
-export type IconGlyph = LucideIcon;
+type GlyphProps = {
+	size?: number;
+	strokeWidth?: number;
+	className?: string | undefined;
+	style?: CSSProperties;
+	'aria-hidden'?: boolean;
+	focusable?: boolean;
+};
+
+export type IconGlyph = ComponentType<GlyphProps>;
 
 type IconProps = {
 	glyph: IconGlyph;
 	size?: number;
-	filled?: boolean;
 	className?: string | undefined;
 };
 
-export function Icon({ glyph: Glyph, size = 18, filled = false, className }: IconProps) {
-	return (
-		<Glyph
-			aria-hidden
-			focusable={false}
-			size={size}
-			strokeWidth={filled ? 1 : 1.5}
-			absoluteStrokeWidth
-			fill={filled ? 'currentColor' : 'none'}
-			className={className}
-			style={{ flexShrink: 0 }}
-		/>
-	);
+export function Icon({ glyph: Glyph, size = 20, className }: IconProps) {
+	return <Glyph aria-hidden focusable={false} size={size} strokeWidth={1.75} className={className} style={{ flexShrink: 0 }} />;
 }

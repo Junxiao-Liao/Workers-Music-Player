@@ -1,13 +1,16 @@
-import { useTranslation } from 'react-i18next';
-import { ButtonLink, EmptyState } from '../../ui';
+import { useTranslation } from '../../i18n/useTranslation';
+import { ButtonLink, PageState } from '../../ui';
+import { SearchGlyph, WarningGlyph } from '../../ui/icon/glyphs';
 
-function Notice({ message, reload = false }: { message: string; reload?: boolean }) {
+export function AppErrorPage() {
 	const { t } = useTranslation();
 	return (
-		<EmptyState
-			message={message}
+		<PageState
+			level={1}
+			mark={WarningGlyph}
+			message={t('state_error')}
 			action={
-				<ButtonLink to="/" reloadDocument={reload}>
+				<ButtonLink to="/" variant="primary" reloadDocument>
 					{t('nav_home')}
 				</ButtonLink>
 			}
@@ -15,12 +18,15 @@ function Notice({ message, reload = false }: { message: string; reload?: boolean
 	);
 }
 
-export function AppErrorPage() {
-	const { t } = useTranslation();
-	return <Notice message={t('state_error')} reload />;
+export function AppErrorScreen() {
+	return (
+		<main>
+			<AppErrorPage />
+		</main>
+	);
 }
 
 export function NotFoundPage() {
 	const { t } = useTranslation();
-	return <Notice message={t('not_found_title')} />;
+	return <PageState level={1} mark={SearchGlyph} message={t('not_found_title')} action={<ButtonLink to="/" variant="primary">{t('nav_home')}</ButtonLink>} />;
 }

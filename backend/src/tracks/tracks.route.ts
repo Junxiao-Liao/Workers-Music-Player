@@ -12,6 +12,7 @@ import {
 	updateTrackInputSchema,
 	uploadTrackFormSchema
 } from './tracks.dto';
+import { coverResponse } from '../http/cover-response';
 import { createTracksServiceForDb, type TracksService } from './tracks.service';
 import { createStreamTicketPayload, signStreamTicket } from './stream-auth';
 import { resolveStreamTenant } from './stream-access';
@@ -236,13 +237,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 				tenantId: c.var.session.activeTenantId!
 			});
 
-			return new Response(object.body as ReadableStream, {
-				headers: {
-					'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
-					'Content-Length': String(object.size),
-					'Cache-Control': 'public, max-age=31536000, immutable'
-				}
-			});
+			return coverResponse(object);
 		})
 		.get('/tracks/:id/stream', async (c) => {
 			const trackId = c.req.param('id') as Id<'track'>;

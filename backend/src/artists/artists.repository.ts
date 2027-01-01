@@ -4,6 +4,7 @@ import type { Id } from '../shared/shared.type';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import { coverUrlForTrack, toTrackListItemDto } from '../tracks/tracks.dto';
+import { loadArtistCovers } from './artist-covers.repository';
 import { toArtistAggregateDto, toListedArtistDto } from './artists.dto';
 import { artists, trackArtists } from './artists.orm';
 import type { ArtistAggregateDto, ArtistTrackListResult, ListArtistsResult } from './artists.type';
@@ -39,8 +40,10 @@ export function createArtistsRepository(db: Db): ArtistsRepository {
 				.$dynamic();
 			const rows = await (input.limit === undefined ? query : query.limit(input.limit));
 
+			const covers = await loadArtistCovers(db, rows.map(({ id }) => id));
+
 			return {
-				items: rows.map(toListedArtistDto)
+				items: rows.map((row) => toListedArtistDto(row, covers.get(row.id) ?? null))
 			};
 		},
 

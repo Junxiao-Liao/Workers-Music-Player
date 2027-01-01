@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
-import { useTranslation } from 'react-i18next';
 import { canAdminister } from '../domain/permissions';
 import { useLibraryAccess } from '../hooks/useLibraryAccess';
+import { useTranslation } from '../i18n/useTranslation';
 import { useSessionQuery } from '../queries/session';
 import { Avatar, Menu } from '../ui';
 import { AdminGlyph, SettingsGlyph, SignOutGlyph } from '../ui/icon/glyphs';
@@ -18,7 +18,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }): ReactEl
 			align={compact ? 'end' : 'start'}
 			trigger={
 				<button type="button" aria-label={`${t('settings_account')}: ${username}`} className={compact ? styles.accountIcon : styles.account}>
-					<Avatar name={username} size={28} />
+					<Avatar name={username} size={compact ? 32 : 28} />
 					{compact ? null : <span className={styles.accountName}>{username}</span>}
 				</button>
 			}

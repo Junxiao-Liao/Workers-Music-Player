@@ -1,7 +1,6 @@
-import { useTranslation } from 'react-i18next';
 import { chunk } from '../../chunk-recovery';
-import { Deferred } from '../../components/Deferred';
-import { showToast } from '../../ui';
+import { useTranslation } from '../../i18n/useTranslation';
+import { Deferred, showToast } from '../../ui';
 import { closeSongDialog, setSongDialogOpen, useSongDialogStore } from './song-dialogs';
 
 const loadAddToPlaylist = chunk(() => import('./AddToPlaylistDialog').then((module) => module.AddToPlaylistDialog));

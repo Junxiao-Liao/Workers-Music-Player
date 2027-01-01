@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { isApiError, type PlaylistDto } from '../../api/client';
+import { useTranslation } from '../../i18n/useTranslation';
 import { useCreatePlaylistMutation, useUpdatePlaylistMutation } from '../../queries/playlists';
 import { Button, Dialog, ErrorLine, TextArea, TextField } from '../../ui';
 

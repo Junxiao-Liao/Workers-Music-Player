@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../../components/player/format';
 import {
 	Artwork,
@@ -16,6 +15,7 @@ import {
 	VirtualRows,
 	type SortDirection
 } from '../../ui';
+import { useTranslation } from '../../i18n/useTranslation';
 import { AddToPlaylistGlyph, AddToQueueGlyph, DeleteGlyph, EditGlyph, MoreGlyph, PlayNextGlyph } from '../../ui/icon/glyphs';
 import type { SampleSong } from './sample-songs';
 
@@ -74,7 +74,7 @@ export function SongTable({ songs }: { songs: readonly SampleSong[] }) {
 							{song.id === currentId ? <PlayingMark playing /> : index + 1}
 						</Cell>
 						<TitleCell
-							artwork={<Artwork name={song.album} size={32} />}
+							artwork={<Artwork name={song.album} artist={song.artist} size={40} />}
 							title={song.title}
 							subtitle={song.artist}
 							onSelect={() => setCurrentId(song.id)}

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { collectInBatches } from '../db/batch';
 import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
@@ -7,6 +7,7 @@ import { toIso8601 } from '../shared/time';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import { playbackHistory } from './playback.orm';
+import { isResumable } from './resumable';
 import {
 	decodeRecentCursor,
 	encodeRecentCursor,
@@ -153,8 +154,7 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 						eq(playbackHistory.userId, input.userId),
 						eq(playbackHistory.tenantId, input.tenantId),
 						isNull(tracks.deletedAt),
-						gt(playbackHistory.lastPositionMs, 0),
-						sql`${playbackHistory.lastPositionMs} < ${tracks.durationMs} - 15000`
+						isResumable
 					)
 				)
 				.orderBy(desc(playbackHistory.lastPlayedAt), desc(playbackHistory.trackId))

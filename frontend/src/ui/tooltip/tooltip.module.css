@@ -4,10 +4,10 @@
 }
 
 .popup {
-	padding: 6px var(--ui-space-2);
-	border-radius: var(--ui-radius-sm);
-	background: var(--ui-text);
-	color: var(--ui-page);
+	padding: 7px 10px;
+	border-radius: 6px;
+	background: var(--ui-prime);
+	color: var(--ui-on-prime);
 	font: 500 var(--ui-text-xs) / 1 var(--ui-font-sans);
 	transition: opacity var(--ui-fast) linear;
 }

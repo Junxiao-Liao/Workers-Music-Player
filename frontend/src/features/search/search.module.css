@@ -1,0 +1,16 @@
+.page {
+	--ui-sticky-top: calc(var(--shell-top, 0px) + 60px);
+	display: flex;
+	flex-direction: column;
+}
+
+.field {
+	max-width: 560px;
+	margin: 4px 0 28px;
+}
+
+.results {
+	display: flex;
+	flex-direction: column;
+	gap: 36px;
+}

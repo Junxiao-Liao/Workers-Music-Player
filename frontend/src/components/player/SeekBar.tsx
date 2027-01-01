@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { Slider } from '../../ui';
 import { formatDuration } from './format';
@@ -14,7 +14,12 @@ const keyOffsetsMs: Readonly<Record<string, number>> = {
 	PageUp: 30_000
 };
 
-export function SeekBar({ large = false }: { large?: boolean }) {
+type SeekBarProps = {
+	timesBelow?: boolean;
+	countsDown?: boolean;
+};
+
+export function SeekBar({ timesBelow = false, countsDown = false }: SeekBarProps) {
 	const { t } = useTranslation();
 	const positionMs = usePlayerStore((state) => state.positionMs);
 	const durationMs = usePlayerStore((state) => state.durationMs);
@@ -39,7 +44,8 @@ export function SeekBar({ large = false }: { large?: boolean }) {
 	return (
 		<div
 			className={styles.seek}
-			data-large={large || undefined}
+			data-times-below={timesBelow || undefined}
+			data-counts-down={countsDown || undefined}
 			data-base-ui-swipe-ignore=""
 			onKeyDownCapture={nudge}
 			onTouchCancel={() => setScrubMs(null)}
@@ -57,7 +63,7 @@ export function SeekBar({ large = false }: { large?: boolean }) {
 					onValueCommitted={commit}
 				/>
 			</div>
-			<span className={styles.total}>{formatDuration(durationMs)}</span>
+			<span className={styles.total}>{countsDown ? `−${formatDuration(durationMs - shownMs)}` : formatDuration(durationMs)}</span>
 		</div>
 	);
 }

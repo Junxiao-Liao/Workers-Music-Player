@@ -1,6 +1,6 @@
-import { useTranslation } from 'react-i18next';
 import { libraryRoles, type LibraryRole } from '../../../domain/permissions';
 import { roleLabel } from '../../../domain/role-label';
+import { useTranslation } from '../../../i18n/useTranslation';
 import type { PersonChoice } from '../../../queries/admin-people';
 import { Avatar, Button, ListRow, Menu } from '../../../ui';
 import { ChevronDownGlyph } from '../../../ui/icon/glyphs';
@@ -17,7 +17,7 @@ export function InvitedRow({ person: { username, role }, onRoleChange, onWithdra
 	const { t } = useTranslation();
 	return (
 		<ListRow
-			start={<Avatar name={username} />}
+			start={<Avatar name={username} size={36} />}
 			title={username}
 			end={
 				<Menu

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { TrackDto } from '../../api/client';
-import { artworkName } from '../../domain/artwork-name';
+import { songCover } from '../../domain/song-cover';
 import { ArtistLinks } from '../../features/songs/ArtistLinks';
 import { SongMenu } from '../../features/songs/SongMenu';
 import { artistNames } from '../../features/songs/song-text';
 import { useDesktop } from '../../hooks/useDesktop';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { usePlayerUiStore } from '../../stores/ui/player-ui';
 import { Artwork, Icon, IconButton } from '../../ui';
@@ -18,11 +18,12 @@ import { VolumeControl } from './VolumeControl';
 
 function Identity({ song, artists }: { song: TrackDto; artists: ReactNode }) {
 	const { t } = useTranslation();
+	const desktop = useDesktop();
 	const openPlayer = usePlayerUiStore((state) => state.openPlayer);
 	return (
 		<div className={styles.identity}>
 			<span className={styles.thumbnail}>
-				<Artwork src={song.coverUrl} name={artworkName(song)} size="fill" />
+				<Artwork {...songCover(song)} size={desktop ? 56 : 44} />
 				<span className={styles.expand}>
 					<Icon glyph={ExpandGlyph} size={20} />
 				</span>
@@ -51,7 +52,11 @@ function PanelButtons({ song }: { song: TrackDto }) {
 
 function Progress() {
 	const progress = usePlayerStore((state) => (state.durationMs > 0 ? Math.min(1, state.positionMs / state.durationMs) : 0));
-	return <span aria-hidden className={styles.progress} style={{ transform: `scaleX(${progress})` }} />;
+	return (
+		<span aria-hidden className={styles.progress}>
+			<span className={styles.played} style={{ transform: `scaleX(${progress})` }} />
+		</span>
+	);
 }
 
 export function PlayerBar() {
@@ -81,7 +86,7 @@ export function PlayerBar() {
 				<>
 					<Progress />
 					<Identity song={song} artists={artistNames(song)} />
-					<PlayButton />
+					<PlayButton bare />
 					<NextButton />
 				</>
 			)}

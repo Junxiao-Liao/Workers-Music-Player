@@ -1,67 +1,58 @@
-import { Fragment, type ReactElement } from 'react';
-import { Menu as Base } from '@base-ui/react/menu';
-import { Link } from 'react-router';
-import { cx } from '../lib/cx';
-import { Icon, type IconGlyph } from '../icon/Icon';
-import { CheckGlyph } from '../icon/glyphs';
-import popup from '../lib/popup.module.css';
+import { cloneElement, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement } from 'react';
+import { chunk } from '../../chunk-recovery';
+import { useTranslation } from '../../i18n/useTranslation';
+import { Deferred } from '../lib/Deferred';
+import { showToast } from '../toast/toast';
+import type { MenuAlign, MenuGroups, MenuStart } from './menu-entry';
 
-type MenuEntryLook = {
-	label: string;
-	icon?: IconGlyph;
-	danger?: boolean;
-	disabled?: boolean;
-	current?: boolean;
-};
+const loadMenuPopup = chunk(() => import('./MenuPopup').then((module) => module.MenuPopup));
 
-export type MenuEntry = MenuEntryLook & ({ onSelect: () => void } | { to: string });
+type MenuPhase = 'unopened' | 'open' | 'closed';
 
 type MenuProps = {
 	trigger: ReactElement<Record<string, unknown>>;
-	groups: readonly (readonly MenuEntry[])[];
-	align?: 'start' | 'end';
+	groups: MenuGroups;
+	align?: MenuAlign;
 };
 
-function EntryContent({ icon, label, current }: MenuEntryLook) {
+export function Menu({ trigger, groups, align = 'end' }: MenuProps) {
+	const { t } = useTranslation();
+	const id = useId();
+	const triggerId = `${id}trigger`;
+	const anchor = useRef<HTMLElement>(null);
+	const [phase, setPhase] = useState<MenuPhase>('unopened');
+	const [start, setStart] = useState<MenuStart>('popup');
+	const open = phase === 'open';
+	const openAt = (next: MenuStart) => {
+		setStart(next);
+		setPhase('open');
+	};
 	return (
 		<>
-			{icon ? <Icon glyph={icon} size={16} /> : null}
-			<span className={popup.text}>{label}</span>
-			{current === undefined ? null : <span className={popup.check}>{current ? <Icon glyph={CheckGlyph} size={16} /> : null}</span>}
+			{cloneElement(trigger, {
+				ref: anchor,
+				id: triggerId,
+				'aria-haspopup': 'menu',
+				'aria-expanded': open,
+				'aria-controls': open ? id : undefined,
+				'data-popup-open': open ? '' : undefined,
+				onClick: ({ detail }: MouseEvent) => (open ? setPhase('closed') : openAt(detail === 0 ? 'first' : 'popup')),
+				onKeyDown: (event: KeyboardEvent) => {
+					if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+					event.preventDefault();
+					openAt(event.key === 'ArrowDown' ? 'first' : 'last');
+				}
+			})}
+			{phase === 'unopened' ? null : (
+				<Deferred
+					load={loadMenuPopup}
+					props={{ id, anchor, labelledBy: triggerId, groups: groups.filter((group) => group.length > 0), align, start, open, onClose: () => setPhase('closed') }}
+					onFailed={() => {
+						setPhase('unopened');
+						showToast(t('state_error'), { tone: 'error' });
+					}}
+				/>
+			)}
 		</>
-	);
-}
-
-function Entry(entry: MenuEntry) {
-	const shared = {
-		label: entry.label,
-		className: cx(popup.item, entry.danger && popup.danger),
-		'aria-current': entry.current || undefined,
-		children: <EntryContent {...entry} />
-	};
-	if ('to' in entry) return <Base.LinkItem {...shared} closeOnClick render={<Link to={entry.to} />} />;
-	return <Base.Item {...shared} disabled={entry.disabled} onClick={entry.onSelect} />;
-}
-
-export function Menu({ trigger, groups, align = 'end' }: MenuProps) {
-	const filled = groups.filter((group) => group.length > 0);
-	return (
-		<Base.Root modal={false}>
-			<Base.Trigger render={trigger} />
-			<Base.Portal>
-				<Base.Positioner className={popup.positioner} align={align} sideOffset={4} collisionPadding={8}>
-					<Base.Popup className={popup.popup}>
-						{filled.map((group, index) => (
-							<Fragment key={group.map((entry) => entry.label).join()}>
-								{index > 0 ? <Base.Separator className={popup.separator} /> : null}
-								{group.map((entry) => (
-									<Entry key={entry.label} {...entry} />
-								))}
-							</Fragment>
-						))}
-					</Base.Popup>
-				</Base.Positioner>
-			</Base.Portal>
-		</Base.Root>
 	);
 }

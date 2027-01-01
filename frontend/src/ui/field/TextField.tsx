@@ -44,21 +44,21 @@ function FieldFrame({
 export function TextField({ label, hideLabel, value, onValueChange, error, icon, end, disabled, ...props }: TextFieldProps) {
 	return (
 		<FieldFrame label={label} hideLabel={hideLabel} error={error} disabled={disabled}>
-			{icon ? <Icon glyph={icon} size={16} /> : null}
+			{icon ? <Icon glyph={icon} size={18} /> : null}
 			<Field.Control {...props} className={styles.input} value={value} onValueChange={onValueChange} />
 			{end ? <div className={styles.end}>{end}</div> : null}
 		</FieldFrame>
 	);
 }
 
-export function TextArea({ label, hideLabel, value, onValueChange, error, disabled, ...props }: TextAreaProps) {
+export function TextArea({ label, hideLabel, value, onValueChange, error, disabled, rows = 2, ...props }: TextAreaProps) {
 	return (
 		<FieldFrame label={label} hideLabel={hideLabel} error={error} disabled={disabled}>
 			<Field.Control
 				className={cx(styles.input, styles.area)}
 				value={value}
 				onValueChange={onValueChange}
-				render={<textarea {...props} />}
+				render={<textarea {...props} rows={rows} style={{ minHeight: `calc(${rows * 1.5}em + 20px)` }} />}
 			/>
 		</FieldFrame>
 	);

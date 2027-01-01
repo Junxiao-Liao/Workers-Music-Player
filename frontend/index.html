@@ -14,7 +14,7 @@
 				background: #0e0f10;
 			}
 			:where(html[data-theme='light']) {
-				background: #d9dad7;
+				background: #fbfaf8;
 			}
 		</style>
 		<script>
@@ -28,7 +28,7 @@
 				const root = document.documentElement;
 				root.dataset.theme = mode;
 				root.style.colorScheme = mode;
-				document.querySelector('meta[name="theme-color"]').content = mode === 'dark' ? '#0e0f10' : '#d9dad7';
+				document.querySelector('meta[name="theme-color"]').content = mode === 'dark' ? '#0e0f10' : '#fbfaf8';
 			})();
 			addEventListener(
 				'error',

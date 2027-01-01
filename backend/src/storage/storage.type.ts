@@ -63,6 +63,8 @@ export type TrashedSongDto = {
 	id: Id<'track'>;
 	title: string;
 	artistNames: string[];
+	album: string | null;
+	coverUrl: string | null;
 	library: LibraryRef;
 	sizeBytes: ByteCount;
 	deletedAt: Iso8601;
@@ -78,6 +80,8 @@ export type LargestSongDto = {
 	id: Id<'track'>;
 	title: string;
 	artistNames: string[];
+	album: string | null;
+	coverUrl: string | null;
 	library: LibraryRef;
 	sizeBytes: ByteCount;
 };

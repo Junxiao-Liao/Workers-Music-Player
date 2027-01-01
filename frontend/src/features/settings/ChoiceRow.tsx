@@ -16,7 +16,7 @@ export function ChoiceRow<Value extends string>({ label, options, value, onValue
 			<div className={styles.choice}>
 				<span aria-hidden>{label}</span>
 				<div className={styles.select}>
-					<Select label={label} hideLabel options={options} value={value} onValueChange={onValueChange} />
+					<Select label={label} hideLabel quiet options={options} value={value} onValueChange={onValueChange} />
 				</div>
 			</div>
 		</SettingRow>

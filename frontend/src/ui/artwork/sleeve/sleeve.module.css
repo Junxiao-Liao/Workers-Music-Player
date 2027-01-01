@@ -1,0 +1,42 @@
+.sleeve {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	font-family: var(--ui-font-sans);
+	font-variant-numeric: lining-nums;
+	letter-spacing: -0.02em;
+	text-align: left;
+	text-rendering: geometricPrecision;
+	user-select: none;
+}
+
+.plane,
+.title,
+.byline {
+	position: absolute;
+}
+
+.line {
+	display: block;
+	white-space: pre;
+}
+
+.line::before,
+.byline::before {
+	content: attr(data-print);
+}
+
+.ghost {
+	opacity: 0.3;
+}
+
+.byline {
+	overflow: hidden;
+	margin-block: -1.2cqw;
+	font-size: max(4.8cqw, 8.5px);
+	font-weight: 500;
+	letter-spacing: 0;
+	line-height: 1.3;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

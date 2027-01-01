@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Button } from '../button/Button';
 import { Sheet } from './Dialog';
 import styles from './dialog.module.css';

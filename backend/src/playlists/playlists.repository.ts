@@ -17,18 +17,14 @@ import { toUnixTimestampSeconds } from '../shared/time';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import type {
+	PlaylistAggregate,
 	PlaylistRow,
 	PlaylistTrackRow,
 	PlaylistTrackWithTrack,
 	TrackRow
 } from './playlists.dto';
+import { loadPlaylistCovers } from './playlist-covers.repository';
 import { playlistTracks, playlists } from './playlists.orm';
-
-export type PlaylistAggregate = {
-	row: PlaylistRow;
-	trackCount: number;
-	totalDurationMs: number;
-};
 
 export type ListPlaylistsInput = {
 	tenantId: Id<'tenant'>;
@@ -133,7 +129,8 @@ export type PlaylistsRepository = {
 
 export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 	async function attachAggregates(rows: PlaylistRow[]): Promise<PlaylistAggregate[]> {
-		const totals = await collectInBatches(rows.map((row) => row.id), (playlistIds) =>
+		const ids = rows.map((row) => row.id);
+		const totals = await collectInBatches(ids, (playlistIds) =>
 			db
 				.select({
 					playlistId: playlistTracks.playlistId,
@@ -152,11 +149,13 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 				)
 				.groupBy(playlistTracks.playlistId)
 		);
+		const coverSongs = await loadPlaylistCovers(db, ids);
 		const totalsByPlaylist = new Map(totals.map((total) => [total.playlistId, total]));
 		return rows.map((row) => ({
 			row,
 			trackCount: Number(totalsByPlaylist.get(row.id)?.trackCount ?? 0),
-			totalDurationMs: Number(totalsByPlaylist.get(row.id)?.totalDurationMs ?? 0)
+			totalDurationMs: Number(totalsByPlaylist.get(row.id)?.totalDurationMs ?? 0),
+			coverSongs: coverSongs.get(row.id) ?? []
 		}));
 	}
 
@@ -230,7 +229,7 @@ export function createPlaylistsRepository(db: Db): PlaylistsRepository {
 				.from(playlists)
 				.where(eq(playlists.id, input.id))
 				.limit(1);
-			return { row: created[0]!, trackCount: 0, totalDurationMs: 0 };
+			return { row: created[0]!, trackCount: 0, totalDurationMs: 0, coverSongs: [] };
 		},
 
 		updatePlaylist: async (input) => {

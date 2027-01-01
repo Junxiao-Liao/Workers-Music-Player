@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { IconButton, Slider } from '../../ui';
 import { MutedGlyph, VolumeGlyph } from '../../ui/icon/glyphs';

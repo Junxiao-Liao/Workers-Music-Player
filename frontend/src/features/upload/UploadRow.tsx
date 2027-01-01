@@ -1,11 +1,10 @@
 import { memo } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { joinArtists } from '../../domain/artist-names';
 import { reloadLatest } from '../../app-update';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Artwork, Button, Icon, IconButton } from '../../ui';
-import { CloseGlyph, EditGlyph, LyricsGlyph } from '../../ui/icon/glyphs';
-import { withVars } from '../../ui/lib/css-vars';
+import { CloseGlyph, EditGlyph, LyricsGlyph, SongGlyph } from '../../ui/icon/glyphs';
 import { useObjectUrl } from '../tracks/useObjectUrl';
 import { UploadStatus } from './UploadStatus';
 import { isUnusable, type Upload } from './upload.type';
@@ -46,7 +45,13 @@ export const UploadRow = memo(function UploadRow({ upload, onEdit }: UploadRowPr
 	const subtitle = [joinArtists(artists) || (details ? t('upload_no_artist') : null), album].filter(Boolean).join(' · ');
 	return (
 		<li className={styles.upload} data-interactive={editable || landed !== null || undefined} aria-label={title}>
-			<Artwork src={landed ? landed.coverUrl : coverUrl} name={album || title} size={44} />
+			{landed || details ? (
+				<Artwork src={landed ? landed.coverUrl : coverUrl} name={album || title} artist={artists[0]} size={40} />
+			) : (
+				<span className={styles.unknown}>
+					<Icon glyph={SongGlyph} size={18} />
+				</span>
+			)}
 			<div className={styles.names}>
 				<UploadTitle upload={upload} title={title} editable={editable} onEdit={onEdit} />
 				{subtitle ? (
@@ -75,7 +80,6 @@ export const UploadRow = memo(function UploadRow({ upload, onEdit }: UploadRowPr
 				{editable ? <IconButton size="small" label={t('track_edit')} icon={EditGlyph} onClick={() => onEdit(id)} /> : null}
 				{landed ? null : <IconButton size="small" label={t('upload_remove')} icon={CloseGlyph} onClick={() => removeUpload(id)} />}
 			</div>
-			{stage.kind === 'converting' ? <span aria-hidden className={styles.progress} style={withVars({ '--upload-progress': stage.fraction })} /> : null}
 		</li>
 	);
 });

@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next';
 import { canAdminister } from '../domain/permissions';
 import { useLibraryAccess } from '../hooks/useLibraryAccess';
-import { Button, ButtonLink, EmptyState } from '../ui';
+import { useTranslation } from '../i18n/useTranslation';
+import { Button, ButtonLink, PageState } from '../ui';
 import { useSignOut } from './useSignOut';
 
 export function NoLibrary() {
@@ -9,13 +9,16 @@ export function NoLibrary() {
 	const access = useLibraryAccess();
 	const signOut = useSignOut();
 	return (
-		<EmptyState
+		<PageState
+			level={1}
 			message={t('library_none')}
 			action={
 				canAdminister(access) ? (
-					<ButtonLink to="/admin">{t('admin_dashboard_title')}</ButtonLink>
+					<ButtonLink to="/admin" variant="primary">
+						{t('admin_dashboard_title')}
+					</ButtonLink>
 				) : (
-					<Button pending={signOut.pending} onClick={signOut.start}>
+					<Button variant="primary" pending={signOut.pending} onClick={signOut.start}>
 						{t('auth_sign_out')}
 					</Button>
 				)

@@ -26,6 +26,7 @@
 	"include": [
 		"src",
 		"harness",
-		"vite.worker.ts"
+		"vite.worker.ts",
+		"vite.chunks.ts"
 	]
 }
