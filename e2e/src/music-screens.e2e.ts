@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
 import { lyricsFile, songFile } from './helpers/song-files';
+import { addMusicButton, chooseFiles, converted, openStrip, stripToggle, uploadRow, uploadStrip } from './helpers/uploading';
 
 const looks = [
 	{ name: 'desktop-dark', viewport: { width: 1280, height: 800 }, colorScheme: 'dark', hasTouch: false },
@@ -30,30 +31,32 @@ for (const { name, ...look } of looks) {
 		test('adding, editing and arranging songs fit the screen', async ({ page }) => {
 			await authenticatePage(page);
 			const stamp = `${name} ${Date.now()}`;
-			await page.goto('/upload');
-			await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
-			await settle(page, `${name}-upload-empty`);
-			await page.locator('input[type="file"][accept*=".lrc"]').setInputFiles([
+			await page.goto('/library');
+			await expect(addMusicButton(page)).toBeVisible();
+			await chooseFiles(page, [
 				songFile({ name: 'first.flac', frequency: 300, tags: { title: `Night Drive ${stamp}`, artist: 'Mai Kuraki', album: 'Evening Roads' } }),
 				lyricsFile('first.lrc', lyrics),
 				songFile({ name: 'A recording with an unusually long file name that must be shortened.flac', frequency: 350 }),
 				{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, 7) },
 				songFile({ name: 'long.flac', frequency: 400, seconds: 240, tags: { title: `Long Way ${stamp}`, artist: '王菲', album: '寓言' } })
 			]);
-			const uploads = page.getByRole('main').getByRole('listitem');
-			await expect(uploads.filter({ hasText: 'broken' }).getByRole('alert')).toBeVisible({ timeout: 45_000 });
-			await expect(uploads.filter({ hasText: 'Long Way' })).toBeVisible();
-			await settle(page, `${name}-upload-preparing`);
-			await uploads.filter({ hasText: 'Night Drive' }).getByRole('button', { name: 'Edit' }).click();
+			await openStrip(page);
+			await expect(uploadRow(page, 'broken').getByRole('alert')).toBeVisible(converted);
+			await expect(uploadRow(page, 'Long Way')).toBeVisible();
+			await settle(page, `${name}-upload-adding`);
+			await expect(stripToggle(page)).toContainText('1 song not added', { timeout: 60_000 });
+			await settle(page, `${name}-upload-failed`);
+			await uploadRow(page, 'broken').getByRole('button', { name: 'Remove' }).click();
+			await expect(stripToggle(page)).toContainText('Added 3 songs');
+			await expect(uploadStrip(page).getByRole('button', { name: 'Play now' })).toBeInViewport({ ratio: 1 });
+			await settle(page, `${name}-upload-done`);
+
+			await uploadRow(page, 'Night Drive').getByRole('link').click();
+			await expect(page.getByRole('heading', { name: `Night Drive ${stamp}` })).toBeVisible();
+			await page.getByRole('button', { name: 'Edit', exact: true }).click();
 			await expect(page.getByRole('dialog').getByRole('img', { name: 'Cover' })).toBeVisible();
 			await settle(page, `${name}-song-form`);
 			await page.getByRole('button', { name: 'Cancel' }).click();
-			await page.getByRole('button', { name: 'Add 3 songs' }).click();
-			await expect(page.getByText('Added', { exact: true })).toHaveCount(3, { timeout: 60_000 });
-			await settle(page, `${name}-upload-done`);
-
-			await uploads.filter({ hasText: 'Night Drive' }).getByRole('link').click();
-			await expect(page.getByRole('heading', { name: `Night Drive ${stamp}` })).toBeVisible();
 			await expect(page.getByText('City lights are fading')).toBeVisible();
 			await settle(page, `${name}-song`);
 

@@ -1,9 +1,10 @@
-import type { ConversionFailureKind, SongIdentity } from '../../audio-conversion';
+import type { ConversionFailure, ConversionFailureKind, SongIdentity } from '../../audio-conversion';
 import { errorKeyOf } from '../../domain/error-key';
 import { trackNumberOrNull, yearOrNull, type SongDetails } from '../../domain/song-details';
 import { addSong, findCopy, hasNoCopy, hasSpaceFor, isAlreadyHere, type SongCopy } from '../../queries/uploads';
-import type { UploadChange } from './upload-store';
-import type { ActiveStage, Payload, Stage, Upload } from './upload.type';
+import { identicalFiles } from './identical-files';
+import { useUploadStore, type UploadChange } from './upload-store';
+import { isLanded, type ActiveStage, type Payload, type Stage, type Upload } from './upload.type';
 
 export type UploadRun = {
 	upload: Upload;
@@ -24,6 +25,13 @@ const failedPreparation = (kind: ConversionFailureKind, resume: ActiveStage): St
 	return { kind: 'failed', messageKey: messageKey ?? 'upload_error_prepare', resume: messageKey ? null : resume, outdated: kind === 'outdated' };
 };
 
+type Attempt = { ok: true } | { ok: false; failure: ConversionFailure };
+
+const withSecondChance = async <Result extends Attempt>(attempt: () => Promise<Result>): Promise<Result> => {
+	const first = await attempt();
+	return !first.ok && first.failure.kind === 'unexpected' ? attempt() : first;
+};
+
 const titleFrom = (file: File) => file.name.replace(/\.[^.]+$/, '');
 
 const detailsFor = ({ file, lyricsFile }: Upload, { tags }: SongIdentity): SongDetails => ({
@@ -41,10 +49,16 @@ const stageForCopy = (copy: SongCopy, otherwise: ActiveStage): Stage => {
 	return copy.kind === 'elsewhere' ? { kind: 'ready', payload: { kind: 'copy', durationMs: copy.durationMs } } : otherwise;
 };
 
-export async function identifyUpload({ upload, signal, write }: UploadRun): Promise<void> {
+const copyOf = (originalSha256: string, { upload, signal }: UploadRun): Promise<SongCopy> =>
+	findCopy(originalSha256, { libraryId: upload.libraryId, signal }).catch((): SongCopy => ({ kind: 'none' }));
+
+const hasLandedCopy = (upload: Upload): boolean => identicalFiles(upload, useUploadStore.getState().uploads).some(isLanded);
+
+export async function identifyUpload(run: UploadRun): Promise<void> {
+	const { upload, signal, write } = run;
 	write({ stage: { kind: 'identifying' } });
 	const { identifySong } = await import('../../audio-conversion');
-	const result = await identifySong(upload.file, { signal });
+	const result = await withSecondChance(() => identifySong(upload.file, { signal }));
 	if (!result.ok) {
 		write({ stage: failedPreparation(result.failure.kind, { kind: 'waiting' }) });
 		return;
@@ -53,16 +67,22 @@ export async function identifyUpload({ upload, signal, write }: UploadRun): Prom
 	write((current) =>
 		current.details
 			? { originalSha256 }
-			: { originalSha256, details: detailsFor(current, result.song), cover: cover && { image: cover.blob, chosen: false } }
+			: { originalSha256, details: detailsFor(current, result.song), cover: cover && cover.blob }
 	);
-	const copy = await findCopy(originalSha256, { libraryId: upload.libraryId, signal }).catch((): SongCopy => ({ kind: 'none' }));
-	write({ stage: stageForCopy(copy, { kind: 'identified' }) });
+	write({ stage: stageForCopy(await copyOf(originalSha256, run), { kind: 'identified' }) });
 }
 
-export async function convertUpload({ upload, signal, write }: UploadRun): Promise<void> {
+export async function convertUpload(run: UploadRun): Promise<void> {
+	const { upload, signal, write } = run;
 	write({ stage: { kind: 'converting', fraction: 0 } });
+	if (upload.originalSha256 && hasLandedCopy(upload)) {
+		const stage = stageForCopy(await copyOf(upload.originalSha256, run), { kind: 'identified' });
+		if (stage.kind !== 'identified') return write({ stage });
+	}
 	const { convertSong } = await import('../../audio-conversion');
-	const result = await convertSong(upload.file, { signal, onProgress: ({ fraction }) => write({ stage: { kind: 'converting', fraction } }) });
+	const result = await withSecondChance(() =>
+		convertSong(upload.file, { signal, onProgress: ({ fraction }) => write({ stage: { kind: 'converting', fraction } }) })
+	);
 	write({
 		stage: result.ok
 			? { kind: 'ready', payload: { kind: 'audio', file: result.song.file, sha256: result.song.sha256, durationMs: result.song.duration * 1000 } }
@@ -73,11 +93,11 @@ export async function convertUpload({ upload, signal, write }: UploadRun): Promi
 const refusal = async (payload: Payload, { cover, libraryId }: Upload, signal: AbortSignal): Promise<string | null> => {
 	if (payload.kind === 'copy') return null;
 	if (payload.file.size > largestUploadBytes) return 'upload_error_too_large';
-	return (await hasSpaceFor(payload.file.size + (cover?.image.size ?? 0), { libraryId, signal })) ? null : 'upload_error_space';
+	return (await hasSpaceFor(payload.file.size + (cover?.size ?? 0), { libraryId, signal })) ? null : 'upload_error_space';
 };
 
 async function send({ upload, signal, write }: UploadRun, originalSha256: string, details: SongDetails, prepared: Payload): Promise<Stage> {
-	const { libraryId, cover, coverRemoved } = upload;
+	const { libraryId, cover } = upload;
 	const copy = await findCopy(originalSha256, { libraryId, signal });
 	if (copy.kind === 'here') return stageForCopy(copy, { kind: 'identified' });
 	if (copy.kind === 'none' && prepared.kind === 'copy') return { kind: 'identified' };
@@ -86,7 +106,7 @@ async function send({ upload, signal, write }: UploadRun, originalSha256: string
 	const messageKey = await refusal(payload, upload, signal);
 	if (messageKey) return { kind: 'failed', messageKey, resume: { kind: 'ready', payload } };
 	const song = await addSong(
-		{ libraryId, originalSha256, details, durationMs: payload.durationMs, cover, coverRemoved, audio: payload.kind === 'audio' ? payload : null },
+		{ libraryId, originalSha256, details, durationMs: payload.durationMs, cover, audio: payload.kind === 'audio' ? payload : null },
 		signal
 	);
 	return { kind: 'landed', song, found: false };

@@ -10,7 +10,6 @@ import { useServerQueueBootstrap } from '../queries/queue';
 import { usePlayerStore } from '../stores/player/player-store';
 import { usePlayerUiStore } from '../stores/ui/player-ui';
 import { Deferred, showToast, UiProvider } from '../ui';
-import { AddingStatus } from './AddingStatus';
 import { AccountMenu } from './AccountMenu';
 import { LibraryHeader } from './LibraryHeader';
 import { NavLinks } from './NavLinks';
@@ -48,14 +47,12 @@ export function AppShell() {
 						<LibraryHeader />
 						{id ? <NavLinks className={styles.sideNav} linkClassName={styles.sideLink} /> : null}
 						<div className={styles.sidebarEnd}>
-							<AddingStatus />
 							<AccountMenu />
 						</div>
 					</div>
 				) : (
 					<header className={styles.topBar}>
 						<LibraryHeader />
-						<AddingStatus compact />
 						<AccountMenu compact />
 					</header>
 				)}

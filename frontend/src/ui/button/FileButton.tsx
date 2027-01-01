@@ -7,34 +7,43 @@ type FileButtonProps = {
 	label: string;
 	accept: string;
 	multiple?: boolean;
-	variant?: ButtonVariant;
+	variant?: Exclude<ButtonVariant, 'danger' | 'dangerSolid'>;
 	size?: 'small' | 'medium';
 	icon?: IconGlyph;
 	iconOnly?: boolean;
 	disabled?: boolean;
+	onOpen?: () => void;
 	onFiles: (files: readonly File[]) => void;
 };
 
-export function FileButton({ label, accept, multiple = false, variant = 'secondary', size = 'medium', icon, iconOnly = false, disabled = false, onFiles }: FileButtonProps) {
+function takeFiles(input: HTMLInputElement, onFiles: FileButtonProps['onFiles']) {
+	const files = Array.from(input.files ?? []);
+	input.value = '';
+	if (files.length > 0) onFiles(files);
+}
+
+export function FileButton({ label, accept, multiple = false, variant = 'secondary', size = 'medium', icon, iconOnly = false, disabled = false, onOpen, onFiles }: FileButtonProps) {
 	const input = useRef<HTMLInputElement>(null);
-	const open = () => input.current?.click();
+	const open = () => {
+		onOpen?.();
+		input.current?.click();
+	};
+	const listen = (element: HTMLInputElement | null) => {
+		input.current = element;
+		if (element) element.onchange = () => takeFiles(element, onFiles);
+	};
 	return (
 		<>
 			<input
-				ref={input}
+				ref={listen}
 				type="file"
 				hidden
 				accept={accept}
 				multiple={multiple}
 				aria-label={label}
-				onChange={({ currentTarget }) => {
-					const files = Array.from(currentTarget.files ?? []);
-					currentTarget.value = '';
-					if (files.length > 0) onFiles(files);
-				}}
 			/>
 			{iconOnly && icon ? (
-				<IconButton label={label} icon={icon} variant="secondary" size={size} disabled={disabled} onClick={open} />
+				<IconButton label={label} icon={icon} variant={variant} size={size} disabled={disabled} onClick={open} />
 			) : (
 				<Button variant={variant} size={size} icon={icon} disabled={disabled} onClick={open}>
 					{label}

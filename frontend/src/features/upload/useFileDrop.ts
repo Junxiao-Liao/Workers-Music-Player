@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { droppedFiles, type Drop } from './dropped-files';
+import { droppedFiles } from './dropped-files';
+import type { ChosenFiles } from './useAddMusic';
 
 const carriesFiles = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes('Files') ?? false;
 
-export function useFileDrop(enabled: boolean, onDrop: (drop: Drop) => void): boolean {
+export function useFileDrop(enabled: boolean, onDrop: (chosen: ChosenFiles) => void): boolean {
 	const [dragging, setDragging] = useState(false);
 	const receive = useEffectEvent(onDrop);
 

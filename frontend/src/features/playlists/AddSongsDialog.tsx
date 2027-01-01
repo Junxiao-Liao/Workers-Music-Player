@@ -44,7 +44,7 @@ export function AddSongsDialog({ playlist, present, onClose }: AddSongsDialogPro
 			onSubmit={submit}
 			footer={
 				<Button type="submit" variant="primary" disabled={chosen.size === 0} pending={add.isPending}>
-					{chosen.size === 0 ? t('playlist_add_songs') : t('upload_review_start', { count: chosen.size })}
+					{chosen.size === 0 ? t('playlist_add_songs') : t('playlist_add_count', { count: chosen.size })}
 				</Button>
 			}
 		>

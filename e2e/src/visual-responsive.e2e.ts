@@ -144,7 +144,6 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 		['/playlists', 'Playlists', 'mobile-playlists'],
 		[`/playlists/${playlist.id}`, playlistName, 'mobile-playlist-detail'],
 		['/search', 'Search', 'mobile-search'],
-		['/upload', 'Add music', 'mobile-upload'],
 		['/settings', 'Settings', 'mobile-settings'],
 		['/admin', 'Admin', 'mobile-admin']
 	];

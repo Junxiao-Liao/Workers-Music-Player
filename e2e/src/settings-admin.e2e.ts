@@ -189,7 +189,7 @@ test('an admin adds a person who can listen straight away, then manages the acco
 	await signInThroughForm(personPage, username, password);
 	await expect(personPage.getByText(library.name)).toBeVisible();
 	await personPage.goto('/library');
-	await expect(personPage.getByRole('link', { name: 'Add music' }).first()).toBeVisible();
+	await expect(personPage.getByRole('button', { name: 'Add music' }).first()).toBeVisible();
 
 	await expect(row(page, username)).toContainText(`${library.name} · Can edit`);
 	await expect(page.getByRole('list', { name: 'People' }).getByRole('listitem')).toHaveCount(1);

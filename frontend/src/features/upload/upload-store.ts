@@ -1,13 +1,13 @@
 import { create } from 'zustand';
-import type { Upload } from './upload.type';
+import type { TrackDto } from '../../api/client';
+import { isFailed, isUnderway, type Upload } from './upload.type';
 
 type UploadStore = {
 	libraryId: string | null;
 	uploads: readonly Upload[];
-	editedId: string | null;
 };
 
-export const useUploadStore = create<UploadStore>()(() => ({ libraryId: null, uploads: [], editedId: null }));
+export const useUploadStore = create<UploadStore>()(() => ({ libraryId: null, uploads: [] }));
 
 const setUploads = (change: (uploads: readonly Upload[]) => readonly Upload[]) =>
 	useUploadStore.setState(({ uploads }) => ({ uploads: change(uploads) }));
@@ -27,8 +27,21 @@ export const changeUpload = (id: string, change: UploadChange) =>
 		(upload) => (typeof change === 'function' ? change(upload) : change)
 	);
 
-export const editUploadWithId = (editedId: string | null) => useUploadStore.setState({ editedId });
+const showsSong = ({ stage }: Upload, id: string) => stage.kind === 'landed' && stage.song.id === id;
+
+export const amendLandedSong = (song: TrackDto) =>
+	changeUploads(
+		(upload) => showsSong(upload, song.id),
+		({ stage }) => (stage.kind === 'landed' ? { stage: { ...stage, song } } : {})
+	);
+
+export const dropLandedSong = (id: string) => dropUploads((upload) => showsSong(upload, id));
 
 export const uploadById = (id: string): Upload | undefined => useUploadStore.getState().uploads.find((upload) => upload.id === id);
 
-export const uploadsHere = ({ libraryId, uploads }: Pick<UploadStore, 'libraryId' | 'uploads'>): readonly Upload[] => uploads.filter((upload) => upload.libraryId === libraryId);
+export const uploadsHere = ({ libraryId, uploads }: UploadStore): readonly Upload[] => uploads.filter((upload) => upload.libraryId === libraryId);
+
+export type UploadNews = { kind: 'adding' | 'failed'; count: number };
+
+export const underwayCount = (state: UploadStore): number => uploadsHere(state).filter(isUnderway).length;
+export const failedCount = (state: UploadStore): number => uploadsHere(state).filter(isFailed).length;

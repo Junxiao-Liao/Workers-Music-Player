@@ -6,7 +6,7 @@ import { QueryState } from '../../components/QueryState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useArtistsQuery } from '../../queries/artists';
-import { AddMusicLink } from '../songs/AddMusicLink';
+import { AddMusicButton } from '../upload/AddMusicButton';
 import { HeaderTools } from '../songs/HeaderTools';
 import { useLibraryIsEmpty } from '../songs/useLibraryIsEmpty';
 import { Button, PageState } from '../../ui';
@@ -25,13 +25,13 @@ export function ArtistsPage() {
 	const list = useRef<HTMLUListElement>(null);
 	const jumpTo = (letter: string) => list.current?.children[indexOfLetter(artists, letter)]?.scrollIntoView({ block: 'start' });
 
-	if (libraryEmpty) return <PageState message={t('songs_empty')} action={<AddMusicLink primary />} />;
+	if (libraryEmpty) return <PageState message={t('songs_empty')} action={<AddMusicButton look="primary" />} />;
 
 	return (
 		<div className={styles.library}>
 			<HeaderTools>
 				<HeaderSearch label={t('artists_filter')} value={filter} onValueChange={setFilter} />
-				<AddMusicLink />
+				<AddMusicButton look="tool" />
 			</HeaderTools>
 			<QueryState
 				{...query}

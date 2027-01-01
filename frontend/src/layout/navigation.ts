@@ -10,7 +10,7 @@ export type NavItem = {
 
 export const navItems = [
 	{ to: '/', labelKey: 'nav_home', icon: HomeGlyph, sections: [''] },
-	{ to: '/library', labelKey: 'songs_title', icon: SongGlyph, sections: ['library', 'artists', 'upload'] },
+	{ to: '/library', labelKey: 'songs_title', icon: SongGlyph, sections: ['library', 'artists'] },
 	{ to: '/playlists', labelKey: 'nav_playlists', icon: PlaylistGlyph, sections: ['playlists'] },
 	{ to: '/search', labelKey: 'search_title', icon: SearchGlyph, sections: ['search'] }
 ] as const satisfies readonly NavItem[];

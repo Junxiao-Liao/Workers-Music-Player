@@ -1,34 +1,38 @@
 import type { SessionDto } from '../../api/client';
-import { translate } from '../../i18n';
-import type { SongDetails } from '../../domain/song-details';
 import { queryClient } from '../../queries/query-client';
 import { sessionKeys } from '../../queries/session';
-import { refreshSongViews } from '../../queries/trackMutations';
-import { usePlayerStore } from '../../stores/player/player-store';
-import { showToast } from '../../ui';
+import { onSongChange } from '../../queries/song-changes';
 import type { IntakeSong } from './file-intake';
+import { waitsForIdentical } from './identical-files';
+import { amendLandedFile, forgetAllLanded, forgetLanded, rememberLanded } from './landed-files';
+import { laneLimits } from './lane-limits';
+import { lyricsLeftToSave, saveLateLyrics } from './late-lyrics';
 import { createLane } from './upload-lanes';
-import { appendUploads, changeUpload, changeUploads, dropUploads, editUploadWithId, uploadById, uploadsHere, useUploadStore, type UploadChange } from './upload-store';
+import { followUploadNews } from './upload-news';
+import {
+	amendLandedSong,
+	appendUploads,
+	changeUpload,
+	changeUploads,
+	dropLandedSong,
+	dropUploads,
+	uploadById,
+	uploadsHere,
+	useUploadStore,
+	type UploadChange
+} from './upload-store';
 import { convertUpload, identifyUpload, sendUpload, type UploadRun } from './upload-work';
-import { isAdding, isFailed, isLanded, isUnderway, landedSongs, needsApproval, restingStage, type Stage, type Upload, type UploadCover } from './upload.type';
+import { isFailed, isLanded, isUnderway, restingStage, type Stage, type Upload } from './upload.type';
 
 const running = new Map<string, AbortController>();
 
-const refreshGapMs = 5_000;
-
-let pageOpen = false;
-let refreshedAt = 0;
-
-const announceWhenDone = () => {
-	const uploads = uploadsHere(useUploadStore.getState());
-	if (pageOpen || uploads.some(isAdding)) return;
-	const added = landedSongs(uploads.filter(({ stage }) => stage.kind === 'landed' && !stage.found));
-	const failed = uploads.filter((upload) => isFailed(upload) && upload.approved).length;
-	if (failed > 0) showToast(translate('upload_some_failed', { count: failed }), { tone: 'error' });
-	else if (added.length > 0) {
-		const play = { label: translate('upload_play_now'), onAction: () => usePlayerStore.getState().playTracks(added) };
-		showToast(translate('upload_finished', { count: added.length }), { action: play });
-	}
+const settleLanded = ({ id, details }: Upload) => {
+	const upload = uploadById(id);
+	if (upload?.stage.kind !== 'landed') return;
+	const { song } = upload.stage;
+	rememberLanded(upload.libraryId, upload.file, song);
+	const lyrics = lyricsLeftToSave(upload, details?.lyrics ?? null);
+	if (lyrics) saveLateLyrics(song, lyrics);
 };
 
 const startRun = (work: (run: UploadRun) => Promise<void>) => async (upload: Upload) => {
@@ -44,25 +48,19 @@ const startRun = (work: (run: UploadRun) => Promise<void>) => async (upload: Upl
 		write({ stage: { kind: 'failed', messageKey: 'upload_error_prepare', resume: { kind: 'waiting' } } });
 	} finally {
 		if (running.get(upload.id) === controller) running.delete(upload.id);
-		announceWhenDone();
 	}
+	settleLanded(upload);
 };
 
-const nextAt = (kind: Stage['kind'], also: (upload: Upload) => boolean = () => true) => () =>
-	uploadsHere(useUploadStore.getState()).find((upload) => upload.stage.kind === kind && also(upload));
-
-const land = async (run: UploadRun) => {
-	await sendUpload(run);
-	const finished = !uploadsHere(useUploadStore.getState()).some(isAdding);
-	if (!finished && Date.now() - refreshedAt < refreshGapMs) return;
-	refreshedAt = Date.now();
-	refreshSongViews();
+const nextAt = (kind: Stage['kind']) => () => {
+	const uploads = uploadsHere(useUploadStore.getState());
+	return uploads.find((upload) => upload.stage.kind === kind && !waitsForIdentical(upload, uploads));
 };
 
 const lanes = [
-	createLane({ next: nextAt('waiting'), run: startRun(identifyUpload) }),
-	createLane({ next: nextAt('identified'), run: startRun(convertUpload) }),
-	createLane({ next: nextAt('ready', ({ approved, id }) => approved && id !== useUploadStore.getState().editedId), run: startRun(land) })
+	createLane({ limit: laneLimits.identify, next: nextAt('waiting'), run: startRun(identifyUpload) }),
+	createLane({ limit: laneLimits.convert, next: nextAt('identified'), run: startRun(convertUpload) }),
+	createLane({ limit: laneLimits.send, next: nextAt('ready'), run: startRun(sendUpload) })
 ];
 
 const stop = (id: string) => {
@@ -74,9 +72,17 @@ const stopAll = () => {
 	for (const id of [...running.keys()]) stop(id);
 };
 
+const isBatchOver = () => !uploadsHere(useUploadStore.getState()).some(isUnderway);
+
+const dropLandedHere = () => {
+	const here = uploadsHere(useUploadStore.getState());
+	dropUploads((upload) => here.includes(upload) && isLanded(upload));
+};
+
 export function addSongs(songs: readonly IntakeSong[]) {
 	const { libraryId } = useUploadStore.getState();
-	if (!libraryId) return;
+	if (!libraryId || songs.length === 0) return;
+	if (isBatchOver()) dropLandedHere();
 	appendUploads(
 		songs.map(({ file, lyrics }) => ({
 			id: crypto.randomUUID(),
@@ -86,33 +92,18 @@ export function addSongs(songs: readonly IntakeSong[]) {
 			originalSha256: null,
 			details: null,
 			cover: null,
-			coverRemoved: false,
-			stage: { kind: 'waiting' },
-			approved: false
+			stage: { kind: 'waiting' }
 		}))
 	);
 }
 
-export function attachLyrics(id: string, lyrics: string) {
-	const upload = uploadById(id);
-	if (upload) changeUpload(id, { lyricsFile: lyrics, details: upload.details && { ...upload.details, lyrics } });
-}
+const resumed = ({ stage }: Upload): Partial<Upload> => (stage.kind === 'failed' && stage.resume ? { stage: stage.resume } : {});
 
-export function editUpload(id: string, details: SongDetails, cover: UploadCover | null, coverRemoved: boolean) {
-	changeUpload(id, { details, cover, coverRemoved });
-}
+export const retryUpload = (id: string) => changeUpload(id, resumed);
 
-export function approveUploads() {
-	const { libraryId } = useUploadStore.getState();
-	changeUploads(
-		(upload) => upload.libraryId === libraryId && needsApproval(upload),
-		() => ({ approved: true })
-	);
-}
-
-export function retryUpload(id: string) {
-	const stage = uploadById(id)?.stage;
-	if (stage?.kind === 'failed' && stage.resume) changeUpload(id, { stage: stage.resume });
+export function retryFailed() {
+	const here = uploadsHere(useUploadStore.getState());
+	changeUploads((upload) => here.includes(upload), resumed);
 }
 
 export function removeUpload(id: string) {
@@ -120,18 +111,13 @@ export function removeUpload(id: string) {
 	dropUploads((upload) => upload.id === id);
 }
 
-function dropFinished() {
+export function removeFailed() {
 	const here = uploadsHere(useUploadStore.getState());
-	if (!here.some(isAdding)) dropUploads((upload) => here.includes(upload) && isLanded(upload));
+	dropUploads((upload) => here.includes(upload) && isFailed(upload));
 }
 
-export function openUploadPage() {
-	pageOpen = true;
-	return () => {
-		pageOpen = false;
-		editUploadWithId(null);
-		dropFinished();
-	};
+export function clearFinished() {
+	if (isBatchOver() && !uploadsHere(useUploadStore.getState()).some(isFailed)) dropLandedHere();
 }
 
 function followLibrary() {
@@ -139,7 +125,8 @@ function followLibrary() {
 	const libraryId = session?.activeTenantId ?? null;
 	if (!session) {
 		stopAll();
-		useUploadStore.setState({ libraryId, uploads: [], editedId: null });
+		forgetAllLanded();
+		useUploadStore.setState({ libraryId, uploads: [] });
 	} else if (libraryId !== useUploadStore.getState().libraryId) {
 		stopAll();
 		changeUploads(
@@ -158,5 +145,15 @@ useUploadStore.subscribe(() => lanes.forEach((advance) => advance()));
 queryClient.getQueryCache().subscribe(({ type, query }) => {
 	if (query.queryKey[0] === sessionKeys.session[0] && (type === 'updated' || type === 'removed')) followLibrary();
 });
+onSongChange((change) => {
+	if (change.kind === 'saved') {
+		amendLandedSong(change.song);
+		amendLandedFile(change.song);
+	} else {
+		dropLandedSong(change.songId);
+		forgetLanded(change.songId);
+	}
+});
+followUploadNews();
 followLibrary();
 window.addEventListener('beforeunload', warnBeforeUnload);

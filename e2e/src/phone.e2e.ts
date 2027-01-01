@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
+import { songFile } from './helpers/song-files';
+import { chooseFiles, converted, openStrip, stripToggle, uploadRow, uploadStrip } from './helpers/uploading';
 
 async function expectInsideViewport(page: Page) {
 	const { content, viewport } = await page.evaluate(() => ({
@@ -36,6 +38,28 @@ for (const width of [320, 390]) {
 			await expect(player.getByText(chinese!.title)).toBeVisible();
 			await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeInViewport({ ratio: 1 });
 			await expect(page.locator('audio')).toHaveJSProperty('paused', false);
+			await expectInsideViewport(page);
+		});
+
+		test('adding songs fits the screen with controls big enough to tap', async ({ page }) => {
+			await authenticatePage(page, 'member');
+			await page.goto('/library');
+			await chooseFiles(page, [
+				songFile({ name: 'a.flac', frequency: 310, seconds: 1, tags: { title: `一首名字特别特别长的歌曲 ${Date.now()}`, artist: 'An orchestra with a long name' } }),
+				{ name: 'an unusually long name for a broken file.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, 7) }
+			]);
+			await expect(stripToggle(page)).toContainText('1 song not added', converted);
+			await openStrip(page);
+			const remove = uploadRow(page, 'broken file').getByRole('button', { name: 'Remove' });
+			const box = await remove.boundingBox();
+			expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+			await remove.tap();
+			for (const name of ['Play now', 'Add to playlist', 'Dismiss']) {
+				await expect(uploadStrip(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+			}
+			const edge = (await uploadStrip(page).boundingBox())!;
+			const last = (await uploadStrip(page).getByRole('button', { name: 'Add to playlist' }).boundingBox())!;
+			expect(last.x + last.width).toBeLessThanOrEqual(edge.x + edge.width);
 			await expectInsideViewport(page);
 		});
 	});

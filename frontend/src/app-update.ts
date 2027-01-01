@@ -21,12 +21,13 @@ async function installLatest(): Promise<void> {
 	if (next) await activated(next);
 }
 
-export async function reloadLatest(): Promise<void> {
+export async function reloadLatest(isWelcome: () => boolean = () => true): Promise<void> {
 	await installLatest().catch(() => undefined);
+	if (!isWelcome()) return;
 	window.sessionStorage.setItem(storageKey, String(Date.now()));
 	window.location.reload();
 }
 
-export async function reloadLatestOnce(): Promise<void> {
-	if (!reloadedRecently()) await reloadLatest();
+export async function reloadLatestOnce(isWelcome: () => boolean): Promise<void> {
+	if (!reloadedRecently() && isWelcome()) await reloadLatest(isWelcome);
 }

@@ -36,12 +36,14 @@ test('invalid credentials are rejected and demo listening is viewer-only', async
 	await page.getByRole('button', { name: 'Try Demo' }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Add music' })).toHaveCount(0);
 	await page.goto('/library');
-	await expect(page.getByRole('heading', { name: 'Songs' })).toBeAttached();
-	await expect(page.getByRole('link', { name: 'Add music' })).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Songs', exact: true })).toBeAttached();
+	await expect(page.getByRole('button', { name: 'Add music' })).toHaveCount(0);
 	await page.goto('/upload');
-	await expect(page.getByText("You can't add songs to this library")).toBeVisible();
+	await expect(page).toHaveURL(/\/library$/);
+	await expect(page.getByRole('heading', { name: 'Songs', exact: true })).toBeAttached();
+	await expect(page.locator('input[type="file"]')).toHaveCount(0);
 });
 
 test('members can sign out and are returned to sign-in', async ({ page }) => {
