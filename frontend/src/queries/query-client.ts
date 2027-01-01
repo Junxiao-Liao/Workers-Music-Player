@@ -91,6 +91,9 @@ function followActiveLibrary(nextLibraryId: string | null) {
 	if (switched) void queryClient.resetQueries({ predicate: ({ queryKey }) => !libraryIndependentKeys.has(queryKey[0]) });
 }
 
+const retryRefusedQueries = () =>
+	queryClient.refetchQueries({ type: 'active', predicate: ({ state }) => state.status === 'error' && lostLibraryAccess(state.error) });
+
 queryClient.getQueryCache().subscribe((event) => {
 	if (event.query.queryKey[0] !== sessionQueryKey) {
 		if (event.type === 'updated' && event.action.type === 'error' && lostLibraryAccess(event.action.error)) {
@@ -107,6 +110,7 @@ queryClient.getQueryCache().subscribe((event) => {
 	if (event.action.type === 'success' && isSessionSnapshot(event.query.state.data)) {
 		writeSessionSnapshot(event.query.state.data);
 		followActiveLibrary(event.query.state.data.activeTenantId);
+		if (event.query.state.data.activeTenantId) void retryRefusedQueries();
 	}
 	if (event.action.type === 'error' && isAuthError(event.action.error)) clearSessionSnapshot();
 });

@@ -72,6 +72,32 @@ test('an owner shares a library and every access change reaches the other person
 	await friendContext.close();
 });
 
+test('a person added back sees the songs even when they load before the session', async ({ page }) => {
+	const owner = await createAccount(admin, 'owner');
+	const friend = await createAccount(admin, 'friend');
+	const shared = await createLibrary(admin, owner, [{ userId: friend.id, role: 'viewer' }]);
+	const ownerSession = await signIn(owner);
+	const track = await uploadTrack(ownerSession.api, { title: `Returned Song ${Date.now()}` });
+
+	await signInThroughForm(page, friend.username);
+	await page.goto('/library');
+	await expect(page.getByRole('button', { name: track.title })).toBeVisible();
+
+	const members = `/api/libraries/${shared.id}/members`;
+	expect((await ownerSession.api.delete(`${members}/${friend.id}`)).status()).toBe(204);
+	expect((await ownerSession.api.post(members, { data: { username: friend.username, role: 'viewer' } })).status()).toBe(201);
+	await ownerSession.api.dispose();
+
+	const refused = page.waitForResponse((response) => response.url().includes('/api/tracks?') && response.status() === 403);
+	await page.route('**/api/auth/session', async (route) => {
+		await refused;
+		await route.continue();
+	});
+	await page.reload();
+	await refused;
+	await expect(page.getByRole('button', { name: track.title })).toBeVisible();
+});
+
 test('a person removed while browsing lands on what they can still open', async ({ page }) => {
 	const owner = await createAccount(admin, 'owner');
 	const friend = await createAccount(admin, 'friend');
