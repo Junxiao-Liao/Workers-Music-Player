@@ -1,48 +1,37 @@
+import { Tabs } from '@base-ui/react/tabs';
 import { songCover } from '../../domain/song-cover';
-import { Artwork } from '../../ui';
 import { ClosePlayer } from './ClosePlayer';
 import styles from './full-player.module.css';
 import { HeroCover } from './HeroCover';
 import { LyricsView } from './LyricsView';
 import { PlayerSongMenu } from './PlayerSongMenu';
+import { hasLyrics } from './player-stage';
 import type { PlayerViewProps } from './player-view';
-import { QueueView } from './QueueView';
 import { SeekBar } from './SeekBar';
 import { SongIdentity } from './SongIdentity';
-import { StageButtons } from './StageButtons';
-import { PlaybackButtons, RepeatButton, ShuffleButton } from './TransportControls';
+import { StageTabs } from './StageTabs';
+import { TransportControls } from './TransportControls';
 
-export function PhonePlayer({ item, stage, coverStage }: PlayerViewProps) {
+export function PhonePlayer({ item, stage, onStage, coverStage }: PlayerViewProps) {
 	const song = item.track;
-	const cover = songCover(song);
-	const onCover = stage === 'cover';
 	return (
-		<>
+		<Tabs.Root value={stage} onValueChange={onStage} className={styles.phone}>
 			<div className={styles.header}>
 				<ClosePlayer />
-				{onCover ? null : (
-					<>
-						<Artwork {...cover} size={48} />
-						<SongIdentity song={song} look="compact" />
-					</>
-				)}
+				<StageTabs withLyrics={hasLyrics(song)} />
 				<PlayerSongMenu song={song} />
 			</div>
-			<div className={styles.stage}>
-				{stage === 'cover' ? <HeroCover cover={cover} stage={coverStage} /> : null}
-				{stage === 'lyrics' ? <LyricsView key={song.id} song={song} /> : null}
-				{stage === 'queue' ? <QueueView look="stage" /> : null}
-			</div>
+			<Tabs.Panel value="lyrics" tabIndex={-1} className={styles.stage}>
+				<LyricsView key={song.id} song={song} />
+			</Tabs.Panel>
+			<Tabs.Panel value="cover" tabIndex={-1} className={styles.stage}>
+				<HeroCover cover={songCover(song)} stage={coverStage} />
+			</Tabs.Panel>
 			<div className={styles.deck}>
-				{onCover ? <SongIdentity song={song} look="headline" /> : null}
-				<SeekBar key={item.id} countsDown timesBelow={onCover} />
-				<PlaybackButtons size="large" />
-				<div className={styles.options}>
-					<ShuffleButton />
-					<StageButtons song={song} stage={stage} pressedMark="none" />
-					<RepeatButton />
-				</div>
+				<SongIdentity song={song} look="headline" />
+				<SeekBar key={item.id} countsDown timesBelow />
+				<TransportControls size="large" />
 			</div>
-		</>
+		</Tabs.Root>
 	);
 }

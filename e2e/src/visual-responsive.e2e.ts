@@ -144,6 +144,7 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 		['/playlists', 'Playlists', 'mobile-playlists'],
 		[`/playlists/${playlist.id}`, playlistName, 'mobile-playlist-detail'],
 		['/search', 'Search', 'mobile-search'],
+		['/queue', 'Your queue is empty', 'mobile-queue-empty'],
 		['/upload', 'Add music', 'mobile-upload'],
 		['/settings', 'Settings', 'mobile-settings'],
 		['/admin', 'Admin', 'mobile-admin']
@@ -174,7 +175,9 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	const navigationBox = await navigation.boundingBox();
 	expect(playerBox).not.toBeNull();
 	expect(navigationBox).not.toBeNull();
-	expect(playerBox!.y + playerBox!.height).toBeLessThanOrEqual(navigationBox!.y + 1);
+	expect(playerBox!.y + playerBox!.height).toBeLessThan(navigationBox!.y);
+	expect(playerBox!.x).toBeGreaterThan(0);
+	expect(playerBox!.x + playerBox!.width).toBeLessThan(mobileViewport.width);
 	for (const buttonName of ['Pause', 'Next']) {
 		const box = await playerBar.getByRole('button', { name: buttonName, exact: true }).boundingBox();
 		expect(box).not.toBeNull();
@@ -190,17 +193,17 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await expectNoHorizontalOverflow(page);
 	await captureAuditScreenshot(page, 'mobile-full-player', false);
 
-	await expect(playerDialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+	await expect(playerDialog.getByRole('button', { name: 'Queue', exact: true })).toHaveCount(0);
 	await playerDialog.getByRole('button', { name: 'More actions' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Clear queue' })).toBeVisible();
 	await page.getByRole('menuitem', { name: 'Add to queue' }).click();
-	await playerDialog.getByRole('button', { name: 'Queue', exact: true }).click();
-	await expect(playerDialog.getByRole('list', { name: 'Queue' }).getByText(title)).toBeVisible();
-	await expectNoHorizontalOverflow(page);
-	await captureAuditScreenshot(page, 'mobile-queue', false);
 	await playerDialog.getByRole('button', { name: 'Close player', exact: true }).click();
 	await expect(playerDialog).toBeHidden();
 	await expect(playerBar).toBeVisible();
+	await navigation.getByRole('link', { name: 'Queue' }).click();
+	await expect(page.getByRole('list', { name: 'Up next' }).getByText(title)).toBeVisible();
+	await expectNoHorizontalOverflow(page);
+	await captureAuditScreenshot(page, 'mobile-queue', false);
 });
 
 test('desktop routes and playback chrome remain balanced at wide viewport', async ({ page }) => {

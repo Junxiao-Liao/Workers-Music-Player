@@ -56,15 +56,22 @@ for (const colorScheme of ['dark', 'light'] as const) {
 			await playerBar.getByRole('button', { name: 'Open player' }).click();
 			const player = page.getByRole('dialog', { name: /Accessible One/ });
 			await expect(player).toBeVisible();
-			await expectAccessible(page, 'Player');
-			await player.getByRole('button', { name: 'Lyrics' }).click();
 			await expect(player.getByRole('button', { name: 'first line' })).toBeVisible();
 			await expectAccessible(page, 'Player lyrics');
-			await player.getByRole('button', { name: 'Queue' }).click();
-			await expect(player.getByRole('list', { name: 'Queue' })).toBeVisible();
-			await expectAccessible(page, 'Player queue');
+			if (device === 'phone') await player.getByRole('tab', { name: 'Cover' }).click();
+			else await player.getByRole('button', { name: 'Lyrics' }).click();
+			await expect(player.getByRole('button', { name: 'first line' })).toBeHidden();
+			await expectAccessible(page, 'Player cover');
+			if (device === 'desktop') {
+				await player.getByRole('button', { name: 'Queue' }).click();
+				await expect(player.getByRole('list', { name: 'Queue' })).toBeVisible();
+				await expectAccessible(page, 'Player queue');
+			}
 			await player.getByRole('button', { name: 'Close player' }).click();
 			await expect(player).toBeHidden();
+			await page.goto('/queue');
+			await expect(page.getByRole('list', { name: 'Now playing' })).toContainText('Accessible One');
+			await expectAccessible(page, 'Queue');
 
 			await page.getByRole('button', { name: 'Share', exact: true }).click();
 			await expect(page.getByRole('dialog', { name: 'Share Default' }).getByRole('list', { name: 'Access' })).toBeVisible();

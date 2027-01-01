@@ -119,7 +119,7 @@ async function startPlaying(page: Page, song: Track) {
 
 async function openLyrics(page: Page) {
 	await page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Open player' }).click();
-	await playerOf(page).getByRole('button', { name: 'Lyrics', exact: true }).click();
+	await expect(playerOf(page)).toBeVisible();
 }
 
 async function playWithLyrics(page: Page, lyricsLrc: string, seconds = 60) {
@@ -241,16 +241,6 @@ test('tapping a line of a paused song plays from there', async ({ page }) => {
 	await lineOf(page, 'Later').click();
 	await expect(audioOf(page)).toHaveJSProperty('paused', false);
 	await expect(currentLine(page)).toHaveText('Later');
-});
-
-test('the full player opens on the view chosen last', async ({ page }) => {
-	await playWithLyrics(page, '[00:00.00]Remembered line');
-	await expect(lineOf(page, 'Remembered line')).toBeVisible();
-	await playerOf(page).getByRole('button', { name: 'Close player' }).click();
-	await expect(playerOf(page)).toBeHidden();
-	await page.reload();
-	await page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Open player' }).click();
-	await expect(lineOf(page, 'Remembered line')).toBeVisible();
 });
 
 test('the now-playing card carries the sung line and is written only when it changes', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { chunk } from '../chunk-recovery';
 import { PlayerAudio } from '../components/player/PlayerAudio';
+import { isPlayerEntry } from '../components/player/player-mark';
 import { SongDialogHost } from '../features/songs/SongDialogHost';
 import { useActiveLibrary } from '../hooks/useActiveLibrary';
 import { useDesktop } from '../hooks/useDesktop';
@@ -36,7 +37,8 @@ export function AppShell() {
 	const desktop = useDesktop();
 	const { id } = useActiveLibrary();
 	const loaded = usePlayerStore((state) => state.currentItemId !== null);
-	const panelOpen = usePlayerUiStore((state) => state.queueOpen || state.fullPlayerOpen);
+	const queueOpen = usePlayerUiStore((state) => state.queueOpen);
+	const playerOpen = isPlayerEntry(useLocation().state);
 
 	return (
 		<UiProvider>
@@ -64,7 +66,7 @@ export function AppShell() {
 				{!desktop && id ? <NavLinks items={navItems} className={styles.bottomNav} linkClassName={styles.bottomLink} /> : null}
 				{loaded ? <div aria-hidden className={styles.playerPlace} /> : null}
 			</div>
-			{loaded || panelOpen ? (
+			{loaded || queueOpen || playerOpen ? (
 				<Deferred
 					load={loadPlayerSurface}
 					props={{}}

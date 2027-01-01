@@ -34,14 +34,14 @@ function PreviousButton({ size = 'medium' }: { size?: TransportSize }) {
 	return <IconButton variant="bare" size={size} label={t('player_prev')} icon={PreviousGlyph} onClick={previous} />;
 }
 
-export function ShuffleButton() {
+function ShuffleButton() {
 	const { t } = useTranslation();
 	const shuffle = usePlayerStore((state) => state.shuffle);
 	const toggleShuffle = usePlayerStore((state) => state.toggleShuffle);
 	return <IconButton label={t('player_shuffle')} icon={ShuffleGlyph} pressed={shuffle} pressedMark="dot" onClick={toggleShuffle} />;
 }
 
-export function RepeatButton() {
+function RepeatButton() {
 	const { t } = useTranslation();
 	const repeatOne = usePlayerStore((state) => state.repeatOne);
 	const toggleRepeatOne = usePlayerStore((state) => state.toggleRepeatOne);
@@ -56,7 +56,7 @@ export function RepeatButton() {
 	);
 }
 
-export function PlaybackButtons({ size = 'medium' }: { size?: TransportSize }) {
+function PlaybackButtons({ size = 'medium' }: { size?: TransportSize }) {
 	return (
 		<div className={styles.playback} data-size={size}>
 			<PreviousButton size={size} />

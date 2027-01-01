@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { hasPreviousPage } from '../components/navigation/history';
+import { isPlayerEntry } from '../components/player/player-mark';
 import { usePlayerUiStore } from '../stores/ui/player-ui';
 
 const edgeWidthPx = 20;
@@ -41,21 +42,13 @@ export function EdgeSwipeBack() {
 	useEffect(() => {
 		let gesture: SwipeGesture | null = null;
 
-		const closePlaybackOverlay = () => {
-			const playerUi = usePlayerUiStore.getState();
-			if (playerUi.queueOpen) {
-				playerUi.setQueueOpen(false);
-				return true;
-			}
-			if (playerUi.fullPlayerOpen) {
-				playerUi.setFullPlayerOpen(false);
-				return true;
-			}
-			return false;
-		};
+		const queueOnTop = () => usePlayerUiStore.getState().queueOpen && !isPlayerEntry(location.state);
 
 		const navigateBack = () => {
-			if (closePlaybackOverlay()) return;
+			if (queueOnTop()) {
+				usePlayerUiStore.getState().setQueueOpen(false);
+				return;
+			}
 			if (hasPreviousPage()) {
 				navigate(-1);
 				return;
@@ -64,10 +57,7 @@ export function EdgeSwipeBack() {
 			if (fallback) navigate(fallback, { replace: true });
 		};
 
-		const canNavigateBack = () => {
-			const playerUi = usePlayerUiStore.getState();
-			return playerUi.queueOpen || playerUi.fullPlayerOpen || hasPreviousPage() || Boolean(fallbackPath(location.pathname));
-		};
+		const canNavigateBack = () => queueOnTop() || hasPreviousPage() || Boolean(fallbackPath(location.pathname));
 
 		const start = (event: TouchEvent) => {
 			if (event.touches.length !== 1) {
@@ -135,7 +125,7 @@ export function EdgeSwipeBack() {
 			document.removeEventListener('touchend', end, { capture: true });
 			document.removeEventListener('touchcancel', cancel, { capture: true });
 		};
-	}, [location.pathname, navigate]);
+	}, [location.pathname, location.state, navigate]);
 
 	return null;
 }

@@ -116,7 +116,6 @@ test('synced lyrics render in the full player and support seek interactions', as
 	await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click();
 	await page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Open player', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('button', { name: 'Lyrics', exact: true }).click();
 	await expect(dialog.getByText('opening line', { exact: true })).toBeVisible();
 	await expect(dialog.getByText('later line', { exact: true })).toBeVisible();
 	await dialog.getByText('later line', { exact: true }).click();

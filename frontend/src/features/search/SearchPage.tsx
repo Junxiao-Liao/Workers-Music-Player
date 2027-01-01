@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { ScreenHeader } from '../../components/navigation/ScreenHeader';
 import { PageSection } from '../../components/PageSection';
 import { QueryState } from '../../components/QueryState';
@@ -18,14 +18,16 @@ export function SearchPage() {
 	const { t } = useTranslation();
 	const phone = useMediaQuery(phoneQuery);
 	const [params, setParams] = useSearchParams();
-	const [input, setInput] = useState(params.get('q') ?? '');
+	const { state } = useLocation();
+	const written = params.get('q') ?? '';
+	const [input, setInput] = useState(written);
 	const q = useDebouncedValue(input.trim(), 250);
 	const query = useSearchQuery(q);
 	const found = query.data;
 
 	useEffect(() => {
-		setParams(q ? { q } : {}, { replace: true });
-	}, [q, setParams]);
+		if (q !== written) setParams(q ? { q } : {}, { replace: true, state });
+	}, [q, written, setParams, state]);
 
 	return (
 		<div className={styles.page}>
