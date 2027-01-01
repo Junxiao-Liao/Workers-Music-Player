@@ -1,6 +1,6 @@
 import type { SessionDto } from '../api/client';
 
-const storageKey = 'r-listener-session-snapshot';
+const storageKey = 'workers-music-player-session-snapshot';
 
 export const sessionQueryKey = 'session' as const;
 

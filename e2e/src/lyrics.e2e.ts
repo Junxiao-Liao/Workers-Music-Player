@@ -283,7 +283,7 @@ test('the now-playing card carries the sung line and is written only when it cha
 
 test('the card keeps the artist when lock screen lyrics are switched off on this device', async ({ page }) => {
 	const [song] = await queueSongs(page, [{ title: `Switched ${Date.now()}`, artist: 'Switched Artist', seconds: 30, lyricsLrc: '[00:00.00]Never on the card' }]);
-	await page.evaluate(() => localStorage.setItem('r-listener-lock-screen-lyrics', JSON.stringify({ state: { enabled: false }, version: 0 })));
+	await page.evaluate(() => localStorage.setItem('workers-music-player-lock-screen-lyrics', JSON.stringify({ state: { enabled: false }, version: 0 })));
 	await startPlaying(page, song!);
 	await openLyrics(page);
 	await expect(currentLine(page)).toHaveText('Never on the card');

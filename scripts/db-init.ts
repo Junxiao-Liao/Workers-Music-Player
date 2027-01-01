@@ -16,7 +16,7 @@ async function main() {
 	const passwordHash = await hashPassword(adminPassword);
 
 	const sql = [
-		`-- r-listener: first admin user, tenant, and membership`,
+		`-- Workers Music Player: first admin user, tenant, and membership`,
 		`-- username: ${ADMIN_USERNAME}`,
 		`-- password: ${process.env.SEED_ADMIN_PASSWORD ? 'from SEED_ADMIN_PASSWORD' : DEFAULT_ADMIN_PASSWORD}`,
 		``,

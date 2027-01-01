@@ -13,7 +13,7 @@ type SongFileInput = {
 };
 
 const inWorkspace = <TResult>(use: (directory: string) => TResult): TResult => {
-	const directory = mkdtempSync(path.join(tmpdir(), 'r-listener-songs-'));
+	const directory = mkdtempSync(path.join(tmpdir(), 'workers-music-player-songs-'));
 	try {
 		return use(directory);
 	} finally {

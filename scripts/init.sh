@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-echo "=== r-listener: first-time setup ==="
+echo "=== Workers Music Player: first-time setup ==="
 echo ""
 
 # 1. Install dependencies

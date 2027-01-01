@@ -4,8 +4,8 @@ import { chromium } from 'playwright';
 
 const publicDir = path.resolve(import.meta.dirname, '../public');
 const mark = await readFile(path.join(publicDir, 'brand.svg'), 'utf8');
-const squareMark = mark.replace(' rx="18"', '');
-const maskableMark = squareMark.replace('viewBox="0 0 64 64"', 'viewBox="-12 -12 88 88"').replace('width="64" height="64"', 'x="-12" y="-12" width="88" height="88"');
+const squareMark = mark.replace(' rx="116"', '');
+const maskableMark = squareMark.replace('viewBox="0 0 512 512"', 'viewBox="-48 -48 608 608"').replace('width="512" height="512"', 'x="-48" y="-48" width="608" height="608"');
 
 const icons = [
 	{ name: 'icon-192.png', size: 192, svg: mark },

@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 type LockScreenLyricsStore = { enabled: boolean };
 
-const useLockScreenLyricsStore = create<LockScreenLyricsStore>()(persist((): LockScreenLyricsStore => ({ enabled: true }), { name: 'r-listener-lock-screen-lyrics' }));
+const useLockScreenLyricsStore = create<LockScreenLyricsStore>()(persist((): LockScreenLyricsStore => ({ enabled: true }), { name: 'workers-music-player-lock-screen-lyrics' }));
 
 const setLockScreenLyrics = (enabled: boolean) => useLockScreenLyricsStore.setState({ enabled });
 

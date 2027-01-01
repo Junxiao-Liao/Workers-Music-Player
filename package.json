@@ -1,5 +1,5 @@
 {
-	"name": "r-listener",
+	"name": "workers-music-player",
 	"private": true,
 	"type": "module",
 	"engines": {
@@ -14,9 +14,9 @@
 		"dev": "scripts/dev.sh",
 		"policy": "node scripts/check-no-comments.mjs && node scripts/check-no-unit-tests.mjs",
 		"typecheck": "npm run typecheck --workspaces",
-		"lint": "npm run lint -w r-listener-frontend && npm run i18n:check -w r-listener-frontend",
+		"lint": "npm run lint -w workers-music-player-frontend && npm run i18n:check -w workers-music-player-frontend",
 		"check": "npm run policy && npm run typecheck && npm run lint",
-		"build": "npm run build -w r-listener-frontend && npm run build -w backend",
+		"build": "npm run build -w workers-music-player-frontend && npm run build -w backend",
 		"e2e": "node e2e/scripts/run.mjs",
 		"size": "node scripts/check-bundle-size.mjs 150",
 		"e2e:sharded": "node e2e/scripts/run-sharded.mjs"

@@ -24,6 +24,6 @@ export const usePlayerUiStore = create<PlayerUiStore>()(
 			setFullPlayerOpen: (fullPlayerOpen) => set({ fullPlayerOpen }),
 			setQueueOpen: (queueOpen) => set({ queueOpen })
 		}),
-		{ name: 'r-listener-player-view', version: 1, partialize: ({ stage }) => ({ stage }), migrate: () => ({ stage: null }) }
+		{ name: 'workers-music-player-player-view', version: 1, partialize: ({ stage }) => ({ stage }), migrate: () => ({ stage: null }) }
 	)
 );

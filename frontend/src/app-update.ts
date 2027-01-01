@@ -1,4 +1,4 @@
-const storageKey = 'r-listener-update-reload';
+const storageKey = 'workers-music-player-update-reload';
 const retryAfterMs = 60_000;
 const longestInstallMs = 15_000;
 

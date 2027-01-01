@@ -49,7 +49,7 @@ export const usePlayerStore = create<PlayerStore>()(
 			...createTransportActions(access, { engine, handoff, nowPlaying, upNext, sync, telemetry })
 		}),
 		{
-			name: 'r-listener-player',
+			name: 'workers-music-player-player',
 			partialize: ({ queue, currentItemId, positionMs, durationMs, volume, muted, repeatMode, shuffle, autoPlayNext }) => ({
 				queue,
 				currentItemId,

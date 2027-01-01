@@ -1,11 +1,11 @@
 import { defineConfig } from 'vitepress';
 
-const base = '/r-listener/';
-const repository = 'https://github.com/Junxiao-Liao/r-listener';
+const base = '/workers-music-player/';
+const repository = 'https://github.com/Junxiao-Liao/workers-music-player';
 
 export default defineConfig({
 	base,
-	title: 'R Listener',
+	title: 'Workers Music Player',
 	description: 'A private, shared music library that runs on your own Cloudflare account.',
 	lang: 'en',
 	cleanUrls: true,

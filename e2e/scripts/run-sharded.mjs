@@ -14,7 +14,7 @@ function completes(child) {
 }
 
 if (!process.env.E2E_REUSE_BUILD) {
-	const built = await completes(spawn('npm', ['run', 'build', '-w', 'r-listener-frontend'], { cwd: path.dirname(e2eRoot), stdio: 'inherit' }));
+	const built = await completes(spawn('npm', ['run', 'build', '-w', 'workers-music-player-frontend'], { cwd: path.dirname(e2eRoot), stdio: 'inherit' }));
 	if (built !== 0) process.exit(built);
 }
 

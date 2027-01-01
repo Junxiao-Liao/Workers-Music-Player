@@ -1,7 +1,7 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ThemeMode = 'light' | 'dark';
 
-const storageKey = 'r-listener-mui-mode';
+const storageKey = 'workers-music-player-mui-mode';
 const darkQuery = '(prefers-color-scheme: dark)';
 const pageColors: Record<ThemeMode, string> = { dark: '#0e0f10', light: '#fbfaf8' };
 const listeners = new Set<() => void>();

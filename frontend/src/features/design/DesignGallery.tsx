@@ -16,7 +16,7 @@ export function DesignGallery() {
 		<UiProvider>
 			<main className={styles.page}>
 				<header className={styles.header}>
-					<h1 className={styles.name}>R Listener</h1>
+					<h1 className={styles.name}>Workers Music Player</h1>
 					<Select
 						quiet
 						hideLabel

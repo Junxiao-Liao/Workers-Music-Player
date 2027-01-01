@@ -86,7 +86,7 @@ test('library streams every page in the background and restores its local copy',
 		window.fetch = (input, init) => {
 			const rawUrl = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
 			const url = new URL(rawUrl, window.location.origin);
-			if (window.localStorage.getItem('r-listener-e2e-offline-tracks') === '1' && (url.pathname === '/api/tracks' || url.pathname === '/api/auth/session')) {
+			if (window.localStorage.getItem('workers-music-player-e2e-offline-tracks') === '1' && (url.pathname === '/api/tracks' || url.pathname === '/api/auth/session')) {
 				return Promise.reject(new TypeError('Offline track list'));
 			}
 			return nativeFetch(input, init);
@@ -116,7 +116,7 @@ test('library streams every page in the background and restores its local copy',
 			return false;
 		}
 		const value = await new Promise<unknown>((resolve, reject) => {
-			const request = database.transaction('keyval', 'readonly').objectStore('keyval').get('r-listener-library-cache');
+			const request = database.transaction('keyval', 'readonly').objectStore('keyval').get('workers-music-player-library-cache');
 			request.onerror = () => reject(request.error);
 			request.onsuccess = () => resolve(request.result);
 		});
@@ -132,13 +132,13 @@ test('library streams every page in the background and restores its local copy',
 		});
 	}, { expectedQuery: `Stream ${stamp}`, expectedFirstTitle: `99 Stream ${stamp} 001`, expectedLastTitle: `Zulu Stream ${stamp} 101` }), { timeout: 10_000 }).toBe(true);
 
-	await page.evaluate(() => window.localStorage.setItem('r-listener-e2e-offline-tracks', '1'));
+	await page.evaluate(() => window.localStorage.setItem('workers-music-player-e2e-offline-tracks', '1'));
 	await page.reload();
 	await expect(page.getByLabel('Search songs')).toHaveValue(`Stream ${stamp}`);
 	await expect(page.getByText('101 songs', { exact: true })).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByText(`99 Stream ${stamp} 001`).first()).toBeVisible();
 	await expect(page.getByText('Offline copy')).toBeVisible();
-	await page.evaluate(() => window.localStorage.removeItem('r-listener-e2e-offline-tracks'));
+	await page.evaluate(() => window.localStorage.removeItem('workers-music-player-e2e-offline-tracks'));
 	await page.getByRole('button', { name: 'Retry' }).click();
 	await expect(page.getByText('Offline copy')).toBeHidden();
 });

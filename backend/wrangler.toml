@@ -1,4 +1,4 @@
-name = "r-listener"
+name = "workers-music-player"
 main = "src/index.ts"
 compatibility_date = "2026-04-01"
 compatibility_flags = ["nodejs_compat"]

@@ -31,4 +31,4 @@ Send them the site address, username and password. They can change the password 
 
 ## More than one library
 
-With two or more libraries, the library name in the corner becomes a menu. R Listener opens the last one you used.
+With two or more libraries, the library name in the corner becomes a menu. Workers Music Player opens the last one you used.

@@ -15,7 +15,7 @@ async function persistedLibraryQueryCount(page: Page) {
 			return 0;
 		}
 		const value = await new Promise<unknown>((resolve, reject) => {
-			const request = database.transaction('keyval', 'readonly').objectStore('keyval').get('r-listener-library-cache');
+			const request = database.transaction('keyval', 'readonly').objectStore('keyval').get('workers-music-player-library-cache');
 			request.onerror = () => reject(request.error);
 			request.onsuccess = () => resolve(request.result);
 		});
@@ -48,13 +48,13 @@ test('members can sign out and are returned to sign-in', async ({ page }) => {
 	await signInThroughForm(page, 'member');
 	await page.goto('/library');
 	await expect.poll(() => persistedLibraryQueryCount(page)).toBeGreaterThan(0);
-	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).not.toBeNull();
+	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('workers-music-player-session-snapshot'))).not.toBeNull();
 	await page.getByRole('button', { name: 'Account' }).click();
 	await page.getByRole('menuitem', { name: 'Sign out' }).click();
 	await expect(page).toHaveURL(/\/signin$/);
-	await expect(page.getByRole('heading', { name: 'R Listener' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Workers Music Player' })).toBeVisible();
 	await expect.poll(() => persistedLibraryQueryCount(page)).toBe(0);
-	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).toBeNull();
+	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('workers-music-player-session-snapshot'))).toBeNull();
 });
 
 test('typing on sign-in survives a remembered session that has ended', async ({ page, context }) => {
@@ -71,7 +71,7 @@ test('typing on sign-in survives a remembered session that has ended', async ({ 
 	await page.getByLabel('Password').fill(e2ePassword);
 	finishTyping();
 	expect((await checked).status()).toBe(401);
-	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('r-listener-session-snapshot'))).toBeNull();
+	await expect.poll(() => page.evaluate(() => window.localStorage.getItem('workers-music-player-session-snapshot'))).toBeNull();
 	await expect(page.getByLabel('Username')).toHaveValue('member');
 	await page.getByRole('button', { name: 'Sign in' }).click();
 	await expect(page).toHaveURL(/\/$/);
