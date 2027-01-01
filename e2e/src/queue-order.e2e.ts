@@ -24,6 +24,7 @@ const secondsPlayed = (page: Page) => audioOf(page).evaluate((element) => (eleme
 async function addFromSongs(page: Page, song: Track, action: 'Play next' | 'Add to queue') {
 	await page.getByRole('row').filter({ hasText: song.title }).getByRole('button', { name: 'More actions' }).click();
 	await page.getByRole('menuitem', { name: action }).click();
+	await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
 test('the playing song stays on top while the queue plays round and round', async ({ page }) => {
