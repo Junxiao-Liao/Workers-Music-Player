@@ -4,12 +4,11 @@ export type QueueLook = 'panel' | 'stage';
 
 type QueueSlice = { items: readonly PlayerQueueItem[]; start: number };
 
-export const currentIndexOf = ({ queue, currentItemId }: Pick<PlayerState, 'queue' | 'currentItemId'>): number =>
-	queue.findIndex((item) => item.id === currentItemId);
+const playingCount = (currentItemId: string | null): number => (currentItemId === null ? 0 : 1);
 
-export const hasUpcoming = (state: Pick<PlayerState, 'queue' | 'currentItemId'>): boolean => currentIndexOf(state) < state.queue.length - 1;
+export const hasUpcoming = ({ queue, currentItemId }: Pick<PlayerState, 'queue' | 'currentItemId'>): boolean => queue.length > playingCount(currentItemId);
 
 export function queueSlice(look: QueueLook, queue: readonly PlayerQueueItem[], currentItemId: string | null): QueueSlice {
-	const start = look === 'stage' ? queue.findIndex((item) => item.id === currentItemId) + 1 : 0;
+	const start = look === 'stage' ? playingCount(currentItemId) : 0;
 	return { items: start === 0 ? queue : queue.slice(start), start };
 }

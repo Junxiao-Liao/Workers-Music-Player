@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, parseApiResponse, type QueueStateDto } from '../api/client';
 import { configurePlayerQueueSync, usePlayerStore } from '../stores/player/player-store';
+import { syncedSongLimit } from '../stores/player/server-sync';
 import type { PlayerQueueItem } from '../stores/player/types';
 import { useSessionQuery } from './session';
 
@@ -14,7 +15,7 @@ function snapshotSync() {
 	void api.queue.sync
 		.$put({
 			json: {
-				items: state.queue.map((item) => ({
+				items: state.queue.slice(0, syncedSongLimit).map((item) => ({
 					itemId: item.id,
 					trackId: item.track.id,
 					isCurrent: item.id === state.currentItemId

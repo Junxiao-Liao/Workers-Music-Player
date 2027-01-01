@@ -39,12 +39,16 @@ export async function createApiSession(user: SessionUser = 'admin') {
 	});
 }
 
-export async function authenticatePage(page: Page, user: SessionUser = 'admin') {
+export async function addSessionCookies(page: Page, user: SessionUser) {
 	const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173';
 	await page.context().addCookies([
 		{ name: 'session', value: sessionTokens[user], url: baseUrl },
 		{ name: 'session', value: sessionTokens[user], url: apiOrigin }
 	]);
+}
+
+export async function authenticatePage(page: Page, user: SessionUser = 'admin') {
+	await addSessionCookies(page, user);
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 }

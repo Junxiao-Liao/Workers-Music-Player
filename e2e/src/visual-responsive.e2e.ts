@@ -164,7 +164,7 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await expect(playerBar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Shuffle', exact: true })).toBeHidden();
-	await expect(playerBar.getByRole('button', { name: 'Repeat', exact: true })).toBeHidden();
+	await expect(playerBar.getByRole('button', { name: 'Repeat one', exact: true })).toBeHidden();
 	const titleBox = await playerBar.getByText(title).boundingBox();
 	const pauseBox = await playerBar.getByRole('button', { name: 'Pause', exact: true }).boundingBox();
 	expect(titleBox).not.toBeNull();
@@ -186,7 +186,7 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	await playerBar.getByRole('button', { name: 'Open player', exact: true }).click();
 	const playerDialog = page.getByRole('dialog', { name: title });
 	await expect(playerDialog.getByRole('button', { name: 'Shuffle', exact: true })).toBeVisible();
-	await expect(playerDialog.getByRole('button', { name: 'Repeat', exact: true })).toBeVisible();
+	await expect(playerDialog.getByRole('button', { name: 'Repeat one', exact: true })).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 	await captureAuditScreenshot(page, 'mobile-full-player', false);
 
@@ -235,7 +235,7 @@ test('desktop routes and playback chrome remain balanced at wide viewport', asyn
 	const playerBar = page.getByRole('region', { name: 'Player' });
 	await expect(playerBar).toBeVisible();
 	await expect(playerBar.getByRole('button', { name: 'Shuffle', exact: true })).toBeVisible();
-	await expect(playerBar.getByRole('button', { name: 'Repeat', exact: true })).toBeVisible();
+	await expect(playerBar.getByRole('button', { name: 'Repeat one', exact: true })).toBeVisible();
 	await expect(playerBar.getByLabel('Seek')).toBeVisible();
 	await expect(playerBar.getByLabel('Volume')).toBeVisible();
 	await captureAuditScreenshot(page, 'desktop-player-bar', false);

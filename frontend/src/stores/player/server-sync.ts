@@ -1,6 +1,14 @@
+import type { PlayerQueueItem } from './types';
+
 const syncDelayMs = 250;
+export const syncedSongLimit = 200;
 
 export type ServerSync = ReturnType<typeof createServerSync>;
+
+export const isCutCopy = (serverQueue: readonly PlayerQueueItem[], localQueue: readonly PlayerQueueItem[]): boolean =>
+	serverQueue.length === syncedSongLimit &&
+	localQueue.length > syncedSongLimit &&
+	serverQueue.every((item, index) => item.id === localQueue[index]?.id);
 
 export function createServerSync() {
 	let send: (() => void) | null = null;

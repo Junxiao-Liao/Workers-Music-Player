@@ -1,49 +1,29 @@
 import type { AudioEngine } from './audio-engine';
+import { createFailedSongs } from './failed-songs';
 import { setMediaPlaybackState } from './media-session';
-import type { ServerSync } from './server-sync';
+import { rotated } from './rotation';
+import type { SongStart } from './song-start';
 import type { TelemetryController } from './telemetry';
 import { currentItemOf, type PlayerAccess } from './types';
-import type { QueueDirection, UpNext } from './up-next';
 
 export type TrackHandoff = ReturnType<typeof createTrackHandoff>;
+export type QueueDirection = 1 | -1;
 
-type HandoffParts = { engine: AudioEngine; upNext: UpNext; sync: ServerSync; telemetry: TelemetryController };
+type HandoffParts = { engine: AudioEngine; startWith: SongStart; telemetry: TelemetryController };
 
-export function createTrackHandoff({ getState, setState }: PlayerAccess, { engine, upNext, sync, telemetry }: HandoffParts) {
+const unplayable = 'The stream could not be loaded.';
+
+export function createTrackHandoff({ getState, setState }: PlayerAccess, { engine, startWith, telemetry }: HandoffParts) {
 	const retriedTracks = new Set<string>();
+	const failedSongs = createFailedSongs();
 	let wrapping = false;
+
+	const advance = (direction: QueueDirection) => startWith(rotated(getState().queue, direction), { autoplay: true });
 
 	function finishAtEnd() {
 		engine.rewindAndPause();
 		setState({ status: 'paused', positionMs: 0, pendingPlay: false });
 		setMediaPlaybackState('paused');
-	}
-
-	function advance(direction: QueueDirection, userInitiated: boolean, ended = false) {
-		const { repeatMode, queue } = getState();
-		if (repeatMode === 'one' && ended) {
-			engine.seekElement(0);
-			engine.start();
-			return;
-		}
-		const index = upNext.peekIndex(direction, userInitiated || repeatMode === 'all');
-		if (index < 0) {
-			finishAtEnd();
-			return;
-		}
-		const item = queue[index];
-		if (!item) return;
-		setState({
-			currentItemId: item.id,
-			status: 'loading',
-			positionMs: 0,
-			durationMs: item.track.durationMs ?? 0,
-			pendingPlay: true,
-			pendingSeekMs: null,
-			lastError: null
-		});
-		engine.loadCurrent(true);
-		sync.schedule();
 	}
 
 	function reportEnded() {
@@ -54,16 +34,18 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 	}
 
 	function advanceAfterEnd() {
-		if (getState().autoPlayNext) advance(1, false, true);
+		const { autoPlayNext, queue } = getState();
+		if (autoPlayNext && queue.length > 1) advance(1);
 		else finishAtEnd();
 	}
 
 	return {
 		advance,
+		notePlaying: failedSongs.forget,
 		handleLoopWrap: () => {
 			if (wrapping) return;
 			reportEnded();
-			if (getState().repeatMode === 'one') return;
+			if (getState().repeatOne) return;
 			wrapping = true;
 			try {
 				advanceAfterEnd();
@@ -74,6 +56,11 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 		handleEnded: () => {
 			if (!currentItemOf(getState())) return;
 			reportEnded();
+			if (getState().repeatOne) {
+				engine.seekElement(0);
+				engine.start();
+				return;
+			}
 			advanceAfterEnd();
 		},
 		handleError: () => {
@@ -81,12 +68,18 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 			if (!item) return;
 			if (!retriedTracks.has(item.track.id)) {
 				retriedTracks.add(item.track.id);
-				engine.reloadCurrent(true);
+				engine.loadCurrent(true);
 				return;
 			}
 			retriedTracks.delete(item.track.id);
-			setState({ lastError: 'The stream could not be loaded. Skipping this track.' });
-			advance(1, false, true);
+			failedSongs.add(item);
+			if (failedSongs.includeAll(getState().queue)) {
+				failedSongs.forget();
+				finishAtEnd();
+			} else {
+				advance(1);
+			}
+			setState({ lastError: unplayable });
 		}
 	};
 }

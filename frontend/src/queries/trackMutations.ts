@@ -74,19 +74,15 @@ export function useSaveSongMutation() {
 	});
 }
 
-type QueuePlace = { index: number; track: TrackDto };
-
-const queuePlaces = (songId: string): QueuePlace[] =>
-	usePlayerStore.getState().queue.flatMap(({ track }, index) => (track.id === songId ? [{ index, track }] : []));
-
 export async function deleteSong({ id, tenantId }: SongRef): Promise<() => Promise<void>> {
-	const places = queuePlaces(id);
 	await api.tracks[':id'].$delete({ param: { id } }, inLibrary(tenantId)).then((response) => parseApiResponse<undefined>(response));
-	usePlayerStore.getState().removeTracks([id]);
+	const { queue, removeTracks } = usePlayerStore.getState();
+	const queuedCopies = queue.filter((item) => item.track.id === id);
+	removeTracks([id]);
 	refreshSongViews();
 	return async () => {
 		await api.tracks[':id'].restore.$post({ param: { id } }, inLibrary(tenantId)).then((response) => parseApiResponse<undefined>(response));
-		for (const { track, index } of places) usePlayerStore.getState().insertTrack(track, Math.min(index, usePlayerStore.getState().queue.length));
+		if (queuedCopies.length > 0) usePlayerStore.getState().restoreItems(queue, queuedCopies);
 		refreshSongViews();
 	};
 }

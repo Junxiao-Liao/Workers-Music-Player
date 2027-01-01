@@ -46,7 +46,7 @@ export function QueueRow({ look, item, index, count, offset, current, playing, d
 			</button>
 			<div className={styles.actions}>
 				<IconButton size="small" label={t('queue_remove')} icon={CloseGlyph} onClick={onRemove} />
-				<ReorderHandle label={t('queue_move', { title: song.title })} onStep={onStep} {...handleProps} />
+				{current ? null : <ReorderHandle label={t('queue_move', { title: song.title })} onStep={onStep} {...handleProps} />}
 			</div>
 			<span className={styles.duration}>{formatDuration(song.durationMs)}</span>
 		</li>

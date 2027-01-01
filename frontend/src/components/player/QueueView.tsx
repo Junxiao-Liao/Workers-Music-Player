@@ -22,40 +22,46 @@ function QueueList({ items, start, look }: QueueListProps) {
 	const undoable = useUndoToast();
 	const currentItemId = usePlayerStore((state) => state.currentItemId);
 	const playing = usePlayerStore(isPlayingOf);
-	const { playItem, togglePlay, removeItem, insertTrack, moveItem } = usePlayerStore.getState();
+	const { playItem, togglePlay, removeItem, restoreItems, moveItem } = usePlayerStore.getState();
 	const scroller = useRef<HTMLDivElement>(null);
 	const queueScroller = useMemo(() => elementScroller(scroller), []);
-	const { drag, handleProps } = useRowReorder({ scroller: queueScroller, count: items.length, rowHeight, onMove: (itemId, to) => moveItem(itemId, start + to) });
-	const firstShown = Math.max(0, items.findIndex((item) => item.id === currentItemId));
+	const firstMovable = items[0]?.id === currentItemId ? 1 : 0;
+	const { drag, handleProps } = useRowReorder({
+		scroller: queueScroller,
+		first: firstMovable,
+		count: items.length,
+		rowHeight,
+		onMove: (itemId, to) => moveItem(itemId, start + to)
+	});
 	const virtualizer = useVirtualizer({
 		count: items.length,
 		getScrollElement: () => scroller.current,
 		getItemKey: (index) => items[index]?.id ?? index,
 		estimateSize: () => rowHeight,
-		initialOffset: firstShown * rowHeight,
 		overscan: 6,
 		paddingEnd: fadedEnd,
 		rangeExtractor: rangeKeeping(drag?.from)
 	});
 
 	useEffect(() => {
-		scroller.current?.scrollTo({ top: firstShown * rowHeight });
+		scroller.current?.scrollTo({ top: 0 });
 	}, [currentItemId]);
 
-	const remove = (item: PlayerQueueItem, index: number) => {
+	const remove = (item: PlayerQueueItem) => {
+		const before = usePlayerStore.getState().queue;
 		removeItem(item.id);
-		undoable(t('queue_removed'), () => insertTrack(item.track, start + index));
+		undoable(t('queue_removed'), () => restoreItems(before, [item]));
 	};
 	const step = (item: PlayerQueueItem, index: number) => (offset: 1 | -1) => {
 		const target = index + offset;
-		if (target < 0 || target >= items.length) return;
+		if (target < firstMovable || target >= items.length) return;
 		moveItem(item.id, start + target);
 		virtualizer.scrollToIndex(target);
 	};
 
 	return (
 		<div ref={scroller} className={styles.scroller}>
-			<ul aria-label={t('queue_title')} className={styles.rows} style={{ height: virtualizer.getTotalSize(), minHeight: `calc(100% + ${firstShown * rowHeight}px)` }}>
+			<ul aria-label={t('queue_title')} className={styles.rows} style={{ height: virtualizer.getTotalSize() }}>
 				{virtualizer.getVirtualItems().map(({ index, key }) => {
 					const item = items[index];
 					if (!item) return null;
@@ -74,7 +80,7 @@ function QueueList({ items, start, look }: QueueListProps) {
 							settling={drag !== null && drag.id !== item.id}
 							handleProps={handleProps(item.id, index)}
 							onPlay={() => (current ? togglePlay() : playItem(item.id))}
-							onRemove={() => remove(item, index)}
+							onRemove={() => remove(item)}
 							onStep={step(item, index)}
 						/>
 					);

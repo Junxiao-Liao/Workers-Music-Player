@@ -129,6 +129,10 @@
 	align-self: stretch;
 }
 
+.row[aria-current] .actions {
+	padding-right: 32px;
+}
+
 .duration {
 	flex-shrink: 0;
 	min-width: 44px;
@@ -172,6 +176,12 @@
 
 	.actions {
 		margin-right: -10px;
+	}
+}
+
+@media (pointer: coarse) {
+	.row[aria-current] .actions {
+		padding-right: 44px;
 	}
 }
 
