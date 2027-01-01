@@ -34,7 +34,7 @@ function interactiveTextControl(target: EventTarget | null) {
 	return target instanceof Element && Boolean(target.closest('input, textarea, select, [role="slider"], [contenteditable="true"]'));
 }
 
-export function useEdgeSwipeBack() {
+export function EdgeSwipeBack() {
 	const location = useLocation();
 	const navigate = useNavigate();
 
@@ -136,4 +136,6 @@ export function useEdgeSwipeBack() {
 			document.removeEventListener('touchcancel', cancel, { capture: true });
 		};
 	}, [location.pathname, navigate]);
+
+	return null;
 }

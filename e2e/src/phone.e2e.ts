@@ -59,3 +59,23 @@ test.describe('new songs on Home', () => {
 		await expect(newest(`Newest ${stamp}`)).toBeInViewport({ ratio: 1 });
 	});
 });
+
+test.describe('a swipe in from the edge', () => {
+	test.use({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
+
+	test('leads from a song back to Songs', async ({ page }) => {
+		await authenticatePage(page, 'member');
+		const [song] = await uploadTracks(page.request, [{ title: `Swiped ${Date.now()}`, seconds: 1 }]);
+		await page.goto(`/library/${song!.id}`);
+		await expect(page.getByRole('heading', { name: song!.title })).toBeVisible();
+		const touch = await page.context().newCDPSession(page);
+		const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+			touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 400 }] });
+		await expect(async () => {
+			await send('touchStart', 5);
+			for (const x of [40, 90, 150]) await send('touchMove', x);
+			await send('touchEnd');
+			await expect(page).toHaveURL(/\/library$/, { timeout: 1_000 });
+		}).toPass();
+	});
+});

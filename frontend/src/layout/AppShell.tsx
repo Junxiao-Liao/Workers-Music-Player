@@ -4,7 +4,6 @@ import { PlayerAudio } from '../components/player/PlayerAudio';
 import { SongDialogHost } from '../features/songs/SongDialogHost';
 import { useActiveLibrary } from '../hooks/useActiveLibrary';
 import { useDesktop } from '../hooks/useDesktop';
-import { useEdgeSwipeBack } from '../hooks/useEdgeSwipeBack';
 import { useTranslation } from '../i18n/useTranslation';
 import { useServerQueueBootstrap } from '../queries/queue';
 import { usePlayerStore } from '../stores/player/player-store';
@@ -20,6 +19,7 @@ import styles from './shell.module.css';
 import { useSessionPreferences } from './useSessionPreferences';
 
 const loadPlayerSurface = chunk(() => import('../components/player/PlayerSurface').then((module) => module.PlayerSurface));
+const loadEdgeSwipeBack = chunk(() => import('./EdgeSwipeBack').then((module) => module.EdgeSwipeBack));
 
 const accountSections: ReadonlySet<string> = new Set(['settings', 'admin']);
 
@@ -32,7 +32,6 @@ function Page() {
 export function AppShell() {
 	const { t } = useTranslation();
 	useServerQueueBootstrap();
-	useEdgeSwipeBack();
 	useSessionPreferences();
 	const desktop = useDesktop();
 	const { id } = useActiveLibrary();
@@ -72,6 +71,7 @@ export function AppShell() {
 					onFailed={(retry) => showToast(t('state_error'), { tone: 'error', action: { label: t('state_retry'), onAction: retry } })}
 				/>
 			) : null}
+			<Deferred load={loadEdgeSwipeBack} props={{}} />
 			<SongDialogHost />
 			<ScrollRestoration />
 		</UiProvider>
