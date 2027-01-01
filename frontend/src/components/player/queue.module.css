@@ -39,31 +39,30 @@
 	position: relative;
 	margin: 0;
 	padding: 0;
-	list-style: none;
 }
 
-.row {
+.slot {
 	position: absolute;
 	top: 0;
 	right: 0;
 	left: 0;
+}
+
+.row {
 	display: flex;
 	align-items: center;
-	height: 56px;
+	height: var(--queue-row, 100%);
 	padding: 0 10px;
 	border-radius: var(--ui-radius-md);
 }
 
-.view[data-look='stage'] .row {
-	height: 62px;
-}
-
-.row[data-settling] {
+.slot[data-settling] {
 	transition: transform var(--ui-fast) var(--ui-ease);
 }
 
-.row[data-dragging] {
+.slot[data-dragging] {
 	z-index: 1;
+	border-radius: var(--ui-radius-md);
 	background: var(--ui-raised);
 	box-shadow: var(--ui-shadow);
 }
@@ -130,7 +129,7 @@
 }
 
 .row[aria-current] .actions {
-	padding-right: 32px;
+	padding-right: var(--queue-handle-room, 32px);
 }
 
 .duration {
@@ -160,11 +159,12 @@
 		opacity: 0;
 	}
 
-	.row:is(:hover, :focus-within, [data-dragging]) .actions {
+	.row:is(:hover, :focus-within) .actions,
+	[data-dragging] .actions {
 		opacity: 1;
 	}
 
-	.row:not([data-dragging]):hover {
+	:not([data-dragging]) > .row:hover {
 		background: var(--ui-hover);
 	}
 }
@@ -181,7 +181,7 @@
 
 @media (pointer: coarse) {
 	.row[aria-current] .actions {
-		padding-right: 44px;
+		padding-right: var(--queue-handle-room, 44px);
 	}
 }
 

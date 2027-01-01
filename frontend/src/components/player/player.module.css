@@ -1,16 +1,19 @@
 .bar {
-	--ui-plane: var(--ui-panel);
+	--ui-plane: var(--ui-raised);
 	position: fixed;
-	right: 0;
-	bottom: var(--shell-nav, 0);
-	left: 0;
-	z-index: 35;
+	right: calc(var(--shell-player-gap) + var(--rl-safe-right));
+	bottom: calc(var(--shell-nav) + var(--shell-player-gap));
+	left: calc(var(--shell-player-gap) + var(--rl-safe-left));
+	z-index: 29;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto auto;
 	align-items: center;
-	height: 64px;
-	padding: 0 calc(10px + var(--rl-safe-right)) 0 calc(var(--ui-gutter) + var(--rl-safe-left));
-	background: var(--ui-panel);
+	height: var(--shell-player);
+	padding: 0 6px 0 9px;
+	overflow: hidden;
+	border-radius: 14px;
+	background: var(--ui-plane);
+	box-shadow: var(--ui-shadow-float);
 	color: var(--ui-text);
 }
 
@@ -24,10 +27,11 @@
 
 .progress {
 	position: absolute;
-	top: 0;
-	right: 0;
-	left: 0;
+	right: 14px;
+	bottom: 0;
+	left: 14px;
 	height: 2px;
+	border-radius: 1px;
 	overflow: hidden;
 	background: var(--ui-groove);
 }
@@ -161,11 +165,18 @@
 
 @media (min-width: 900px) {
 	.bar {
+		--ui-plane: var(--ui-panel);
+		right: 0;
 		bottom: 0;
+		left: 0;
+		z-index: 35;
 		grid-template-columns: minmax(0, 1fr) minmax(300px, 560px) minmax(0, 1fr);
 		gap: var(--ui-space-6);
 		height: var(--shell-bottom);
 		padding: 0 22px 0 20px;
+		overflow: visible;
+		border-radius: 0;
+		box-shadow: none;
 	}
 
 	.start,

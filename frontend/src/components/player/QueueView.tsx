@@ -1,94 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
-import type { PlayerQueueItem } from '../../stores/player/types';
-import { Button, elementScroller, EmptyState, IconButton, rangeKeeping, rowShift, useRowReorder, useUndoToast } from '../../ui';
+import { Button, EmptyState, IconButton } from '../../ui';
 import { CloseGlyph } from '../../ui/icon/glyphs';
-import { isPlayingOf } from './playback';
-import { queueSlice, type QueueLook } from './queue-view';
-import { QueueRow } from './QueueRow';
+import { queueSlice } from './queue-view';
+import { QueueList } from './QueueList';
 import styles from './queue.module.css';
 import { useClearQueue } from './useClearQueue';
-
-const rowHeights: Readonly<Record<QueueLook, number>> = { panel: 56, stage: 62 };
-const fadedEnd = 40;
-
-type QueueListProps = { items: readonly PlayerQueueItem[]; start: number; look: QueueLook };
-
-function QueueList({ items, start, look }: QueueListProps) {
-	const rowHeight = rowHeights[look];
-	const { t } = useTranslation();
-	const undoable = useUndoToast();
-	const currentItemId = usePlayerStore((state) => state.currentItemId);
-	const playing = usePlayerStore(isPlayingOf);
-	const { playItem, togglePlay, removeItem, restoreItems, moveItem } = usePlayerStore.getState();
-	const scroller = useRef<HTMLDivElement>(null);
-	const queueScroller = useMemo(() => elementScroller(scroller), []);
-	const firstMovable = items[0]?.id === currentItemId ? 1 : 0;
-	const { drag, handleProps } = useRowReorder({
-		scroller: queueScroller,
-		first: firstMovable,
-		count: items.length,
-		rowHeight,
-		onMove: (itemId, to) => moveItem(itemId, start + to)
-	});
-	const virtualizer = useVirtualizer({
-		count: items.length,
-		getScrollElement: () => scroller.current,
-		getItemKey: (index) => items[index]?.id ?? index,
-		estimateSize: () => rowHeight,
-		overscan: 6,
-		paddingEnd: fadedEnd,
-		rangeExtractor: rangeKeeping(drag?.from)
-	});
-
-	useEffect(() => {
-		scroller.current?.scrollTo({ top: 0 });
-	}, [currentItemId]);
-
-	const remove = (item: PlayerQueueItem) => {
-		const before = usePlayerStore.getState().queue;
-		removeItem(item.id);
-		undoable(t('queue_removed'), () => restoreItems(before, [item]));
-	};
-	const step = (item: PlayerQueueItem, index: number) => (offset: 1 | -1) => {
-		const target = index + offset;
-		if (target < firstMovable || target >= items.length) return;
-		moveItem(item.id, start + target);
-		virtualizer.scrollToIndex(target);
-	};
-
-	return (
-		<div ref={scroller} className={styles.scroller}>
-			<ul aria-label={t('queue_title')} className={styles.rows} style={{ height: virtualizer.getTotalSize() }}>
-				{virtualizer.getVirtualItems().map(({ index, key }) => {
-					const item = items[index];
-					if (!item) return null;
-					const current = item.id === currentItemId;
-					return (
-						<QueueRow
-							key={key}
-							look={look}
-							item={item}
-							index={index}
-							count={items.length}
-							offset={index * rowHeight + rowShift(index, drag, rowHeight)}
-							current={current}
-							playing={playing}
-							dragging={drag?.id === item.id}
-							settling={drag !== null && drag.id !== item.id}
-							handleProps={handleProps(item.id, index)}
-							onPlay={() => (current ? togglePlay() : playItem(item.id))}
-							onRemove={() => remove(item)}
-							onStep={step(item, index)}
-						/>
-					);
-				})}
-			</ul>
-		</div>
-	);
-}
 
 type QueueViewProps = { look: 'stage'; onClose?: never } | { look: 'panel'; onClose: () => void };
 
@@ -99,7 +16,7 @@ export function QueueView({ look, onClose }: QueueViewProps) {
 	const slice = queueSlice(look, queue, currentItemId);
 	const clear = useClearQueue();
 	return (
-		<div className={styles.view} data-look={look}>
+		<div className={styles.view}>
 			<div className={styles.header}>
 				<h2 className={styles.heading}>{t(look === 'stage' ? 'queue_up_next' : 'queue_title')}</h2>
 				{slice.items.length > 0 ? (

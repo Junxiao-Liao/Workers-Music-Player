@@ -2,7 +2,7 @@ import type { PlayerQueueItem, PlayerState } from '../../stores/player/types';
 
 export type QueueLook = 'panel' | 'stage';
 
-type QueueSlice = { items: readonly PlayerQueueItem[]; start: number };
+export type QueueSlice = { items: readonly PlayerQueueItem[]; start: number };
 
 const playingCount = (currentItemId: string | null): number => (currentItemId === null ? 0 : 1);
 

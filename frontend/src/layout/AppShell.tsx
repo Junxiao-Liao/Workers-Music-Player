@@ -14,7 +14,7 @@ import { AccountMenu } from './AccountMenu';
 import { LibraryHeader } from './LibraryHeader';
 import { NavLinks } from './NavLinks';
 import { NoLibrary } from './NoLibrary';
-import { sectionOf } from './navigation';
+import { navItems, sectionOf, sideItems } from './navigation';
 import styles from './shell.module.css';
 import { useSessionPreferences } from './useSessionPreferences';
 
@@ -45,7 +45,7 @@ export function AppShell() {
 				{desktop ? (
 					<div className={styles.sidebar}>
 						<LibraryHeader />
-						{id ? <NavLinks className={styles.sideNav} linkClassName={styles.sideLink} /> : null}
+						{id ? <NavLinks items={sideItems} className={styles.sideNav} linkClassName={styles.sideLink} /> : null}
 						<div className={styles.sidebarEnd}>
 							<AddingStatus />
 							<AccountMenu />
@@ -61,7 +61,7 @@ export function AppShell() {
 				<main className={styles.main}>
 					<Page />
 				</main>
-				{!desktop && id ? <NavLinks className={styles.bottomNav} linkClassName={styles.bottomLink} /> : null}
+				{!desktop && id ? <NavLinks items={navItems} className={styles.bottomNav} linkClassName={styles.bottomLink} /> : null}
 				{loaded ? <div aria-hidden className={styles.playerPlace} /> : null}
 			</div>
 			{loaded || panelOpen ? (

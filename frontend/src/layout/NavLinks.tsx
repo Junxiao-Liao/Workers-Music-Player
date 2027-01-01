@@ -1,16 +1,22 @@
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from '../i18n/useTranslation';
 import { Icon } from '../ui';
-import { navItems, sectionOf } from './navigation';
+import { sectionOf, type NavItem } from './navigation';
 
-export function NavLinks({ className, linkClassName }: { className: string | undefined; linkClassName: string | undefined }) {
+type NavLinksProps = {
+	items: readonly NavItem[];
+	className: string | undefined;
+	linkClassName: string | undefined;
+};
+
+export function NavLinks({ items, className, linkClassName }: NavLinksProps) {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
 	const section = sectionOf(pathname);
 	return (
 		<nav aria-label={t('bottom_nav_aria_label')} className={className}>
-			{navItems.map((item) => {
-				const active = (item.sections as readonly string[]).includes(section);
+			{items.map((item) => {
+				const active = item.sections.includes(section);
 				const current = pathname === item.to ? 'page' : active || undefined;
 				return (
 					<Link key={item.to} to={item.to} className={linkClassName} aria-current={current}>

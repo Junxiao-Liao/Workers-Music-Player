@@ -1,0 +1,28 @@
+.queue {
+	--queue-row: var(--ui-row);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ui-space-6);
+	margin: 4px -10px 0;
+}
+
+.queue:empty {
+	display: none;
+}
+
+:has(+ .queue) {
+	box-shadow:
+		-10px 0 var(--ui-page),
+		10px 0 var(--ui-page);
+}
+
+.queue h2 {
+	margin-inline: 10px;
+}
+
+.nowPlaying {
+	--queue-row: 76px;
+	--queue-handle-room: 0px;
+	border-radius: 14px;
+	background: var(--ui-fill);
+}

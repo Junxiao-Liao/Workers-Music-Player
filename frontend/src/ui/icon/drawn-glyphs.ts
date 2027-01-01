@@ -16,8 +16,9 @@ export const PauseGlyph = drawn(
 	bar(13.8, 3.8, 5, 16.4, 1.3)
 );
 export const QueueGlyph = drawn(
-	line('M3.5 6h17M3.5 12h10M3.5 18h10'),
-	shape('M17 12.3c0-.6.7-1 1.2-.6l4 2.7c.5.3.5 1 0 1.3l-4 2.7c-.5.3-1.2 0-1.2-.6z')
+	bar(2.8, 3.4, 18.4, 8.2, 2.3),
+	bar(2.8, 14.2, 18.4, 2.1, 1.05),
+	bar(2.8, 18.7, 18.4, 2.1, 1.05)
 );
 export const MoreGlyph = drawn(
 	dot(5.2, 12, 1.9),

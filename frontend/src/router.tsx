@@ -45,6 +45,7 @@ export const router: ReturnType<typeof createBrowserRouter> = createBrowserRoute
 									},
 									{ path: 'playlists', lazy: page(() => import('./features/playlists/PlaylistsPage'), 'PlaylistsPage') },
 									{ path: 'search', lazy: page(() => import('./features/search/SearchPage'), 'SearchPage') },
+									{ path: 'queue', lazy: page(() => import('./features/queue/QueuePage'), 'QueuePage') },
 									{ path: 'artists/:artistId', lazy: page(() => import('./features/artists/ArtistDetailPage'), 'ArtistDetailPage') },
 									{ path: 'library/:trackId', lazy: page(() => import('./features/tracks/TrackDetailPage'), 'TrackDetailPage') },
 									{ path: 'playlists/:playlistId', lazy: page(() => import('./features/playlists/PlaylistDetailPage'), 'PlaylistDetailPage') },
