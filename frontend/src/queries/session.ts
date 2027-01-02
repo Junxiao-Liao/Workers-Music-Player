@@ -1,14 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, parseApiResponse, type SessionDto } from '../api/client';
-import { clearPersistedQueryCache } from './query-client';
+import { clearPersistedQueryCache, queryClient } from './query-client';
 import { clearSessionSnapshot, sessionQueryKey } from './session-snapshot';
 
 export const sessionKeys = {
 	session: [sessionQueryKey] as const
 };
 
+const opensSection = () => window.location.pathname.split('/').length === 2;
+
+const isReload = () => performance.getEntriesByType('navigation').some((entry) => (entry as PerformanceNavigationTiming).type === 'reload');
+
+let arriving = !isReload();
+
+export const rejoinLastLibrary = () => {
+	arriving = true;
+	return queryClient.invalidateQueries({ queryKey: sessionKeys.session });
+};
+
 export function fetchSession() {
-	return api.auth.session.$get().then((response) => parseApiResponse<SessionDto>(response));
+	const query = arriving && opensSection() ? { arriving: 'true' as const } : {};
+	arriving = false;
+	return api.auth.session.$get({ query }).then((response) => parseApiResponse<SessionDto>(response));
 }
 
 export function useSessionQuery() {

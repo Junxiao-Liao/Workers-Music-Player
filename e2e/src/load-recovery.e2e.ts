@@ -32,7 +32,7 @@ test('a page script lost after opening the app still leads to the chosen page', 
 	const documents = await dropDuringFirstLoad(page, /\/assets\/PlaylistsPage-[^/]+\.js$/);
 	await page.goto('/library');
 	await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Playlists' }).click();
-	await expect(page.getByRole('heading', { name: 'Playlists' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Playlists', level: 1 })).toBeVisible();
 	await expect(page).toHaveURL(/\/playlists$/);
 	expect(documents).toHaveLength(2);
 });

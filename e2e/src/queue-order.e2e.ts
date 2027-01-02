@@ -157,28 +157,20 @@ for (const { repeatMode, pressed } of [
 	});
 }
 
-test('a lone song stops at its end, and next starts it over', async ({ page }) => {
+test('a lone song plays again at its end, and next starts it over', async ({ page }) => {
 	const songs = await uploadSongs(page, ['Willow']);
 	await queueOnServer(page, songs);
 	await openQueue(page);
 	await startPlaying(page);
-	await finishSong(page);
-	await expect(control(page, 'Play')).toBeVisible();
-	await expect(audioOf(page)).toHaveJSProperty('paused', true);
-	await expect.poll(() => secondsPlayed(page)).toBe(0);
-	await expectQueue(page, songs);
-
-	await startPlaying(page);
 	await seekTo(page, 15);
-	await control(page, 'Next').click();
+	await expect.poll(() => secondsPlayed(page)).toBeGreaterThan(15);
+	await finishSong(page);
 	await expect.poll(() => secondsPlayed(page)).toBeLessThan(10);
 	await expectPlaying(page);
-	await control(page, 'Pause').click();
-	await expect(audioOf(page)).toHaveJSProperty('paused', true);
+	await expectQueue(page, songs);
 
-	await control(page, 'Repeat one').click();
-	await startPlaying(page);
-	await finishSong(page);
+	await seekTo(page, 15);
+	await control(page, 'Next').click();
 	await expect.poll(() => secondsPlayed(page)).toBeLessThan(10);
 	await expectPlaying(page);
 });

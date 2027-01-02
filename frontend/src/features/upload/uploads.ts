@@ -6,6 +6,7 @@ import type { IntakeSong } from './file-intake';
 import { waitsForIdentical } from './identical-files';
 import { amendLandedFile, forgetAllLanded, forgetLanded, rememberLanded } from './landed-files';
 import { laneLimits } from './lane-limits';
+import { onLeavingSongs } from './leaving-songs';
 import { lyricsLeftToSave, saveLateLyrics } from './late-lyrics';
 import { createLane } from './upload-lanes';
 import { followUploadNews } from './upload-news';
@@ -63,13 +64,15 @@ const lanes = [
 	createLane({ limit: laneLimits.send, next: nextAt('ready'), run: startRun(sendUpload) })
 ];
 
+const isWithdrawn = (id: string) => uploadById(id) === undefined;
+
 const stop = (id: string) => {
 	running.get(id)?.abort();
 	running.delete(id);
 };
 
 const stopAll = () => {
-	for (const id of [...running.keys()]) stop(id);
+	[...running.keys()].filter((id) => !isWithdrawn(id)).forEach(stop);
 };
 
 const isBatchOver = () => !uploadsHere(useUploadStore.getState()).some(isUnderway);
@@ -107,7 +110,7 @@ export function retryFailed() {
 }
 
 export function removeUpload(id: string) {
-	stop(id);
+	if (uploadById(id)?.stage.kind !== 'sending') stop(id);
 	dropUploads((upload) => upload.id === id);
 }
 
@@ -134,7 +137,7 @@ function followLibrary() {
 }
 
 const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-	if (useUploadStore.getState().uploads.some(isUnderway)) event.preventDefault();
+	if (useUploadStore.getState().uploads.some(isUnderway) || [...running.keys()].some(isWithdrawn)) event.preventDefault();
 };
 
 useUploadStore.subscribe(() => lanes.forEach((advance) => advance()));
@@ -151,5 +154,6 @@ onSongChange((change) => {
 	}
 });
 followUploadNews();
+onLeavingSongs(clearFinished);
 followLibrary();
 window.addEventListener('beforeunload', warnBeforeUnload);

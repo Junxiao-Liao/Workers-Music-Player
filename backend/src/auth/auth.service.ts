@@ -14,8 +14,7 @@ import { createUsersRepository } from '../users/users.repository';
 import type { UserDto } from '../users/users.type';
 import { DEMO_USERNAME } from '../users/demo-user';
 import type { TenantMembershipDto } from '../tenants/tenants.type';
-import type { SessionContext } from '../middleware/middleware.type';
-import { canStayIn, landingTenant } from './landing';
+import { arrivalTenant, canStayIn, landingTenant } from './landing';
 import type { Id } from '../shared/shared.type';
 import { toIso8601 } from '../shared/time';
 import { hashPassword as defaultHashPassword, verifyPassword as defaultVerifyPassword } from './password';
@@ -83,14 +82,14 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 	};
 
 	const settleSession = async (
-		{ user, sessionTokenHash, activeTenantId }: SessionContext,
+		{ session: { user, sessionTokenHash, activeTenantId }, arriving }: CurrentSessionInput,
 		tenants: TenantMembershipDto[]
 	): Promise<Id<'tenant'> | null> => {
-		if (canStayIn(user, tenants, activeTenantId)) return activeTenantId;
-		const landing = landingTenant(user, tenants);
-		return landing === activeTenantId
-			? landing
-			: deps.authRepository.moveSession({ sessionTokenHash, from: activeTenantId, to: landing });
+		const wanted = arriving ? arrivalTenant(user, tenants, activeTenantId) : activeTenantId;
+		const settled = canStayIn(user, tenants, wanted) ? wanted : landingTenant(user, tenants);
+		return settled === activeTenantId
+			? settled
+			: deps.authRepository.moveSession({ sessionTokenHash, from: activeTenantId, to: settled });
 	};
 
 	return {
@@ -126,7 +125,8 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 
 			return openSession(demoUser, tenants, input);
 		},
-		getCurrentSession: async ({ session }) => {
+		getCurrentSession: async (input) => {
+			const { session } = input;
 			const [tenants, preferences] = await Promise.all([
 				deps.tenantsRepository.listActiveMembershipsForUser(session.user.id),
 				deps.prefsService.getPreferences(session.user.id)
@@ -135,7 +135,7 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 				user: toPublicUser(session.user),
 				tenants,
 				preferences,
-				activeTenantId: await settleSession(session, tenants),
+				activeTenantId: await settleSession(input, tenants),
 				sessionExpiresAt: session.sessionExpiresAt as CurrentSessionDto['sessionExpiresAt']
 			};
 		},

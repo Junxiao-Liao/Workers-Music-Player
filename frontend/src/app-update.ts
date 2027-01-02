@@ -21,11 +21,32 @@ async function installLatest(): Promise<void> {
 	if (next) await activated(next);
 }
 
-export async function reloadLatest(isWelcome: () => boolean = () => true): Promise<void> {
+const isApp = (page: string) => page.includes('id="root"');
+
+const runningEntry = () => document.querySelector('script[type="module"][src^="/"]')?.getAttribute('src');
+
+export async function isOutdated(): Promise<boolean> {
 	await installLatest().catch(() => undefined);
-	if (!isWelcome()) return;
+	const entry = runningEntry();
+	const page = await fetch('/', { cache: 'no-cache' }).then(
+		(response) => (response.ok ? response.text() : ''),
+		() => ''
+	);
+	return entry !== undefined && entry !== null && isApp(page) && !page.includes(entry);
+}
+
+function reload() {
 	window.sessionStorage.setItem(storageKey, String(Date.now()));
 	window.location.reload();
+}
+
+export function reloadOnce() {
+	if (!reloadedRecently()) reload();
+}
+
+export async function reloadLatest(isWelcome: () => boolean = () => true): Promise<void> {
+	await installLatest().catch(() => undefined);
+	if (isWelcome()) reload();
 }
 
 export async function reloadLatestOnce(isWelcome: () => boolean): Promise<void> {

@@ -12,5 +12,8 @@
 		"@fontsource/ibm-plex-mono": "6.0.2",
 		"@fontsource/ibm-plex-sans": "6.0.2",
 		"vitepress": "1.6.4"
+	},
+	"overrides": {
+		"vite": "6.4.6"
 	}
 }

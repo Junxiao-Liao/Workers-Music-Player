@@ -20,6 +20,11 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 
 	const advance = (direction: QueueDirection) => startWith(rotated(getState().queue, direction), { autoplay: true });
 
+	const staysOnSong = () => {
+		const { repeatOne, autoPlayNext, queue } = getState();
+		return repeatOne || (autoPlayNext && queue.length === 1);
+	};
+
 	function finishAtEnd() {
 		engine.rewindAndPause();
 		setState({ status: 'paused', positionMs: 0, pendingPlay: false });
@@ -34,8 +39,7 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 	}
 
 	function advanceAfterEnd() {
-		const { autoPlayNext, queue } = getState();
-		if (autoPlayNext && queue.length > 1) advance(1);
+		if (getState().autoPlayNext) advance(1);
 		else finishAtEnd();
 	}
 
@@ -45,7 +49,7 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 		handleLoopWrap: () => {
 			if (wrapping) return;
 			reportEnded();
-			if (getState().repeatOne) return;
+			if (staysOnSong()) return;
 			wrapping = true;
 			try {
 				advanceAfterEnd();
@@ -56,7 +60,7 @@ export function createTrackHandoff({ getState, setState }: PlayerAccess, { engin
 		handleEnded: () => {
 			if (!currentItemOf(getState())) return;
 			reportEnded();
-			if (getState().repeatOne) {
+			if (staysOnSong()) {
 				engine.seekElement(0);
 				engine.start();
 				return;

@@ -63,11 +63,11 @@ test('typing on sign-in survives a remembered session that has ended', async ({ 
 	await signInThroughForm(page, 'member');
 	await context.clearCookies();
 	const { promise: typed, resolve: finishTyping } = Promise.withResolvers<void>();
-	await page.route('**/api/auth/session', async (route) => {
+	await page.route('**/api/auth/session*', async (route) => {
 		await typed;
 		await route.continue();
 	});
-	const checked = page.waitForResponse('**/api/auth/session');
+	const checked = page.waitForResponse('**/api/auth/session*');
 	await page.goto('/signin');
 	await page.getByLabel('Username').fill('member');
 	await page.getByLabel('Password').fill(e2ePassword);
@@ -87,7 +87,7 @@ test('an expired session settles on sign-in', async ({ page, context }) => {
 	await context.clearCookies();
 	const checks: string[] = [];
 	page.on('request', (request) => {
-		if (request.url().endsWith('/api/auth/session')) checks.push(request.url());
+		if (new URL(request.url()).pathname === '/api/auth/session') checks.push(request.url());
 	});
 	await page.goto('/library');
 	await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
