@@ -27,6 +27,7 @@
 		"src",
 		"harness",
 		"vite.worker.ts",
-		"vite.chunks.ts"
+		"vite.chunks.ts",
+		"vite.preload.ts"
 	]
 }

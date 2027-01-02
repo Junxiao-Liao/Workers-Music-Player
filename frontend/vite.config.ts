@@ -3,11 +3,12 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { workerAssets, workerOptions } from './vite.worker.ts';
 import { sharedChunks } from './vite.chunks.ts';
+import { preloadedWith } from './vite.preload.ts';
 
 export default defineConfig({
 	worker: workerOptions,
 	build: {
-		modulePreload: { polyfill: false },
+		modulePreload: { polyfill: false, resolveDependencies: preloadedWith },
 		rolldownOptions: { output: { codeSplitting: { groups: sharedChunks } } }
 	},
 	plugins: [
