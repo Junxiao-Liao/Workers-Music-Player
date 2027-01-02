@@ -89,7 +89,7 @@ test('a person added back sees the songs even when they load before the session'
 	await ownerSession.api.dispose();
 
 	const refused = page.waitForResponse((response) => response.url().includes('/api/tracks?') && response.status() === 403);
-	await page.route('**/api/auth/session', async (route) => {
+	await page.route('**/api/auth/session*', async (route) => {
 		await refused;
 		await route.continue();
 	});
