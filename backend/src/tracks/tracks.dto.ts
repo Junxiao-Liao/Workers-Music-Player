@@ -3,9 +3,8 @@ import { fromUnixTimestampSeconds } from '../shared/time';
 import { artistDtoSchema } from '../artists/artists.dto';
 import { sha256Schema } from '../storage/storage.dto';
 import { initialOf } from '../shared/sort-key';
-import type { TrackDto } from './tracks.type';
+import type { TrackDetails, TrackDto } from './tracks.type';
 import type { tracks } from './tracks.orm';
-import type { ArtistDto } from '../artists/artists.type';
 
 export const trackStatusSchema = z.enum(['pending', 'ready']);
 export const lyricsStatusSchema = z.enum(['none', 'synced', 'plain', 'invalid']);
@@ -13,6 +12,7 @@ export const lyricsStatusSchema = z.enum(['none', 'synced', 'plain', 'invalid'])
 export const trackDtoSchema = z.object({
 	id: z.string(),
 	tenantId: z.string(),
+	libraryName: z.string(),
 	title: z.string(),
 	initial: z.string(),
 	artists: z.array(artistDtoSchema),
@@ -61,8 +61,12 @@ export const trackSortSchema = z.enum([
 	'createdAt:desc',
 	'title:asc',
 	'title:desc',
+	'artist:asc',
+	'artist:desc',
 	'album:asc',
 	'album:desc',
+	'library:asc',
+	'library:desc',
 	'durationMs:asc',
 	'durationMs:desc'
 ]);
@@ -78,7 +82,8 @@ export const trackQuerySchema = z.object({
 		),
 	sort: trackSortSchema.default('createdAt:desc'),
 	limit: z.coerce.number().int().min(1).max(200).default(100),
-	cursor: z.string().optional()
+	cursor: z.string().optional(),
+	libraryId: z.string().min(1).optional()
 });
 
 export type TrackQuery = z.infer<typeof trackQuerySchema>;
@@ -128,10 +133,10 @@ const coverVersion = (key: string): string => (key.split('/').at(-1) ?? '').slic
 export function toTrackListItemDto(
 	track: typeof tracks.$inferSelect,
 	coverUrl: string | null,
-	artists: ArtistDto[] = []
+	details: TrackDetails
 ): TrackDto {
 	return {
-		...toTrackDto(track, coverUrl, artists),
+		...toTrackDto(track, coverUrl, details),
 		lyricsLrc: null
 	};
 }
@@ -139,14 +144,15 @@ export function toTrackListItemDto(
 export function toTrackDto(
 	track: typeof tracks.$inferSelect,
 	coverUrl: string | null,
-	artists: ArtistDto[] = []
+	details: TrackDetails
 ): TrackDto {
 	return {
 		id: track.id as TrackDto['id'],
 		tenantId: track.tenantId as TrackDto['tenantId'],
+		libraryName: details.libraryName,
 		title: track.title,
 		initial: initialOf(track.titleKey),
-		artists,
+		artists: details.artists,
 		album: track.album,
 		trackNumber: track.trackNumber,
 		genre: track.genre,

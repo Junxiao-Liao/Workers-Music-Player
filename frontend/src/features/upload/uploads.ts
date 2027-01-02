@@ -1,4 +1,3 @@
-import type { SessionDto } from '../../api/client';
 import { queryClient } from '../../queries/query-client';
 import { sessionKeys } from '../../queries/session';
 import { onSongChange } from '../../queries/song-changes';
@@ -17,13 +16,15 @@ import {
 	changeUploads,
 	dropLandedSong,
 	dropUploads,
+	isWithin,
 	uploadById,
-	uploadsHere,
+	uploadsIn,
 	useUploadStore,
-	type UploadChange
+	type UploadChange,
+	type UploadScope
 } from './upload-store';
 import { convertUpload, identifyUpload, sendUpload, type UploadRun } from './upload-work';
-import { isFailed, isLanded, isUnderway, restingStage, type Stage, type Upload } from './upload.type';
+import { isFailed, isLanded, isUnderway, type Stage, type Upload } from './upload.type';
 
 const running = new Map<string, AbortController>();
 
@@ -54,7 +55,7 @@ const startRun = (work: (run: UploadRun) => Promise<void>) => async (upload: Upl
 };
 
 const nextAt = (kind: Stage['kind']) => () => {
-	const uploads = uploadsHere(useUploadStore.getState());
+	const { uploads } = useUploadStore.getState();
 	return uploads.find((upload) => upload.stage.kind === kind && !waitsForIdentical(upload, uploads));
 };
 
@@ -75,17 +76,13 @@ const stopAll = () => {
 	[...running.keys()].filter((id) => !isWithdrawn(id)).forEach(stop);
 };
 
-const isBatchOver = () => !uploadsHere(useUploadStore.getState()).some(isUnderway);
+const isOver = (scope: UploadScope) => !uploadsIn(scope)(useUploadStore.getState()).some(isUnderway);
 
-const dropLandedHere = () => {
-	const here = uploadsHere(useUploadStore.getState());
-	dropUploads((upload) => here.includes(upload) && isLanded(upload));
-};
+const dropWithin = (scope: UploadScope, unwanted: (upload: Upload) => boolean) => dropUploads((upload) => isWithin(scope)(upload) && unwanted(upload));
 
-export function addSongs(songs: readonly IntakeSong[]) {
-	const { libraryId } = useUploadStore.getState();
-	if (!libraryId || songs.length === 0) return;
-	if (isBatchOver()) dropLandedHere();
+export function addSongs(libraryId: string, songs: readonly IntakeSong[]) {
+	if (songs.length === 0) return;
+	if (isOver(undefined)) dropWithin(undefined, isLanded);
 	appendUploads(
 		songs.map(({ file, lyrics }) => ({
 			id: crypto.randomUUID(),
@@ -104,36 +101,24 @@ const resumed = ({ stage }: Upload): Partial<Upload> => (stage.kind === 'failed'
 
 export const retryUpload = (id: string) => changeUpload(id, resumed);
 
-export function retryFailed() {
-	const here = uploadsHere(useUploadStore.getState());
-	changeUploads((upload) => here.includes(upload), resumed);
-}
+export const retryFailed = (scope: UploadScope) => changeUploads(isWithin(scope), resumed);
 
 export function removeUpload(id: string) {
 	if (uploadById(id)?.stage.kind !== 'sending') stop(id);
 	dropUploads((upload) => upload.id === id);
 }
 
-export function removeFailed() {
-	const here = uploadsHere(useUploadStore.getState());
-	dropUploads((upload) => here.includes(upload) && isFailed(upload));
+export const removeFailed = (scope: UploadScope) => dropWithin(scope, isFailed);
+
+export function clearFinished(scope?: UploadScope) {
+	if (isOver(scope) && !uploadsIn(scope)(useUploadStore.getState()).some(isFailed)) dropWithin(scope, isLanded);
 }
 
-export function clearFinished() {
-	if (isBatchOver() && !uploadsHere(useUploadStore.getState()).some(isFailed)) dropLandedHere();
-}
-
-function followLibrary() {
-	const session = queryClient.getQueryData<SessionDto>(sessionKeys.session);
-	const libraryId = session?.activeTenantId ?? null;
-	if (!session) {
-		stopAll();
-		forgetAllLanded();
-		useUploadStore.setState({ libraryId, uploads: [] });
-	} else if (libraryId !== useUploadStore.getState().libraryId) {
-		stopAll();
-		useUploadStore.setState(({ uploads }) => ({ libraryId, uploads: uploads.map((upload) => ({ ...upload, stage: restingStage(upload.stage) })) }));
-	}
+function endWithSession() {
+	if (queryClient.getQueryData(sessionKeys.session) || useUploadStore.getState().uploads.length === 0) return;
+	stopAll();
+	forgetAllLanded();
+	useUploadStore.setState({ uploads: [] });
 }
 
 const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -142,7 +127,7 @@ const warnBeforeUnload = (event: BeforeUnloadEvent) => {
 
 useUploadStore.subscribe(() => lanes.forEach((advance) => advance()));
 queryClient.getQueryCache().subscribe(({ type, query }) => {
-	if (query.queryKey[0] === sessionKeys.session[0] && (type === 'updated' || type === 'removed')) followLibrary();
+	if (query.queryKey[0] === sessionKeys.session[0] && (type === 'updated' || type === 'removed')) endWithSession();
 });
 onSongChange((change) => {
 	if (change.kind === 'saved') {
@@ -154,6 +139,5 @@ onSongChange((change) => {
 	}
 });
 followUploadNews();
-onLeavingSongs(clearFinished);
-followLibrary();
+onLeavingSongs(() => clearFinished());
 window.addEventListener('beforeunload', warnBeforeUnload);

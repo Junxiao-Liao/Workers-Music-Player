@@ -37,7 +37,6 @@ export async function validateSession(
 				username: row.username,
 				isAdmin: row.isAdmin,
 				isActive: row.isActive,
-				lastActiveTenantId: row.lastActiveTenantId as SessionValidationResult['user']['lastActiveTenantId'],
 				createdAt: toIso8601(row.createdAt),
 				deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null
 			}
@@ -62,8 +61,6 @@ export async function validateSession(
 	return {
 		user,
 		sessionTokenHash,
-		activeTenantId: session.activeTenantId as SessionValidationResult['activeTenantId'],
-		role: null,
 		sessionExpiresAt: toIso8601(sessionExpiresAt) as SessionValidationResult['sessionExpiresAt'],
 		refreshedSessionExpiresAt: refreshedSessionExpiresAt
 			? toIso8601(refreshedSessionExpiresAt)

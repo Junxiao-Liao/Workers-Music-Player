@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { createApiSession, signInThroughForm, uploadTrack } from './helpers/api';
-import { createAccount, createLibrary, signIn } from './helpers/libraries';
+import { authenticatePage, createApiSession, signInThroughForm, uploadTrack } from './helpers/api';
+import { createAccount, createLibrary, signIn, type Library } from './helpers/libraries';
 
 const peopleIn = (page: Page) => page.getByRole('dialog').getByRole('list', { name: 'Access' });
 const accessOf = (page: Page, username: string) => page.getByRole('button', { name: `Access for ${username}` });
@@ -9,6 +9,14 @@ const chooseAccess = async (page: Page, username: string, choice: string) => {
 	await page.getByRole('menuitem', { name: choice }).click();
 };
 const personRow = (page: Page, username: string) => peopleIn(page).getByRole('listitem').filter({ hasText: username });
+
+const openShare = async (page: Page, { id, name }: Library) => {
+	await page.goto(`/libraries/${id}`);
+	await page.getByRole('button', { name: 'Share', exact: true }).click();
+	const share = page.getByRole('dialog', { name: `Share ${name}` });
+	await expect(share).toBeVisible();
+	return share;
+};
 
 let admin: APIRequestContext;
 
@@ -25,12 +33,11 @@ test('an owner shares a library and every access change reaches the other person
 	const friend = await createAccount(admin, 'friend');
 	const library = await createLibrary(admin, owner);
 	const ownerSession = await signIn(owner);
-	const track = await uploadTrack(ownerSession.api, { title: `Shared Song ${Date.now()}` });
+	const track = await uploadTrack(ownerSession.api, { title: `Shared Song ${Date.now()}` }, library.id);
 	await ownerSession.api.dispose();
 
 	await signInThroughForm(page, owner.username);
-	await page.getByRole('button', { name: 'Share', exact: true }).click();
-	const share = page.getByRole('dialog', { name: `Share ${library.name}` });
+	const share = await openShare(page, library);
 	await expect(personRow(page, owner.username).getByText('Owner', { exact: true })).toBeVisible();
 	await expect(personRow(page, owner.username).getByRole('button')).toHaveCount(0);
 
@@ -45,7 +52,7 @@ test('an owner shares a library and every access change reaches the other person
 	const friendPage = await friendContext.newPage();
 	await signInThroughForm(friendPage, friend.username);
 	await expect(friendPage.getByText(library.name)).toBeVisible();
-	await friendPage.goto('/library');
+	await friendPage.goto(`/libraries/${library.id}`);
 	await expect(friendPage.getByRole('button', { name: track.title })).toBeVisible();
 	await expect(friendPage.getByRole('button', { name: 'Add music' })).toHaveCount(0);
 	await expect(friendPage.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
@@ -77,7 +84,7 @@ test('a person added back sees the songs even when they load before the session'
 	const friend = await createAccount(admin, 'friend');
 	const shared = await createLibrary(admin, owner, [{ userId: friend.id, role: 'viewer' }]);
 	const ownerSession = await signIn(owner);
-	const track = await uploadTrack(ownerSession.api, { title: `Returned Song ${Date.now()}` });
+	const track = await uploadTrack(ownerSession.api, { title: `Returned Song ${Date.now()}` }, shared.id);
 
 	await signInThroughForm(page, friend.username);
 	await page.goto('/library');
@@ -88,13 +95,13 @@ test('a person added back sees the songs even when they load before the session'
 	expect((await ownerSession.api.post(members, { data: { username: friend.username, role: 'viewer' } })).status()).toBe(201);
 	await ownerSession.api.dispose();
 
-	const refused = page.waitForResponse((response) => response.url().includes('/api/tracks?') && response.status() === 403);
+	const loaded = page.waitForResponse((response) => response.url().includes('/api/tracks?') && response.ok());
 	await page.route('**/api/auth/session*', async (route) => {
-		await refused;
+		await loaded;
 		await route.continue();
 	});
 	await page.reload();
-	await refused;
+	await loaded;
 	await expect(page.getByRole('button', { name: track.title })).toBeVisible();
 });
 
@@ -103,7 +110,7 @@ test('a person removed while browsing lands on what they can still open', async 
 	const friend = await createAccount(admin, 'friend');
 	const shared = await createLibrary(admin, owner, [{ userId: friend.id, role: 'viewer' }]);
 	const ownerSession = await signIn(owner);
-	const track = await uploadTrack(ownerSession.api, { title: `Withdrawn Song ${Date.now()}` });
+	const track = await uploadTrack(ownerSession.api, { title: `Withdrawn Song ${Date.now()}` }, shared.id);
 
 	await signInThroughForm(page, friend.username);
 	await expect(page.getByText(shared.name)).toBeVisible();
@@ -116,31 +123,35 @@ test('a person removed while browsing lands on what they can still open', async 
 	await expect(page.getByText(track.title)).toHaveCount(0);
 });
 
-test('sharing stays with the library on screen after another tab switches', async ({ page, context }) => {
+test('a library is shared from its own page without touching the others', async ({ page }) => {
 	const owner = await createAccount(admin, 'owner');
 	const friend = await createAccount(admin, 'friend');
 	const [first, second] = [await createLibrary(admin, owner), await createLibrary(admin, owner)];
 	await signInThroughForm(page, owner.username);
-	const shown = (await page.getByRole('button', { name: first.name }).count()) > 0 ? first : second;
-	const other = shown === first ? second : first;
-
-	const otherTab = await context.newPage();
-	await otherTab.goto('/');
-	await otherTab.getByRole('button', { name: shown.name }).click();
-	await otherTab.getByRole('menuitem', { name: other.name }).click();
-	await expect(otherTab.getByRole('button', { name: other.name })).toBeVisible();
-
-	await page.getByRole('button', { name: 'Share', exact: true }).click();
-	const share = page.getByRole('dialog', { name: `Share ${shown.name}` });
+	const share = await openShare(page, second);
 	await share.getByLabel('Username').fill(friend.username);
 	await share.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(accessOf(page, friend.username)).toHaveText('Can listen');
+	await share.getByRole('button', { name: 'Close' }).click();
+	await openShare(page, first);
+	await expect(personRow(page, owner.username)).toBeVisible();
+	await expect(personRow(page, friend.username)).toHaveCount(0);
 
-	const usernamesIn = async (libraryId: string) => {
-		const response = await admin.get(`/api/admin/tenants/${libraryId}/members`);
-		const { items } = (await response.json()) as { items: { user: { username: string } }[] };
-		return items.map(({ user }) => user.username).sort();
-	};
-	expect(await usernamesIn(shown.id)).toEqual([owner.username, friend.username].sort());
-	expect(await usernamesIn(other.id)).toEqual([owner.username]);
+	const { api, session } = await signIn(friend);
+	expect(session.tenants.map(({ tenantId }) => tenantId)).toEqual([second.id]);
+	await api.dispose();
+});
+
+test('an admin shares a library they do not belong to', async ({ page }) => {
+	const owner = await createAccount(admin, 'owner');
+	const friend = await createAccount(admin, 'friend');
+	const library = await createLibrary(admin, owner);
+	await authenticatePage(page, 'admin');
+	const share = await openShare(page, library);
+	await share.getByLabel('Username').fill(friend.username);
+	await share.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(accessOf(page, friend.username)).toHaveText('Can listen');
+	const { api, session } = await signIn(friend);
+	expect(session.tenants).toMatchObject([{ tenantId: library.id, role: 'viewer' }]);
+	await api.dispose();
 });

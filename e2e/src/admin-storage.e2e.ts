@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, deleteTrack, uploadTrack } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, deleteTrack, libraryHeader, uploadTrack } from './helpers/api';
 import { createAccount, createLibrary, signIn, type Account, type Library } from './helpers/libraries';
 
 const songRow = (page: Page, list: string, title: string) => page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: title });
@@ -22,7 +22,7 @@ test.afterAll(async () => {
 });
 
 test('storage shows what is used, by which library, and the largest songs', async ({ page }) => {
-	const song = await uploadTrack(editor, { title: `Largest ${Date.now()}`, artist: 'Heavy Artist', seconds: 400 });
+	const song = await uploadTrack(editor, { title: `Largest ${Date.now()}`, artist: 'Heavy Artist', seconds: 400 }, library.id);
 	await authenticatePage(page, 'admin');
 	await page.goto('/admin');
 	await page.getByRole('tab', { name: 'Storage' }).click();
@@ -44,11 +44,12 @@ test('storage shows what is used, by which library, and the largest songs', asyn
 
 test('trashed songs are restored or deleted for good, and activity records it', async ({ page }) => {
 	const [kept, dropped] = [
-		await uploadTrack(editor, { title: `Kept ${Date.now()}` }),
-		await uploadTrack(editor, { title: `Dropped ${Date.now()}` })
+		await uploadTrack(editor, { title: `Kept ${Date.now()}` }, library.id),
+		await uploadTrack(editor, { title: `Dropped ${Date.now()}` }, library.id)
 	];
 	const refusedTitle = `Refused ${Date.now()}`;
 	const refused = await editor.post('/api/tracks', {
+		headers: libraryHeader(library.id),
 		multipart: { file: { name: 'refused.txt', mimeType: 'text/plain', buffer: Buffer.from('words') }, title: refusedTitle, artistNames: 'Nobody' }
 	});
 	expect(refused.status()).toBe(415);
@@ -81,8 +82,7 @@ test('trashed songs are restored or deleted for good, and activity records it', 
 
 test('songs of a deleted library can only be deleted', async ({ page }) => {
 	const abandoned = await createLibrary(admin, owner);
-	expect((await editor.post('/api/auth/switch-tenant', { data: { tenantId: abandoned.id } })).status()).toBe(200);
-	const song = await uploadTrack(editor, { title: `Abandoned ${Date.now()}` });
+	const song = await uploadTrack(editor, { title: `Abandoned ${Date.now()}` }, abandoned.id);
 	expect((await admin.delete(`/api/admin/tenants/${abandoned.id}`)).status()).toBe(204);
 
 	await authenticatePage(page, 'admin');

@@ -1,15 +1,14 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { insertAudit, type AuditEntry } from '../../audit/audit.query';
 import type { Db } from '../../db';
 import { batchValues } from '../../db/batch';
 import { isUniqueViolation } from '../../db/sql-error';
 import { apiError } from '../../http/api-error';
-import { playlistTracks, playlists } from '../../playlists/playlists.orm';
 import { createId } from '../../shared/id';
 import type { Id } from '../../shared/shared.type';
 import { toTenantDto, toTenantMembershipDto } from '../../tenants/tenants.dto';
 import { memberships, tenants } from '../../tenants/tenants.orm';
-import type { TenantDto, TenantMembershipDto } from '../../tenants/tenants.type';
+import type { LibraryMembershipDto, TenantDto } from '../../tenants/tenants.type';
 import { tracks } from '../../tracks/tracks.orm';
 import type { AdminActor, AdminListResponse } from '../admin.type';
 import { requirePeople } from '../people/people.lookup';
@@ -25,7 +24,7 @@ type LibraryTarget = { actor: AdminActor; tenantId: Id<'tenant'> };
 export type LibrariesService = {
 	list(query: LibraryListQuery): Promise<AdminListResponse<LibraryDto>>;
 	get(tenantId: Id<'tenant'>): Promise<TenantDto>;
-	create(input: { actor: AdminActor; body: CreateLibraryInput }): Promise<{ tenant: TenantDto; ownership: TenantMembershipDto }>;
+	create(input: { actor: AdminActor; body: CreateLibraryInput }): Promise<{ tenant: TenantDto; ownership: LibraryMembershipDto }>;
 	update(input: LibraryTarget & { body: UpdateLibraryInput }): Promise<TenantDto>;
 	remove(input: LibraryTarget): Promise<void>;
 };
@@ -87,10 +86,6 @@ export function createLibrariesService(db: Db): LibrariesService {
 			await requireLibrary(libraries, tenantId);
 			const now = new Date();
 			const removal = { deletedAt: now, updatedAt: now };
-			const playlistRows = await db
-				.select({ id: playlists.id })
-				.from(playlists)
-				.where(and(eq(playlists.tenantId, tenantId), isNull(playlists.deletedAt)));
 			const [removed] = await db.batch([
 				db
 					.update(tenants)
@@ -105,19 +100,8 @@ export function createLibrariesService(db: Db): LibrariesService {
 					.update(tracks)
 					.set(removal)
 					.where(and(eq(tracks.tenantId, tenantId), isNull(tracks.deletedAt))),
-				...batchValues(playlistRows.map(({ id }) => id)).map((batch) =>
-					db
-						.update(playlistTracks)
-						.set({ deletedAt: now })
-						.where(and(inArray(playlistTracks.playlistId, batch), isNull(playlistTracks.deletedAt)))
-				),
-				db
-					.update(playlists)
-					.set(removal)
-					.where(and(eq(playlists.tenantId, tenantId), isNull(playlists.deletedAt))),
 				audit({ actor, action: 'tenant.delete', tenantId, body: {}, now })
 			]);
-			await libraries.leaveSessions(tenantId);
 			if (removed.length === 0) throw libraryNotFound();
 		}
 	};

@@ -34,7 +34,7 @@ for (const width of [320, 390]) {
 			const [alder, briar, clover, daisy] = songs as [Track, Track, Track, Track];
 			await queueOnServer(page, songs);
 			await page.goto('/');
-			await expect(navigationOf(page).getByRole('link')).toHaveText(['Home', 'Songs', 'Playlists', 'Search', 'Queue']);
+			await expect(navigationOf(page).getByRole('link')).toHaveText(['Home', 'Songs', 'Libraries', 'Search', 'Queue']);
 			const cut = await navigationOf(page)
 				.getByRole('link')
 				.evaluateAll((links) => links.filter((link) => link.scrollWidth > link.clientWidth || link.getBoundingClientRect().height < 44).length);
@@ -99,5 +99,5 @@ test('a desktop keeps Queue out of the sidebar but still opens its page', async 
 	await queueOnServer(page, songs);
 	await page.goto('/queue');
 	await expectOrder(page, songs);
-	await expect(navigationOf(page).getByRole('link')).toHaveText(['Home', 'Songs', 'Playlists', 'Search']);
+	await expect(navigationOf(page).getByRole('link')).toHaveText(['Home', 'Songs', 'Libraries', 'Search']);
 });

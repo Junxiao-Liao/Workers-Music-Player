@@ -11,7 +11,7 @@ export const auditLogs = sqliteTable(
 			.references(() => users.id),
 		action: text('action').notNull(),
 		targetType: text('target_type', {
-			enum: ['user', 'tenant', 'membership', 'track', 'playlist']
+			enum: ['user', 'tenant', 'membership', 'track']
 		}).notNull(),
 		targetId: text('target_id').notNull(),
 		tenantId: text('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),

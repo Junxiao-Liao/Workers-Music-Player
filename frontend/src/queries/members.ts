@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { api, parseApiResponse, type SessionDto } from '../api/client';
-import { canShare, libraryAccess, type LibraryRole } from '../domain/permissions';
+import { canShareLibrary, type LibraryRole } from '../domain/permissions';
 import { adminKeys } from './admin-keys';
 import { sessionKeys } from './session';
 
@@ -46,7 +46,7 @@ export function useMemberMutation(libraryId: string) {
 			const readSession = () => queryClient.getQueryData<SessionDto>(sessionKeys.session);
 			const own = change.kind !== 'add' && change.userId === readSession()?.user.id;
 			if (own) await queryClient.invalidateQueries({ queryKey: sessionKeys.session });
-			if (canShare(libraryAccess(readSession()))) await queryClient.invalidateQueries({ queryKey: memberKeys.list(libraryId) });
+			if (canShareLibrary(readSession(), libraryId)) await queryClient.invalidateQueries({ queryKey: memberKeys.list(libraryId) });
 		}
 	});
 }

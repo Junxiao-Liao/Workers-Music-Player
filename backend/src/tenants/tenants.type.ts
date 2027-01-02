@@ -11,6 +11,8 @@ export type TenantDto = {
 export type TenantMembershipDto = {
 	tenantId: Id<'tenant'>;
 	tenantName: string;
-	role: TenantRole;
+	role: TenantRole | null;
 	createdAt: Iso8601;
 };
+
+export type LibraryMembershipDto = TenantMembershipDto & { role: TenantRole };

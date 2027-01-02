@@ -5,7 +5,7 @@ import { createMembersService } from '../../members/members.service';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../../shared/cursor';
 import type { Id } from '../../shared/shared.type';
 import { toTenantMembershipDto } from '../../tenants/tenants.dto';
-import type { TenantMembershipDto, TenantRole } from '../../tenants/tenants.type';
+import type { LibraryMembershipDto, TenantRole } from '../../tenants/tenants.type';
 import { toUserDto } from '../../users/users.dto';
 import type { AdminActor, AdminListQuery, AdminListResponse } from '../admin.type';
 import { requirePerson } from '../people/people.lookup';
@@ -18,8 +18,8 @@ type LibraryPersonTarget = { actor: AdminActor; tenantId: Id<'tenant'>; userId: 
 
 export type LibraryPeopleService = {
 	list(input: Pick<AdminListQuery, 'limit' | 'cursor'> & { tenantId: Id<'tenant'> }): Promise<AdminListResponse<LibraryPersonDto>>;
-	add(input: LibraryPersonTarget & { role: TenantRole }): Promise<TenantMembershipDto>;
-	changeRole(input: LibraryPersonTarget & { role: TenantRole }): Promise<TenantMembershipDto>;
+	add(input: LibraryPersonTarget & { role: TenantRole }): Promise<LibraryMembershipDto>;
+	changeRole(input: LibraryPersonTarget & { role: TenantRole }): Promise<LibraryMembershipDto>;
 	remove(input: LibraryPersonTarget): Promise<void>;
 };
 

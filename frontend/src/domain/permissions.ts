@@ -1,37 +1,41 @@
-import type { TenantMembershipDto } from '../api/client';
+import type { TenantMembershipDto, TrackDto } from '../api/client';
 
-export type LibraryRole = TenantMembershipDto['role'];
-
-export type LibraryAccess = {
-	isAdmin: boolean;
-	role: LibraryRole | null;
-};
+export type LibraryRole = NonNullable<TenantMembershipDto['role']>;
 
 type SessionAccess = {
 	user: { isAdmin: boolean };
-	activeTenantId: string | null;
-	tenants: readonly Pick<TenantMembershipDto, 'tenantId' | 'role'>[];
+	tenants: readonly TenantMembershipDto[];
 };
 
-const noAccess: LibraryAccess = { isAdmin: false, role: null };
-const editingRoles: ReadonlySet<LibraryRole> = new Set<LibraryRole>(['owner', 'member']);
+type MaybeSession = SessionAccess | undefined;
 
 export const libraryRoles = ['owner', 'member', 'viewer'] as const satisfies readonly LibraryRole[];
 
-export function libraryAccess(session: SessionAccess | undefined): LibraryAccess {
-	if (!session) return noAccess;
-	const active = session.tenants.find((tenant) => tenant.tenantId === session.activeTenantId);
-	return { isAdmin: session.user.isAdmin, role: active?.role ?? null };
-}
+const editingRoles: ReadonlySet<LibraryRole> = new Set<LibraryRole>(['owner', 'member']);
+const sharingRoles: ReadonlySet<LibraryRole> = new Set<LibraryRole>(['owner']);
 
-export function canEdit({ isAdmin, role }: LibraryAccess): boolean {
-	return isAdmin || (role !== null && editingRoles.has(role));
-}
+const holdsRole = (roles: ReadonlySet<LibraryRole>) => (session: MaybeSession, libraryId: string): boolean => {
+	if (!session) return false;
+	const role = session.tenants.find(({ tenantId }) => tenantId === libraryId)?.role ?? null;
+	return session.user.isAdmin || (role !== null && roles.has(role));
+};
 
-export function canShare({ isAdmin, role }: LibraryAccess): boolean {
-	return isAdmin || role === 'owner';
-}
+export const canEditLibrary = holdsRole(editingRoles);
 
-export function canAdminister({ isAdmin }: LibraryAccess): boolean {
-	return isAdmin;
-}
+export const canShareLibrary = holdsRole(sharingRoles);
+
+export const canAdminister = (session: MaybeSession): boolean => session?.user.isAdmin ?? false;
+
+export const editableLibraries = (session: MaybeSession): readonly TenantMembershipDto[] =>
+	session?.tenants.filter(({ tenantId }) => canEditLibrary(session, tenantId)) ?? [];
+
+export const hasAnyEditableLibrary = (session: MaybeSession): boolean => editableLibraries(session).length > 0;
+
+export const otherEditableLibraries = (session: MaybeSession, currentLibraryId: string | null): readonly TenantMembershipDto[] =>
+	editableLibraries(session).filter(({ tenantId }) => tenantId !== currentLibraryId);
+
+const commonLibraryOf = ([first, ...others]: readonly Pick<TrackDto, 'tenantId'>[]): string | null =>
+	first && others.every(({ tenantId }) => tenantId === first.tenantId) ? first.tenantId : null;
+
+export const librariesToAddTo = (session: MaybeSession, songs: readonly Pick<TrackDto, 'tenantId'>[]): readonly TenantMembershipDto[] =>
+	otherEditableLibraries(session, commonLibraryOf(songs));

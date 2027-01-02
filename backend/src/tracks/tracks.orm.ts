@@ -19,6 +19,7 @@ export const tracks = sqliteTable(
 			.references(() => users.id),
 		title: text('title').notNull(),
 		titleKey: text('title_key').notNull().default(''),
+		artistKey: text('artist_key').notNull().default(''),
 		album: text('album'),
 		durationMs: integer('duration_ms'),
 		contentType: text('content_type').notNull(),
@@ -63,6 +64,23 @@ export const tracks = sqliteTable(
 			.where(sql`${t.deletedAt} IS NULL`),
 		index('tracks_page_duration_idx')
 			.on(t.tenantId, durationSortKey(t.durationMs), t.id)
+			.where(sql`${t.deletedAt} IS NULL`),
+		index('tracks_page_artist_idx')
+			.on(t.artistKey, t.id)
+			.where(sql`${t.deletedAt} IS NULL`),
+		index('tracks_shared_created_idx')
+			.on(t.createdAt, t.id)
+			.where(sql`${t.deletedAt} IS NULL`),
+		index('tracks_shared_title_idx')
+			.on(t.titleKey, t.id)
+			.where(sql`${t.deletedAt} IS NULL`),
+		index('tracks_shared_album_idx')
+			.on(albumSortKey(t.album), t.id)
+			.where(sql`${t.deletedAt} IS NULL`),
+		index('tracks_shared_duration_idx')
+			.on(durationSortKey(t.durationMs), t.id)
 			.where(sql`${t.deletedAt} IS NULL`)
 	]
 );
+
+export type TrackRow = typeof tracks.$inferSelect;

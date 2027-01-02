@@ -10,10 +10,10 @@ import { prefsRoute } from './prefs/prefs.route';
 import { adminRoute } from './admin/admin.route';
 import { tracksRoute } from './tracks/tracks.route';
 import { artistsRoute } from './artists/artists.route';
+import { librariesRoute } from './libraries/libraries.route';
 import { libraryMembersRoute } from './members/library-members.route';
 import { playbackRoute } from './playback/playback.route';
 import { queueRoute } from './queue/queue.route';
-import { playlistsRoute } from './playlists/playlists.route';
 import { searchRoute } from './search/search.route';
 import { storageRoute } from './storage/storage.route';
 import { uploadsRoute } from './storage/uploads.route';
@@ -28,12 +28,12 @@ export const apiRoute = new Hono<BackendEnv>()
 	.route('/', adminRoute)
 	.route('/', storageRoute)
 	.route('/', uploadsRoute)
+	.route('/', librariesRoute)
 	.route('/', libraryMembersRoute)
 	.route('/', artistsRoute)
 	.route('/', tracksRoute)
 	.route('/', playbackRoute)
 	.route('/', queueRoute)
-	.route('/', playlistsRoute)
 	.route('/', searchRoute)
 	.route('/', homeRoute);
 

@@ -2,15 +2,16 @@ import { and, asc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { sessions } from '../../auth/auth.orm';
 import type { Db } from '../../db';
 import { collectInBatches } from '../../db/batch';
+import { contains } from '../../db/contains';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../../shared/cursor';
 import type { Id } from '../../shared/shared.type';
 import { toTenantMembershipDto } from '../../tenants/tenants.dto';
 import { memberships, tenants } from '../../tenants/tenants.orm';
-import type { TenantMembershipDto, TenantRole } from '../../tenants/tenants.type';
+import type { LibraryMembershipDto, TenantRole } from '../../tenants/tenants.type';
 import { toUserDto } from '../../users/users.dto';
 import { users } from '../../users/users.orm';
 import type { UserDto } from '../../users/users.type';
-import { contains, countRows } from '../admin.query';
+import { countRows } from '../admin.query';
 import type { AdminListResponse } from '../admin.type';
 import type { PersonDto, PersonListQuery } from './people.type';
 
@@ -19,7 +20,7 @@ export type PeopleRepository = {
 	findById(userId: Id<'user'>): Promise<UserDto | null>;
 	findByUsername(username: string): Promise<UserDto | null>;
 	findExistingIds(userIds: readonly Id<'user'>[]): Promise<ReadonlySet<string>>;
-	listMemberships(userId: Id<'user'>): Promise<TenantMembershipDto[]>;
+	listMemberships(userId: Id<'user'>): Promise<LibraryMembershipDto[]>;
 	revokeSessions(userId: Id<'user'>): Promise<void>;
 };
 

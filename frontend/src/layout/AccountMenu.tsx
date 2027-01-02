@@ -1,8 +1,7 @@
 import type { ReactElement } from 'react';
 import { canAdminister } from '../domain/permissions';
-import { useLibraryAccess } from '../hooks/useLibraryAccess';
+import { useSession } from '../hooks/useSession';
 import { useTranslation } from '../i18n/useTranslation';
-import { useSessionQuery } from '../queries/session';
 import { Avatar, Menu } from '../ui';
 import { AdminGlyph, SettingsGlyph, SignOutGlyph } from '../ui/icon/glyphs';
 import { useSignOut } from './useSignOut';
@@ -10,8 +9,8 @@ import styles from './shell.module.css';
 
 export function AccountMenu({ compact = false }: { compact?: boolean }): ReactElement {
 	const { t } = useTranslation();
-	const username = useSessionQuery().data?.user.username ?? '';
-	const access = useLibraryAccess();
+	const session = useSession();
+	const username = session?.user.username ?? '';
 	const signOut = useSignOut();
 	return (
 		<Menu
@@ -25,7 +24,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }): ReactEl
 			groups={[
 				[
 					{ label: t('nav_settings'), icon: SettingsGlyph, to: '/settings' },
-					...(canAdminister(access) ? [{ label: t('admin_dashboard_title'), icon: AdminGlyph, to: '/admin' }] : [])
+					...(canAdminister(session) ? [{ label: t('admin_dashboard_title'), icon: AdminGlyph, to: '/admin' }] : [])
 				],
 				[{ label: t('auth_sign_out'), icon: SignOutGlyph, onSelect: signOut.start, disabled: signOut.pending }]
 			]}

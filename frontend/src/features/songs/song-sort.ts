@@ -1,31 +1,21 @@
-import type { TrackSort } from '../../queries/tracks';
-import type { SortDirection } from '../../ui';
+import type { Translate } from '../../i18n/translation';
+import type { TrackSortField } from '../../queries/tracks';
+import type { ColumnSort, ColumnSorting } from '../../ui';
 
-export type SongSortField = 'title' | 'album' | 'createdAt' | 'durationMs';
+export type SongSort = ColumnSort<TrackSortField>;
+export type SongSorting = ColumnSorting<TrackSortField>;
 
-export const defaultSort: TrackSort = 'createdAt:desc';
+type SongSortOption = { sortKey: TrackSortField; label: string; defaultDirection?: 'desc' };
 
-const firstSort: Record<SongSortField, TrackSort> = {
-	title: 'title:asc',
-	album: 'album:asc',
-	createdAt: 'createdAt:desc',
-	durationMs: 'durationMs:asc'
-};
+export const defaultSort: SongSort = { field: 'createdAt', direction: 'desc' };
 
-const reversed: Record<SortDirection, SortDirection> = { asc: 'desc', desc: 'asc' };
+export const sortFields = ['title', 'artist', 'album', 'library', 'createdAt', 'durationMs'] as const satisfies readonly TrackSortField[];
 
-export function sortDirection(sort: TrackSort, field: SongSortField): SortDirection | null {
-	const [current, direction] = sort.split(':') as [SongSortField, SortDirection];
-	return current === field ? direction : null;
-}
-
-export function nextSort(sort: TrackSort, field: SongSortField): TrackSort {
-	const direction = sortDirection(sort, field);
-	return direction ? `${field}:${reversed[direction]}` : firstSort[field];
-}
-
-export function parseSort(value: string | null | undefined): TrackSort | null {
-	const [field, direction] = value?.split(':') ?? [];
-	const known = field !== undefined && field in firstSort && (direction === 'asc' || direction === 'desc');
-	return known ? (value as TrackSort) : null;
-}
+export const sortOptions = (t: Translate): Record<TrackSortField, SongSortOption> => ({
+	title: { sortKey: 'title', label: t('track_field_title') },
+	artist: { sortKey: 'artist', label: t('song_artist') },
+	album: { sortKey: 'album', label: t('track_field_album') },
+	library: { sortKey: 'library', label: t('library_label') },
+	createdAt: { sortKey: 'createdAt', label: t('song_added'), defaultDirection: 'desc' },
+	durationMs: { sortKey: 'durationMs', label: t('song_duration') }
+});

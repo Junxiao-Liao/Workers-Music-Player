@@ -6,8 +6,9 @@ import { acceptsSortKey, type TrackPosition } from './track-paging';
 import { trackSortSchema, type TrackQuery } from './tracks.dto';
 
 const trackCursorSchema = z.object({
-	v: z.literal(2),
+	v: z.literal(3),
 	q: z.string().nullable(),
+	libraryId: z.string().nullable(),
 	includePending: z.boolean(),
 	sort: trackSortSchema,
 	key: z.union([z.string(), z.number()]),
@@ -26,14 +27,16 @@ const parseCursor = (cursor: string): TrackCursor | null => {
 
 const belongsToQuery = (cursor: TrackCursor, query: TrackQuery): boolean =>
 	cursor.q === (query.q ?? null) &&
+	cursor.libraryId === (query.libraryId ?? null) &&
 	cursor.includePending === query.includePending &&
 	cursor.sort === query.sort &&
 	acceptsSortKey(query.sort, cursor.key);
 
 export function encodeTrackCursor(query: TrackQuery, position: TrackPosition): string {
 	return encodeBase64Cursor({
-		v: 2,
+		v: 3,
 		q: query.q ?? null,
+		libraryId: query.libraryId ?? null,
 		includePending: query.includePending,
 		sort: query.sort,
 		...position

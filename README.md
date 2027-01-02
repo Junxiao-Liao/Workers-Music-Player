@@ -2,9 +2,9 @@
 
 A private music library for you and the people you choose. Upload songs once, then play them from any browser, on your own Cloudflare account.
 
-![The Home screen: a half-finished song, recently added albums and playlists, with the player bar along the bottom](docs/public/home.webp)
+![The Home screen: a half-finished song, recently added songs and libraries, with the player bar along the bottom](docs/public/home.webp)
 
-- **Share a library.** Decide who can listen and who can edit.
+- **Libraries act as your playlists.** See every song you can access together, open any library to play it like a playlist, and decide who can listen or edit.
 - **Follow the lyrics.** Large lines move with the song; choose one to jump there.
 - **Fit more music.** Your browser shrinks songs before upload: about 2,300 fit in 9 GB.
 - **Light or dark, English or 中文.**

@@ -26,7 +26,7 @@ Converting needs a browser that can decode the file. If it can't, MP3, AAC and F
 - A song can be at most 6 hours long.
 - Covers are scaled to at most 640 pixels on the longest side.
 
-A song already in the library is recognised and skipped, and so is a second copy of the same file. Songs keep going into the library you started in, even if you open another one in a second tab.
+A song already in the target library is recognised and skipped, and so is a second copy of the same file. Copying a song into another library with **Add to library** also reuses the stored audio and skips duplicates.
 
 ## Browsers
 

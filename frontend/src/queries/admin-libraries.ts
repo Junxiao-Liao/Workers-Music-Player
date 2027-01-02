@@ -4,6 +4,7 @@ import { api, parseApiResponse } from '../api/client';
 import type { LibraryRole } from '../domain/permissions';
 import { adminKeys } from './admin-keys';
 import { sessionKeys } from './session';
+import { refreshSongViews } from './trackMutations';
 
 type LibrariesPage = InferResponseType<typeof api.admin.tenants.$get, 200>;
 
@@ -44,6 +45,7 @@ function useLibraryMutation<Input>(send: (input: Input) => Promise<unknown>) {
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: adminKeys.all });
 			void queryClient.invalidateQueries({ queryKey: sessionKeys.session });
+			refreshSongViews();
 		}
 	});
 }

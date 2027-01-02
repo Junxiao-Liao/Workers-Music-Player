@@ -3,11 +3,10 @@ import type { TrackDto } from '../../api/client';
 import { isFailed, isUnderway, type Upload } from './upload.type';
 
 type UploadStore = {
-	libraryId: string | null;
 	uploads: readonly Upload[];
 };
 
-export const useUploadStore = create<UploadStore>()(() => ({ libraryId: null, uploads: [] }));
+export const useUploadStore = create<UploadStore>()(() => ({ uploads: [] }));
 
 const setUploads = (change: (uploads: readonly Upload[]) => readonly Upload[]) =>
 	useUploadStore.setState(({ uploads }) => ({ uploads: change(uploads) }));
@@ -39,9 +38,13 @@ export const dropLandedSong = (id: string) => dropUploads((upload) => showsSong(
 
 export const uploadById = (id: string): Upload | undefined => useUploadStore.getState().uploads.find((upload) => upload.id === id);
 
-export const uploadsHere = ({ libraryId, uploads }: UploadStore): readonly Upload[] => uploads.filter((upload) => upload.libraryId === libraryId);
+export type UploadScope = string | undefined;
+
+export const isWithin = (scope: UploadScope) => ({ libraryId }: Upload): boolean => scope === undefined || libraryId === scope;
+
+export const uploadsIn = (scope: UploadScope) => ({ uploads }: UploadStore): readonly Upload[] => uploads.filter(isWithin(scope));
 
 export type UploadNews = { kind: 'adding' | 'failed'; count: number };
 
-export const underwayCount = (state: UploadStore): number => uploadsHere(state).filter(isUnderway).length;
-export const failedCount = (state: UploadStore): number => uploadsHere(state).filter(isFailed).length;
+export const underwayCount = ({ uploads }: UploadStore): number => uploads.filter(isUnderway).length;
+export const failedCount = ({ uploads }: UploadStore): number => uploads.filter(isFailed).length;

@@ -54,32 +54,29 @@
 	color: var(--ui-text);
 }
 
-.library {
+.brand {
 	display: flex;
 	flex: 1;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--ui-space-2);
+	gap: 10px;
 	min-width: 0;
+	min-height: 44px;
+	border-radius: var(--ui-radius-md);
+	color: var(--ui-text);
+	font-size: var(--ui-text-md);
+	font-weight: 600;
+	letter-spacing: var(--ui-track-sm);
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
 }
 
-.libraryName {
+.brandName {
 	min-width: 0;
 	overflow: hidden;
-	font-size: var(--ui-text-xl);
-	font-weight: 600;
-	line-height: 1.3;
-	letter-spacing: var(--ui-track-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.topBar .libraryName {
-	color: var(--ui-muted);
-	font-size: var(--ui-text-lg);
-}
-
-.librarySwitcher,
 .account,
 .accountIcon {
 	display: flex;
@@ -96,27 +93,13 @@
 	-webkit-tap-highlight-color: transparent;
 }
 
-.librarySwitcher {
-	gap: 6px;
-	min-width: 0;
-	min-height: 44px;
-}
-
-.librarySwitcher > svg {
-	color: var(--ui-faint);
-}
-
-.librarySwitcher:focus-visible,
+.brand:focus-visible,
 .account:focus-visible,
 .accountIcon:focus-visible,
 .sideLink:focus-visible,
 .bottomLink:focus-visible {
 	outline: 2px solid var(--ui-focus);
 	outline-offset: -2px;
-}
-
-.librarySwitcher:focus-visible {
-	outline-offset: 2px;
 }
 
 .account {
@@ -273,7 +256,7 @@
 		background: var(--ui-panel);
 	}
 
-	.sidebar .library {
+	.sidebar .brand {
 		flex: none;
 		min-height: 44px;
 		margin-bottom: 14px;

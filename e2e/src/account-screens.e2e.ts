@@ -37,9 +37,9 @@ test.beforeAll(async () => {
 	library = await createLibrary(admin, owner, [{ userId: listener.id, role: 'viewer' }]);
 	const { api } = await signIn(owner);
 	for (const [title, artist, seconds] of [['Weird Fishes/Arpeggi', 'Radiohead', 120], ['寒武纪', '王菲', 60], ['Roads', 'Portishead', 30]] as const) {
-		await uploadTrack(api, { title, artist, seconds });
+		await uploadTrack(api, { title, artist, seconds }, library.id);
 	}
-	const trashed = await uploadTrack(api, { title: 'A song with a title much too long to fit on one line of any phone', artist: 'Nina Simone', seconds: 5 });
+	const trashed = await uploadTrack(api, { title: 'A song with a title much too long to fit on one line of any phone', artist: 'Nina Simone', seconds: 5 }, library.id);
 	await deleteTrack(api, trashed.id);
 	await api.dispose();
 });

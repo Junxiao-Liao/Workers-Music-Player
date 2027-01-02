@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { fromUnixTimestampSeconds } from '../shared/time';
 import type { Id, Iso8601 } from '../shared/shared.type';
 import { coverUrlForTrack, toTrackDto } from '../tracks/tracks.dto';
-import type { ArtistDto } from '../artists/artists.type';
-import type { tracks } from '../tracks/tracks.orm';
+import type { TrackRow } from '../tracks/tracks.orm';
+import type { TrackDetails } from '../tracks/tracks.type';
 import type { queueItems } from './queue.orm';
 import type { QueueItemDto, QueueStateDto } from './queue.type';
 
@@ -47,25 +47,23 @@ export const syncQueueInputSchema = z
 export type SyncQueueInput = z.infer<typeof syncQueueInputSchema>;
 
 export type QueueItemRow = typeof queueItems.$inferSelect;
-export type TrackRow = typeof tracks.$inferSelect;
 
 export type QueueItemWithTrack = {
 	row: QueueItemRow;
 	track: TrackRow;
-	artists: ArtistDto[];
+	details: TrackDetails;
 };
 
 export function toQueueItemDto(input: QueueItemWithTrack, position: number): QueueItemDto {
 	return {
 		id: input.row.id as Id<'queue_item'>,
-		tenantId: input.row.tenantId as Id<'tenant'>,
 		userId: input.row.userId as Id<'user'>,
 		trackId: input.row.trackId as Id<'track'>,
 		position,
 		isCurrent: input.row.isCurrent,
 		addedAt: fromUnixTimestampSeconds(input.row.addedAt),
 		updatedAt: fromUnixTimestampSeconds(input.row.updatedAt),
-		track: toTrackDto(input.track, coverUrlForTrack(input.track), input.artists)
+		track: toTrackDto(input.track, coverUrlForTrack(input.track), input.details)
 	};
 }
 

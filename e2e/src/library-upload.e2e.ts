@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, uploadTrack, type Track } from './helpers/api';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, libraryHeader, secondaryTenantId, uploadTrack, type Track } from './helpers/api';
 import { createAccount, createLibrary, signIn } from './helpers/libraries';
 import { coverFile, lyricsFile, songFile } from './helpers/song-files';
 import { addMusicButton, chooseFiles, converted, dropFiles, openStrip, stripToggle, uploadRow, uploadRows, uploadStrip } from './helpers/uploading';
@@ -20,6 +20,9 @@ const holdRequests = async (page: Page, path: string) => {
 	return held.resolve;
 };
 
+const openSessionPage = (page: Page, token: string) =>
+	page.context().addCookies([{ name: 'session', value: token, url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173' }]);
+
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Primary navigation' });
 
 const notifications = (page: Page) => page.getByRole('region', { name: 'Notifications' });
@@ -27,7 +30,7 @@ const notifications = (page: Page) => page.getByRole('region', { name: 'Notifica
 const pdf = { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('notes') };
 
 test('chosen songs are added at once with their tags, covers and lyrics and can be played', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	const tagged = `Tagged ${stamp}`;
 	const plain = `Plain ${stamp}`;
@@ -53,9 +56,7 @@ test('chosen songs are added at once with their tags, covers and lyrics and can 
 	await uploadStrip(page).getByRole('button', { name: 'Play now' }).click();
 	await expect(page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect(page.locator('audio')).toHaveJSProperty('paused', false);
-	await uploadStrip(page).getByRole('button', { name: 'Add to playlist' }).click();
-	await expect(page.getByRole('dialog', { name: 'Add to playlist' })).toBeVisible();
-	await page.keyboard.press('Escape');
+	await expect(uploadStrip(page).getByRole('button', { name: 'Add to library' })).toHaveCount(0);
 
 	await chooseFiles(page, [taggedFile]);
 	await expect(stripToggle(page)).toContainText('Already in library', converted);
@@ -65,7 +66,7 @@ test('chosen songs are added at once with their tags, covers and lyrics and can 
 });
 
 test('three songs are sent at once and the rest wait their turn', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	const waiting: (() => void)[] = [];
 	let mostInFlight = 0;
@@ -83,7 +84,7 @@ test('three songs are sent at once and the rest wait their turn', async ({ page 
 	await expect(uploadStrip(page).getByRole('progressbar')).toBeVisible();
 	await expect(uploadRows(page).filter({ hasText: 'Sending' })).toHaveCount(3, converted);
 	await expect(uploadRows(page).filter({ hasText: 'Waiting' })).toHaveCount(2, converted);
-	expect(waiting).toHaveLength(3);
+	await expect.poll(() => waiting.length).toBe(3);
 	waiting.shift()!();
 	await expect(stripToggle(page)).toContainText('Adding 2 of 5', converted);
 	await expect.poll(() => waiting.length).toBe(3);
@@ -100,7 +101,7 @@ test('three songs are sent at once and the rest wait their turn', async ({ page 
 });
 
 test('identical files chosen together land once, even when the first fails', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Twin ${Date.now()}`;
 	const original = songFile({ name: 'original.flac', frequency: 350, tags: { title } });
 	const copy = { ...original, name: 'copy.flac' };
@@ -127,32 +128,29 @@ test('identical files chosen together land once, even when the first fails', asy
 	expect(items).toHaveLength(1);
 });
 
-test('a song from another library is added without sending it again', async ({ page, context }) => {
+test('a song from another library is added without sending it again', async ({ page }) => {
 	const admin = await createApiSession('admin');
 	const owner = await createAccount(admin, 'copier');
 	const first = await createLibrary(admin, owner);
 	const second = await createLibrary(admin, owner);
 	const { api, token } = await signIn(owner);
 	const file = songFile({ name: 'shared.flac', frequency: 520, tags: { title: 'Shared Song', artist: 'Shared Artist' } });
-	await api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: first.id } });
 	const created = await api.post(apiUrl('/api/tracks'), {
+		headers: libraryHeader(first.id),
 		multipart: { file, title: 'Shared Song', artistNames: 'Shared Artist', originalSha256: createHash('sha256').update(file.buffer).digest('hex') }
 	});
 	expect(created.status(), await created.text()).toBe(201);
 	const { id } = (await created.json()) as Track;
-	const finalized = await api.post(apiUrl(`/api/tracks/${id}/finalize`), { data: { durationMs: 3000 } });
+	const finalized = await api.post(apiUrl(`/api/tracks/${id}/finalize`), { headers: libraryHeader(first.id), data: { durationMs: 3000 } });
 	expect(finalized.status(), await finalized.text()).toBe(200);
-	await api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: second.id } });
 
-	const origin = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173';
-	await context.addCookies([{ name: 'session', value: token, url: origin }]);
+	await openSessionPage(page, token);
 	const sent: string[] = [];
 	page.on('request', (request) => {
 		if (request.method() === 'POST') sent.push(new URL(request.url()).pathname);
 	});
-	await page.goto('/');
+	await page.goto(`/libraries/${second.id}`);
 	await chooseFiles(page, [file]);
-	await expect(page).toHaveURL(/\/library$/);
 	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
 	expect(sent).toContain('/api/uploads/reuse');
 	expect(sent).not.toContain('/api/uploads/song');
@@ -165,7 +163,7 @@ test('a song from another library is added without sending it again', async ({ p
 });
 
 test('each failure says why in one line and can be retried', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Retried ${Date.now()}`;
 	let answer: 'full' | 'offline' | 'normal' = 'full';
 	await page.route('**/api/uploads/space*', (route) => {
@@ -198,14 +196,14 @@ test('each failure says why in one line and can be retried', async ({ page }) =>
 });
 
 test('several failed songs are retried together and leave only when asked to', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	let full = true;
 	await page.route('**/api/uploads/space*', (route) => (full ? route.fulfill({ json: { fits: false } }) : route.continue()));
 	await page.goto('/library');
 	await chooseFiles(page, [1, 2].map((index) => songFile({ name: `again-${index}.flac`, frequency: 600 + index * 15, seconds: 1, tags: { title: `Again ${index} ${stamp}` } })));
 	await expect(stripToggle(page)).toContainText('2 songs not added', converted);
-	await navigation(page).getByRole('link', { name: 'Playlists' }).click();
+	await navigation(page).getByRole('link', { name: 'Libraries' }).click();
 	await expect(navigation(page).getByRole('link', { name: 'Songs' }).getByRole('img', { name: '2 songs not added' })).toBeVisible();
 	await navigation(page).getByRole('link', { name: 'Songs' }).click();
 	full = false;
@@ -223,7 +221,7 @@ test('several failed songs are retried together and leave only when asked to', a
 });
 
 test('dropped songs are added on other screens too and closing the page asks first', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Background ${Date.now()}`;
 	const release = await holdRequests(page, '**/api/uploads/space*');
 	await page.goto('/artists');
@@ -250,7 +248,7 @@ test('dropped songs are added on other screens too and closing the page asks fir
 	await expect(songs.getByRole('img', { name: 'Adding 1 song' })).toBeVisible();
 	await songs.click();
 	await expect(stripToggle(page)).toContainText('Adding 1 song');
-	await navigation(page).getByRole('link', { name: 'Playlists' }).click();
+	await navigation(page).getByRole('link', { name: 'Libraries' }).click();
 	release();
 	await expect(page.getByText('1 song added.')).toBeVisible(converted);
 	await expect(songs.getByRole('img')).toHaveCount(0);
@@ -262,7 +260,7 @@ test('dropped songs are added on other screens too and closing the page asks fir
 });
 
 test('a landed song is corrected while the rest are still being added', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	const [first, second, corrected] = [`Quick ${stamp}`, `Slow ${stamp}`, `Corrected ${stamp}`];
 	const held = Promise.withResolvers<void>();
@@ -296,7 +294,7 @@ test('a landed song is corrected while the rest are still being added', async ({
 });
 
 test('lyrics chosen later reach a song that is waiting, being sent or already added', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	const title = `Late ${stamp}`;
 	const release = await holdRequests(page, '**/api/uploads/song*');
@@ -332,14 +330,14 @@ test('lyrics chosen later reach a song that is waiting, being sent or already ad
 });
 
 test('old Add music links open Songs', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	await page.goto('/upload');
 	await expect(page).toHaveURL(/\/library$/);
 	await expect(addMusicButton(page)).toBeVisible();
 });
 
 test('a song can be corrected, deleted and brought back', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	const renamed = `Detail Renamed ${stamp}`;
 	const track = await uploadTrack(page.request, {
@@ -347,7 +345,7 @@ test('a song can be corrected, deleted and brought back', async ({ page }) => {
 		artist: 'Original, The Artist',
 		album: 'Original Album',
 		lyricsLrc: '[00:01.00]first line\n[00:02.00]second line'
-	});
+	}, defaultTenantId);
 	await page.goto('/library');
 	await page.getByLabel('Search songs').fill(track.title);
 	await page.getByRole('row').filter({ hasText: track.title }).getByRole('button', { name: 'More actions' }).click();
@@ -402,7 +400,7 @@ test('a song can be corrected, deleted and brought back', async ({ page }) => {
 
 test('only editors can change a cover', async () => {
 	const [admin, viewer] = [await createApiSession('admin'), await createApiSession('viewer')];
-	const { id } = await uploadTrack(admin, { title: `Cover Rules ${Date.now()}` });
+	const { id } = await uploadTrack(admin, { title: `Cover Rules ${Date.now()}` }, defaultTenantId);
 	const cover = apiUrl(`/api/tracks/${id}/cover`);
 	expect((await viewer.put(cover, { multipart: { cover: coverFile('blue') } })).status()).toBe(403);
 	expect((await viewer.delete(cover)).status()).toBe(403);
@@ -416,42 +414,73 @@ test('only editors can change a cover', async () => {
 	await viewer.dispose();
 });
 
-const openSessionPage = async (page: Page, token: string) => {
-	const origin = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173';
-	await page.context().addCookies([{ name: 'session', value: token, url: origin }]);
+const titlesIn = async (api: APIRequestContext, libraryId: string) => {
+	const { items } = (await (await api.get(apiUrl('/api/tracks'), { params: { libraryId } })).json()) as { items: Track[] };
+	return items.map(({ title }) => title).sort();
 };
 
-test('a song lands in the library it was added to when another tab switches library', async ({ page }) => {
+test('someone with several libraries chooses where songs go, and the choice is remembered', async ({ page }) => {
 	const admin = await createApiSession('admin');
-	const owner = await createAccount(admin, 'switcher');
+	const owner = await createAccount(admin, 'chooser');
 	const [first, second] = [await createLibrary(admin, owner), await createLibrary(admin, owner)];
-	const { api, token } = await signIn(owner);
-	const open = async (id: string) => expect((await api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: id } })).ok()).toBe(true);
-	await open(first.id);
-	await openSessionPage(page, token);
-	const release = await holdRequests(page, '**/api/uploads/space*');
-	const title = `Steadfast ${Date.now()}`;
-	await page.goto('/library');
-	await chooseFiles(page, [songFile({ name: 'steadfast.flac', frequency: 660, tags: { title } })]);
-	await openStrip(page);
-	await expect(uploadRow(page, title)).toContainText('Sending', converted);
-	await open(second.id);
-	release();
-	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
-	const songsOf = async (id: string) => {
-		await open(id);
-		return ((await (await api.get(apiUrl('/api/tracks'))).json()) as { items: Track[] }).items;
-	};
-	expect(await songsOf(second.id)).toEqual([]);
-	const [song] = await songsOf(first.id);
-	expect(song).toMatchObject({ title });
-	expect(song!.coverUrl).toBeTruthy();
-	await api.dispose();
 	await admin.dispose();
+	const { api, token } = await signIn(owner);
+	await openSessionPage(page, token);
+	const stamp = Date.now();
+	const [chosen, next] = [`Chosen ${stamp}`, `Next ${stamp}`];
+	const chosenFile = songFile({ name: 'chosen.flac', frequency: 810, seconds: 1, tags: { title: chosen } });
+	const dialog = page.getByRole('dialog', { name: 'Add music' });
+	const library = dialog.getByRole('combobox', { name: 'Library' });
+
+	await page.goto('/');
+	await chooseFiles(page, [chosenFile]);
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(uploadStrip(page)).toBeHidden();
+	expect(await titlesIn(api, second.id)).toEqual([]);
+
+	await chooseFiles(page, [chosenFile]);
+	await library.click();
+	await expect(page.getByRole('option')).toHaveCount(2);
+	await page.getByRole('option', { name: second.name }).click();
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page).toHaveURL(/\/library$/);
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
+	await expect(stripToggle(page)).toContainText(second.name);
+
+	await page.goto('/artists');
+	await dropFiles(page, [songFile({ name: 'next.flac', frequency: 830, seconds: 1, tags: { title: next } })], 'drop');
+	await expect(library).toContainText(second.name);
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
+	expect(await titlesIn(api, second.id)).toEqual([chosen, next]);
+	expect(await titlesIn(api, first.id)).toEqual([]);
+
+	await page.goto(`/libraries/${first.id}`);
+	await chooseFiles(page, [chosenFile, songFile({ name: 'direct.flac', frequency: 850, seconds: 1, tags: { title: `Direct ${stamp}` } })]);
+	await expect(stripToggle(page)).toContainText('Added 2 songs', converted);
+	await expect(dialog).toHaveCount(0);
+	await expect(page).toHaveURL(new RegExp(`/libraries/${first.id}$`));
+	expect(await titlesIn(api, first.id)).toEqual([chosen, `Direct ${stamp}`]);
+	await uploadStrip(page).getByRole('button', { name: 'Add to library' }).click();
+	await page.getByRole('dialog', { name: 'Add to library' }).getByRole('button', { name: second.name }).click();
+	await expect(page.getByText(`Added 1 to ${second.name}. 1 already there.`)).toBeVisible();
+	expect(await titlesIn(api, second.id)).toEqual([chosen, `Direct ${stamp}`, next]);
+	await api.dispose();
+});
+
+test('a listener is never offered to add songs to a library they cannot edit', async ({ page }) => {
+	await authenticatePage(page, 'member');
+	await page.goto(`/libraries/${secondaryTenantId}`);
+	await expect(page.getByRole('heading', { name: 'Secondary', level: 1 })).toBeVisible();
+	await expect(addMusicButton(page)).toHaveCount(0);
+	await dropFiles(page, [pdf], 'dragover');
+	await expect(page.getByText('Drop audio files here')).toHaveCount(0);
 });
 
 test('adding waits when the server asks for a pause', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	let refusals = 2;
 	await page.route('**/api/uploads/song*', (route) =>
 		refusals-- > 0
@@ -470,7 +499,7 @@ test.describe('after an update', () => {
 	const converter = '**/assets/workers/worker-*.js';
 
 	test('opening Songs fetches the new app when its converter is gone', async ({ page }) => {
-		await authenticatePage(page);
+		await authenticatePage(page, 'member');
 		const documents: string[] = [];
 		page.on('request', (request) => {
 			if (request.isNavigationRequest()) documents.push(request.url());
@@ -484,7 +513,7 @@ test.describe('after an update', () => {
 	});
 
 	test('a converter that disappears later offers a reload', async ({ page }) => {
-		await authenticatePage(page);
+		await authenticatePage(page, 'member');
 		await page.goto('/library');
 		await page.waitForLoadState('networkidle');
 		await page.route(converter, (route) => route.fulfill({ status: 404 }));
@@ -494,9 +523,9 @@ test.describe('after an update', () => {
 	});
 
 	test('playing music is never interrupted to fetch the new app', async ({ page }) => {
-		await authenticatePage(page);
+		await authenticatePage(page, 'member');
 		const title = `Undisturbed ${Date.now()}`;
-		await uploadTrack(page.request, { title, seconds: 30 });
+		await uploadTrack(page.request, { title, seconds: 30 }, defaultTenantId);
 		await page.reload();
 		await page.getByRole('button', { name: title }).click();
 		await expect(page.locator('audio')).toHaveJSProperty('paused', false);

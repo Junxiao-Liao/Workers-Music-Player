@@ -6,6 +6,5 @@ export type UserDto = {
 	username: string;
 	isAdmin: boolean;
 	isActive: boolean;
-	lastActiveTenantId: Id<'tenant'> | null;
 	createdAt: Iso8601;
 };

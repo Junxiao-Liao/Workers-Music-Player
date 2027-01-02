@@ -2,8 +2,7 @@ import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import type { Db } from '../db';
 import { jsonValidator, queryValidator } from '../http/validation';
-import { requireSession, requireTenant } from '../middleware/middleware.guard';
-import type { Id } from '../shared/shared.type';
+import { requireSession } from '../middleware/middleware.guard';
 import {
 	continueListeningQuerySchema,
 	playbackEventsBatchSchema,
@@ -23,14 +22,12 @@ export function createPlaybackRoute(deps: PlaybackRouteDeps = {}) {
 		.post(
 			'/playback-events',
 			requireSession(),
-			requireTenant(),
 			jsonValidator(playbackEventsBatchSchema),
 			async (c) => {
 				const body = c.req.valid('json');
 				const service = serviceFactory(c.var.db);
 				await service.recordEvents({
-					userId: c.var.session.user.id,
-					tenantId: c.var.session.activeTenantId!,
+					viewer: c.var.session.user,
 					events: body.events as PlaybackEventInput[]
 				});
 				return c.body(null, 204);
@@ -39,15 +36,13 @@ export function createPlaybackRoute(deps: PlaybackRouteDeps = {}) {
 		.get(
 			'/me/recent-tracks',
 			requireSession(),
-			requireTenant(),
 			queryValidator(recentTracksQuerySchema),
 			async (c) => {
 				const query = c.req.valid('query');
 				const service = serviceFactory(c.var.db);
 				return c.json(
 					await service.listRecent({
-						userId: c.var.session.user.id,
-						tenantId: c.var.session.activeTenantId!,
+						viewer: c.var.session.user,
 						limit: query.limit,
 						cursor: query.cursor
 					})
@@ -57,15 +52,13 @@ export function createPlaybackRoute(deps: PlaybackRouteDeps = {}) {
 		.get(
 			'/me/continue-listening',
 			requireSession(),
-			requireTenant(),
 			queryValidator(continueListeningQuerySchema),
 			async (c) => {
 				const query = c.req.valid('query');
 				const service = serviceFactory(c.var.db);
 				return c.json(
 					await service.listContinueListening({
-						userId: c.var.session.user.id,
-						tenantId: c.var.session.activeTenantId! as Id<'tenant'>,
+						viewer: c.var.session.user,
 						limit: query.limit
 					})
 				);

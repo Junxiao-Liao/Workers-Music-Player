@@ -1,5 +1,5 @@
 import type { Id } from '../../shared/shared.type';
-import type { TenantMembershipDto, TenantRole } from '../../tenants/tenants.type';
+import type { LibraryMembershipDto, TenantRole } from '../../tenants/tenants.type';
 import type { UserDto } from '../../users/users.type';
 import type { AdminListQuery } from '../admin.type';
 
@@ -9,7 +9,7 @@ export type PersonDto = UserDto & {
 };
 
 export type PersonDetailDto = UserDto & {
-	memberships: TenantMembershipDto[];
+	memberships: LibraryMembershipDto[];
 };
 
 export type PersonListQuery = AdminListQuery & {

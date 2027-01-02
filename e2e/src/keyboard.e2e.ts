@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
+import { apiUrl, authenticatePage, defaultTenantId, uploadTracks } from './helpers/api';
 
 const isFocused = (target: Locator) => target.evaluateAll((elements) => elements.some((element) => element === document.activeElement));
 
@@ -14,10 +14,14 @@ test('a song is found, played and controlled from Songs with the keyboard alone'
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = Date.now();
-	const [first, second] = await uploadTracks(page.request, [
-		{ title: `Keyboard A ${stamp}`, seconds: 30 },
-		{ title: `Keyboard B ${stamp}`, seconds: 30 }
-	]);
+	const [first, second] = await uploadTracks(
+		page.request,
+		[
+			{ title: `Keyboard A ${stamp}`, seconds: 30 },
+			{ title: `Keyboard B ${stamp}`, seconds: 30 }
+		],
+		defaultTenantId
+	);
 	const audio = page.locator('audio');
 	const player = page.getByRole('region', { name: 'Player' });
 
@@ -69,6 +73,7 @@ test('a menu opens on its first entry, moves with the arrows and hands focus bac
 
 test('an icon button shows its name on hover and hides it when pressed', async ({ page }) => {
 	await authenticatePage(page, 'admin');
+	await page.goto(`/libraries/${defaultTenantId}`);
 	const share = page.getByRole('button', { name: 'Share', exact: true });
 	const label = page.getByText('Share', { exact: true });
 	await expect(share).toBeVisible();

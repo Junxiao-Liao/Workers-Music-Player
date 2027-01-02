@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNotNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db';
+import { listed } from '../db/listed';
 import type { Id } from '../shared/shared.type';
 import { tracks } from '../tracks/tracks.orm';
 import type { ActivityRepository } from './activity.repository';
 import type { ObjectStore } from './object-store';
 import { storageUsage, storedObjects } from './storage.orm';
-import { listed } from './sql-fragments';
 import type { ByteCount, FreedObject, ObjectKey } from './storage.type';
 
 export type PurgeSelection = SQL | undefined;

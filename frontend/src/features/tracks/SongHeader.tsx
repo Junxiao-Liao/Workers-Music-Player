@@ -1,12 +1,13 @@
 import type { TrackDto } from '../../api/client';
 import { songCover } from '../../domain/song-cover';
-import { canEdit } from '../../domain/permissions';
-import { useLibraryAccess } from '../../hooks/useLibraryAccess';
+import { canEditLibrary, librariesToAddTo } from '../../domain/permissions';
+import { useSession } from '../../hooks/useSession';
 import { useTranslation } from '../../i18n/useTranslation';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { Artwork, Button, IconButton, Menu, phoneQuery, showToast, useMediaQuery } from '../../ui';
-import { AddToPlaylistGlyph, AddToQueueGlyph, DeleteGlyph, EditGlyph, MoreGlyph, PlayGlyph } from '../../ui/icon/glyphs';
+import { AddToLibraryGlyph, AddToQueueGlyph, DeleteGlyph, EditGlyph, MoreGlyph, PlayGlyph } from '../../ui/icon/glyphs';
 import { ArtistLinks } from '../songs/ArtistLinks';
+import { LibraryLink } from '../songs/LibraryLink';
 import { openSongDialog } from '../songs/song-dialogs';
 import styles from './song-details.module.css';
 
@@ -20,7 +21,9 @@ const longTitle = 32;
 
 export function SongHeader({ song, onEdit, onDelete }: SongHeaderProps) {
 	const { t } = useTranslation();
-	const editable = canEdit(useLibraryAccess());
+	const session = useSession();
+	const editable = canEditLibrary(session, song.tenantId);
+	const canAddElsewhere = librariesToAddTo(session, [song]).length > 0;
 	const phone = useMediaQuery(phoneQuery);
 	const playTracks = usePlayerStore((state) => state.playTracks);
 	const enqueueTracks = usePlayerStore((state) => state.enqueueTracks);
@@ -41,6 +44,9 @@ export function SongHeader({ song, onEdit, onDelete }: SongHeaderProps) {
 					<ArtistLinks artists={song.artists} />
 				</div>
 				{song.album ? <div className={styles.album}>{song.album}</div> : null}
+				<div className={styles.album}>
+					<LibraryLink song={song} />
+				</div>
 			</div>
 			<div className={styles.actions}>
 				<Button variant="primary" icon={PlayGlyph} onClick={() => playTracks([song])}>
@@ -53,17 +59,17 @@ export function SongHeader({ song, onEdit, onDelete }: SongHeaderProps) {
 						{t('queue_add_to_end')}
 					</Button>
 				)}
-				{editable ? (
-					<>
-						<IconButton label={t('track_edit')} icon={EditGlyph} onClick={onEdit} />
-						<Menu
-							trigger={<IconButton label={t('track_actions_more')} icon={MoreGlyph} />}
-							groups={[
-								[{ label: t('playlist_picker_title'), icon: AddToPlaylistGlyph, onSelect: () => openSongDialog({ kind: 'playlist', songs: [song] }) }],
-								[{ label: t('track_delete'), icon: DeleteGlyph, danger: true, onSelect: onDelete }]
-							]}
-						/>
-					</>
+				{editable ? <IconButton label={t('track_edit')} icon={EditGlyph} onClick={onEdit} /> : null}
+				{editable || canAddElsewhere ? (
+					<Menu
+						trigger={<IconButton label={t('track_actions_more')} icon={MoreGlyph} />}
+						groups={[
+							canAddElsewhere
+								? [{ label: t('library_add_songs'), icon: AddToLibraryGlyph, onSelect: () => openSongDialog({ kind: 'library', songs: [song] }) }]
+								: [],
+							editable ? [{ label: t('track_delete'), icon: DeleteGlyph, danger: true, onSelect: onDelete }] : []
+						]}
+					/>
 				) : null}
 			</div>
 		</div>

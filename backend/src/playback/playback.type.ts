@@ -8,14 +8,12 @@ export type PlaybackEventInput = {
 	startedAt: Iso8601;
 	positionMs: number;
 	event: PlaybackEvent;
-	playlistId: Id<'playlist'> | null;
 };
 
 export type RecentTrackDto = {
 	track: TrackDto;
 	lastPlayedAt: Iso8601;
 	lastPositionMs: number;
-	playlistId: Id<'playlist'> | null;
 };
 
 export type RecentTracksPage = {

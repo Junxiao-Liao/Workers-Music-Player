@@ -13,7 +13,7 @@ type SongCorrection = {
 	cover: CoverChange;
 };
 
-const songViews: readonly string[] = ['tracks', 'artists', 'home', 'search', 'playlists'];
+const songViews: readonly string[] = ['tracks', 'artists', 'home', 'search', 'libraries'];
 
 export function refreshSongViews() {
 	for (const key of songViews) void queryClient.invalidateQueries({ queryKey: [key] });

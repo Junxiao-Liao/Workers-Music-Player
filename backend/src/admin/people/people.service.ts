@@ -88,7 +88,7 @@ export function createPeopleService(db: Db): PeopleService {
 			const [[created]] = await db.batch([
 				db
 					.insert(users)
-					.values({ id: userId, username, passwordHash, isAdmin, isActive: true, lastActiveTenantId: null, ...timestamps })
+					.values({ id: userId, username, passwordHash, isAdmin, isActive: true, ...timestamps })
 					.returning(),
 				...joining,
 				insertAudit(db, auditOf({ actor, action: 'user.create', userId, body, now, ...(initialMembership && { tenantId: initialMembership.tenantId }) }))

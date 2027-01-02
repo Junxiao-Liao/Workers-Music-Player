@@ -1,5 +1,5 @@
 import type { Db } from './db';
-import type { MiddlewareService, SessionContext } from './middleware/middleware.type';
+import type { LibraryContext, MiddlewareService, SessionContext } from './middleware/middleware.type';
 
 export type BackendBindings = {
 	DB: D1Database;
@@ -16,6 +16,7 @@ export type BackendVariables = {
 	db: Db;
 	middlewareService: MiddlewareService;
 	session: SessionContext;
+	library: LibraryContext;
 };
 
 export type BackendEnv = {

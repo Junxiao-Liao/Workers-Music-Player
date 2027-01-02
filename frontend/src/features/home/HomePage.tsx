@@ -6,7 +6,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { useHomeQuery } from '../../queries/home';
 import page from '../../styles/page.module.css';
 import { PageState } from '../../ui';
-import { PlaylistCards } from '../playlists/PlaylistCards';
+import { LibraryCards } from '../libraries/LibraryCards';
 import { SongTiles } from '../songs/SongTiles';
 import { AddFirstMusic } from './AddFirstMusic';
 import { ContinueListening } from './ContinueListening';
@@ -14,7 +14,7 @@ import { HomeSkeleton } from './HomeSkeleton';
 import { homeSongLimit } from './home-limits';
 import styles from './home.module.css';
 
-const shown = { resumes: 4, playlists: 4 };
+const shown = { resumes: 4, libraries: 4 };
 
 function HomeSections({ home }: { home: HomeDto }) {
 	const { t } = useTranslation();
@@ -30,19 +30,22 @@ function HomeSections({ home }: { home: HomeDto }) {
 					<SongTiles songs={home.recentlyAdded} />
 				</PageSection>
 			) : null}
-			{home.playlists.length > 0 ? (
-				<PageSection title={t('nav_playlists')} to="/playlists">
-					<PlaylistCards playlists={home.playlists.slice(0, shown.playlists)} />
+			{home.libraries.length > 0 ? (
+				<PageSection title={t('nav_libraries')} to="/libraries">
+					<LibraryCards libraries={home.libraries.slice(0, shown.libraries)} />
 				</PageSection>
 			) : null}
 		</div>
 	);
 }
 
+const hasNoSongs = ({ continueListening, recentlyAdded, libraries }: HomeDto) =>
+	continueListening.length === 0 && recentlyAdded.length === 0 && libraries.every(({ trackCount }) => trackCount === 0);
+
 export function HomePage() {
 	const { t } = useTranslation();
 	const query = useHomeQuery(homeSongLimit);
-	const empty = [query.data?.continueListening, query.data?.recentlyAdded, query.data?.playlists].every((items) => !items?.length);
+	const empty = !query.data || hasNoSongs(query.data);
 	const filled = query.isPending || (query.data !== undefined && !empty);
 	return (
 		<div className={styles.home}>

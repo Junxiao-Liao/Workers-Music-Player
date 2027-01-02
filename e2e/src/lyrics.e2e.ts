@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, uploadTracks, type Track } from './helpers/api';
+import { apiUrl, authenticatePage, defaultTenantId, uploadTracks, type Track } from './helpers/api';
 
 type SongInput = Parameters<typeof uploadTracks>[1][number];
 
@@ -85,7 +85,7 @@ async function addSongs(page: Page, songs: SongInput[]): Promise<Track[]> {
 	await instrument(page);
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
-	return uploadTracks(page.request, songs);
+	return uploadTracks(page.request, songs, defaultTenantId);
 }
 
 async function queueSongs(page: Page, songs: SongInput[]): Promise<Track[]> {
@@ -109,7 +109,7 @@ async function playFromSongs(page: Page, stamp: string, song: Track) {
 }
 
 async function startPlaying(page: Page, song: Track) {
-	await page.goto('/playlists');
+	await page.goto('/libraries');
 	const bar = page.getByRole('region', { name: 'Player' });
 	await expect(bar.getByText(song.title)).toBeVisible();
 	await bar.getByRole('button', { name: 'Play', exact: true }).click();

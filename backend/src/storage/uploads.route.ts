@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import { jsonValidator, queryValidator } from '../http/validation';
-import { requireSession, requireTenant, requireTenantEditor } from '../middleware/middleware.guard';
+import { requireLibraryEditor, requireSession } from '../middleware/middleware.guard';
 import { duplicateQuerySchema, reuseSongSchema, uploadSongQuerySchema, uploadSpaceQuerySchema } from './storage.dto';
 import { apiError } from '../http/api-error';
 import { createTracksServiceForDb } from '../tracks/tracks.service';
 import { createUploadsService } from './uploads.service';
 
-const guards = [requireSession('adding'), requireTenant(), requireTenantEditor()] as const;
+const guards = [requireSession('adding'), requireLibraryEditor()] as const;
 
 export const uploadsRoute = new Hono<Env>()
 	.get('/uploads/space', ...guards, queryValidator(uploadSpaceQuerySchema), async (c) =>
@@ -17,7 +17,7 @@ export const uploadsRoute = new Hono<Env>()
 		c.json(
 			await createUploadsService(c.var.db, c.env).duplicate({
 				...c.req.valid('query'),
-				tenantId: c.var.session.activeTenantId!,
+				tenantId: c.var.library.id,
 				editor: c.var.session.user
 			})
 		)
@@ -29,7 +29,7 @@ export const uploadsRoute = new Hono<Env>()
 		if (!body || !(sizeBytes > 0)) throw apiError(400, 'upload_missing', 'Audio file is empty.');
 		return c.json(
 			await createTracksServiceForDb(c.var.db, c.env).createTrack({
-				tenantId: c.var.session.activeTenantId!,
+				tenantId: c.var.library.id,
 				uploader: c.var.session.user,
 				audio: { kind: 'stream', stream: body, contentType: c.req.header('Content-Type') ?? '', sizeBytes, sha256 },
 				originalSha256,
@@ -44,7 +44,7 @@ export const uploadsRoute = new Hono<Env>()
 			await createUploadsService(c.var.db, c.env).reuse({
 				originalSha256,
 				labels,
-				tenantId: c.var.session.activeTenantId!,
+				tenantId: c.var.library.id,
 				editor: c.var.session.user
 			}),
 			201

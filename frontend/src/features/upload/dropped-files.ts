@@ -1,4 +1,4 @@
-import type { ChosenFiles } from './useAddMusic';
+import type { ChosenFiles } from './chosen-files';
 
 const readBatch = (reader: FileSystemDirectoryReader) =>
 	new Promise<FileSystemEntry[]>((resolve, reject) => {

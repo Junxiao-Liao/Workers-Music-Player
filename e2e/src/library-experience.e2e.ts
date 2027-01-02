@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, uploadTrack } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, uploadTrack } from './helpers/api';
 
 async function swipeBackFromLeftEdge(page: Page) {
 	await page.evaluate(() => {
@@ -36,7 +36,7 @@ async function uploadManyTracks(stamp: number, count: number) {
 		const tracks = [];
 		for (let offset = 0; offset < inputs.length; offset += 8) {
 			const batch = inputs.slice(offset, offset + 8);
-			tracks.push(...await Promise.all(batch.map((input) => uploadTrack(api, input))));
+			tracks.push(...await Promise.all(batch.map((input) => uploadTrack(api, input, defaultTenantId))));
 		}
 		return tracks;
 	} finally {
@@ -53,7 +53,7 @@ test('mobile track detail exposes an in-app return control inside the viewport',
 			title: `Return detail ${stamp}`,
 			artist: 'Return Artist',
 			seconds: 1
-		})
+		}, defaultTenantId)
 	]);
 
 	await page.goto(`/library/${track!.id}`);

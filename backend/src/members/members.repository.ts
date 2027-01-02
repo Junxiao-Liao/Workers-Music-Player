@@ -117,17 +117,7 @@ export function createMembersRepository(db: Db): MembersRepository {
 					.set({ deletedAt: now, updatedAt: now })
 					.where(and(isActiveMembership(key), keepsAnOwner(key)))
 					.returning(),
-				insertAuditIfChanged(db, audit),
-				db
-					.update(sessions)
-					.set({ activeTenantId: null })
-					.where(
-						and(
-							eq(sessions.userId, key.userId),
-							eq(sessions.activeTenantId, key.tenantId),
-							notExists(db.select({ id: memberships.id }).from(memberships).where(isActiveMembership(key)))
-						)
-					)
+				insertAuditIfChanged(db, audit)
 			]);
 			return rows[0] ?? null;
 		},

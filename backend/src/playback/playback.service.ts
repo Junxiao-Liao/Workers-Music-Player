@@ -1,5 +1,6 @@
 import type { Db } from '../db';
 import type { Id } from '../shared/shared.type';
+import type { Viewer } from '../tenants/library-scope';
 import {
 	createPlaybackRepository,
 	type ListContinueListeningInput,
@@ -9,29 +10,15 @@ import {
 import type { PlaybackEventInput, RecentTracksPage } from './playback.type';
 
 export type RecordEventsInput = {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
 	events: PlaybackEventInput[];
 	now?: Date;
 };
 
-export type ListRecentServiceInput = Omit<ListRecentInput, 'userId' | 'tenantId'> & {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
-};
-
-export type ListContinueListeningServiceInput = Omit<
-	ListContinueListeningInput,
-	'userId' | 'tenantId'
-> & {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
-};
-
 export type PlaybackService = {
 	recordEvents(input: RecordEventsInput): Promise<void>;
-	listRecent(input: ListRecentServiceInput): Promise<RecentTracksPage>;
-	listContinueListening(input: ListContinueListeningServiceInput): Promise<RecentTracksPage>;
+	listRecent(input: ListRecentInput): Promise<RecentTracksPage>;
+	listContinueListening(input: ListContinueListeningInput): Promise<RecentTracksPage>;
 };
 
 export type PlaybackServiceDependencies = {
@@ -49,7 +36,7 @@ export function createPlaybackService(deps: PlaybackServiceDependencies): Playba
 			const trackIds = Array.from(new Set(input.events.map((e) => e.trackId)));
 			const visible = await deps.playbackRepository.filterVisibleTrackIds(
 				trackIds,
-				input.tenantId
+				input.viewer
 			);
 
 			const stamp = input.now ?? now();
@@ -66,31 +53,18 @@ export function createPlaybackService(deps: PlaybackServiceDependencies): Playba
 			for (const event of latestByTrack.values()) {
 				const positionMs = event.event === 'ended' ? 0 : event.positionMs;
 				await deps.playbackRepository.upsertHistory({
-					userId: input.userId,
-					tenantId: input.tenantId,
+					userId: input.viewer.id,
 					trackId: event.trackId,
 					lastPlayedAt: new Date(event.startedAt),
 					lastPositionMs: positionMs,
-					playlistId: event.playlistId,
 					now: stamp
 				});
 			}
 		},
 
-		listRecent: (input) =>
-			deps.playbackRepository.listRecent({
-				userId: input.userId,
-				tenantId: input.tenantId,
-				limit: input.limit,
-				cursor: input.cursor
-			}),
+		listRecent: deps.playbackRepository.listRecent,
 
-		listContinueListening: (input) =>
-			deps.playbackRepository.listContinueListening({
-				userId: input.userId,
-				tenantId: input.tenantId,
-				limit: input.limit
-			})
+		listContinueListening: deps.playbackRepository.listContinueListening
 	};
 }
 

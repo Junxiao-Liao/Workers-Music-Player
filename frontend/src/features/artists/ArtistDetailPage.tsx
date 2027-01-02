@@ -5,13 +5,14 @@ import { DetailSkeleton } from '../../components/DetailSkeleton';
 import { isMissing, NotFoundState } from '../../components/NotFoundState';
 import { formatDuration } from '../../components/player/format';
 import { QueryState } from '../../components/QueryState';
+import { useLibraries } from '../../hooks/useLibraries';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useArtistQuery, useArtistTracksQuery } from '../../queries/artists';
 import { Button, Numeric, phoneQuery, useMediaQuery } from '../../ui';
 import { PlayGlyph, ShuffleGlyph } from '../../ui/icon/glyphs';
-import { CoverMosaic } from '../playlists/cover/CoverMosaic';
 import { SongTable } from '../songs/SongTable';
 import { usePlayAll } from '../songs/useSongPlayback';
+import { CoverMosaic } from './CoverMosaic';
 import styles from './artists.module.css';
 
 export function ArtistDetailPage() {
@@ -21,6 +22,7 @@ export function ArtistDetailPage() {
 	const artist = useArtistQuery(artistId);
 	const songsQuery = useArtistTracksQuery(artistId);
 	const songs = songsQuery.data?.items ?? [];
+	const showLibrary = useLibraries().length > 1;
 	const { play, shuffle } = usePlayAll(songs);
 
 	if (isMissing(artist)) return <NotFoundState message={t('artist_not_found')} to="/artists" label={t('artists_title')} />;
@@ -54,7 +56,7 @@ export function ArtistDetailPage() {
 			</QueryState>
 			{artist.isError && !artist.data ? null : (
 				<QueryState {...songsQuery} empty={songs.length === 0} onRetry={() => void songsQuery.refetch()}>
-					{() => <SongTable songs={songs} artistId={artistId} />}
+					{() => <SongTable songs={songs} showLibrary={showLibrary} {...(artist.data && { artist: artist.data })} />}
 				</QueryState>
 			)}
 		</div>

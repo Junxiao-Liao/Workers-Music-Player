@@ -1,40 +1,39 @@
 import type { Db } from '../db';
-import type { Id } from '../shared/shared.type';
+import type { Viewer } from '../tenants/library-scope';
 import { createArtistsRepository } from '../artists/artists.repository';
-import { createPlaylistsRepository, type PlaylistsRepository } from '../playlists/playlists.repository';
-import { toPlaylistDto } from '../playlists/playlists.dto';
+import { createLibraryCatalog, type LibraryCatalog } from '../libraries/library-catalog.repository';
 import { createTracksRepository, type TracksRepository } from '../tracks/tracks.repository';
 import type { ArtistsRepository } from '../artists/artists.repository';
 import type { SearchQuery } from './search.dto';
 import type { SearchResultsDto } from './search.type';
 
 export type SearchService = {
-	search(input: { tenantId: Id<'tenant'>; query: SearchQuery }): Promise<SearchResultsDto>;
+	search(input: { viewer: Viewer; query: SearchQuery }): Promise<SearchResultsDto>;
 };
 
 export function createSearchService(deps: {
 	tracksRepository: TracksRepository;
 	artistsRepository: ArtistsRepository;
-	playlistsRepository: PlaylistsRepository;
+	libraryCatalog: LibraryCatalog;
 }): SearchService {
 	return {
-		search: async ({ tenantId, query }) => {
-			const [tracks, artists, playlists] = await Promise.all([
+		search: async ({ viewer, query }) => {
+			const [tracks, artists, libraries] = await Promise.all([
 				deps.tracksRepository.listTracks({
-					tenantId,
+					viewer,
 					q: query.q,
 					includePending: false,
 					sort: 'title:asc',
 					limit: query.limit
 				}),
-				deps.artistsRepository.listArtists({ tenantId, q: query.q, limit: query.limit }),
-				deps.playlistsRepository.listPlaylists({ tenantId, q: query.q, limit: query.limit })
+				deps.artistsRepository.listArtists({ viewer, q: query.q, limit: query.limit }),
+				deps.libraryCatalog.list({ viewer, q: query.q, limit: query.limit })
 			]);
 
 			return {
 				tracks: tracks.items,
 				artists: artists.items,
-				playlists: playlists.items.map(toPlaylistDto)
+				libraries
 			};
 		}
 	};
@@ -44,6 +43,6 @@ export function createSearchServiceForDb(db: Db): SearchService {
 	return createSearchService({
 		tracksRepository: createTracksRepository(db),
 		artistsRepository: createArtistsRepository(db),
-		playlistsRepository: createPlaylistsRepository(db)
+		libraryCatalog: createLibraryCatalog(db)
 	});
 }

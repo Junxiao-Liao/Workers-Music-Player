@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import type { Db } from '../db';
 import { jsonValidator } from '../http/validation';
-import { requireSession, requireTenant } from '../middleware/middleware.guard';
+import { requireSession } from '../middleware/middleware.guard';
 import type { Id } from '../shared/shared.type';
 import { addQueueItemsInputSchema, syncQueueInputSchema, updateQueueItemInputSchema } from './queue.dto';
 import { createQueueServiceForDb, type QueueService } from './queue.service';
@@ -15,27 +15,24 @@ export function createQueueRoute(deps: QueueRouteDeps = {}) {
 	const serviceFactory = deps.createQueueService ?? createQueueServiceForDb;
 
 	return new Hono<Env>()
-		.get('/queue', requireSession(), requireTenant(), async (c) => {
+		.get('/queue', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
 			return c.json(
 				await service.getState({
-					userId: c.var.session.user.id,
-					tenantId: c.var.session.activeTenantId!
+					viewer: c.var.session.user
 				})
 			);
 		})
 		.post(
 			'/queue/items',
 			requireSession(),
-			requireTenant(),
 			jsonValidator(addQueueItemsInputSchema),
 			async (c) => {
 				const body = c.req.valid('json');
 				const service = serviceFactory(c.var.db);
 				return c.json(
 					await service.addItems({
-						userId: c.var.session.user.id,
-						tenantId: c.var.session.activeTenantId!,
+						viewer: c.var.session.user,
 						trackIds: body.trackIds as Id<'track'>[],
 						position: body.position ?? null
 					}),
@@ -46,15 +43,13 @@ export function createQueueRoute(deps: QueueRouteDeps = {}) {
 		.patch(
 			'/queue/items/:id',
 			requireSession(),
-			requireTenant(),
 			jsonValidator(updateQueueItemInputSchema),
 			async (c) => {
 				const body = c.req.valid('json');
 				const service = serviceFactory(c.var.db);
 				return c.json(
 					await service.updateItem({
-						userId: c.var.session.user.id,
-						tenantId: c.var.session.activeTenantId!,
+						viewer: c.var.session.user,
 						itemId: c.req.param('id') as Id<'queue_item'>,
 						position: body.position,
 						isCurrent: body.isCurrent
@@ -65,43 +60,38 @@ export function createQueueRoute(deps: QueueRouteDeps = {}) {
 		.put(
 			'/queue/sync',
 			requireSession(),
-			requireTenant(),
 			jsonValidator(syncQueueInputSchema),
 			async (c) => {
 				const service = serviceFactory(c.var.db);
 				return c.json(
 					await service.syncQueue({
-						userId: c.var.session.user.id,
-						tenantId: c.var.session.activeTenantId!,
+						viewer: c.var.session.user,
 						input: c.req.valid('json')
 					})
 				);
 			}
 		)
-		.post('/queue/shuffle', requireSession(), requireTenant(), async (c) => {
+		.post('/queue/shuffle', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
 			return c.json(
 				await service.shuffleQueue({
-					userId: c.var.session.user.id,
-					tenantId: c.var.session.activeTenantId!
+					viewer: c.var.session.user
 				})
 			);
 		})
-		.delete('/queue/items/:id', requireSession(), requireTenant(), async (c) => {
+		.delete('/queue/items/:id', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
 			return c.json(
 				await service.deleteItem({
-					userId: c.var.session.user.id,
-					tenantId: c.var.session.activeTenantId!,
+					viewer: c.var.session.user,
 					itemId: c.req.param('id') as Id<'queue_item'>
 				})
 			);
 		})
-		.delete('/queue', requireSession(), requireTenant(), async (c) => {
+		.delete('/queue', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
 			await service.clearQueue({
-				userId: c.var.session.user.id,
-				tenantId: c.var.session.activeTenantId!
+				viewer: c.var.session.user
 			});
 			return c.body(null, 204);
 		});

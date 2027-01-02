@@ -6,7 +6,7 @@ export {
 	Info as DetailsGlyph,
 	ImagePlus as ChooseCoverGlyph,
 	ListEnd as AddToQueueGlyph,
-	ListPlus as AddToPlaylistGlyph,
+	ListPlus as AddToLibraryGlyph,
 	ListStart as PlayNextGlyph,
 	LogOut as SignOutGlyph,
 	Pencil as EditGlyph,

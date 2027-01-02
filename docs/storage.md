@@ -10,7 +10,7 @@ The space each library uses, and the ten largest songs. A file shared by two lib
 
 ## Trash
 
-A deleted song stays in the trash for 30 days and still takes up space. **Undo** brings it back at once. After that, an admin can restore it, with its places in playlists, or choose **Delete now** to free the space.
+A deleted song stays in the trash for 30 days and still takes up space. **Undo** brings it back at once. After that, an admin can restore it, or choose **Delete now** to free the space.
 
 Songs from a deleted library can only be deleted, not restored.
 

@@ -1,112 +1,89 @@
-import { and, asc, eq, isNull, like, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, like, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db';
 import type { Id } from '../shared/shared.type';
+import { isReadableBy, type Viewer } from '../tenants/library-scope';
+import { loadTrackDetails } from '../tracks/track-details.repository';
+import { coverUrlForTrack, toTrackListItemDto } from '../tracks/tracks.dto';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
-import { coverUrlForTrack, toTrackListItemDto } from '../tracks/tracks.dto';
 import { loadArtistCovers } from './artist-covers.repository';
-import { toArtistAggregateDto, toListedArtistDto } from './artists.dto';
+import { toArtistAggregateDto, toListedArtistDto, type MergedArtistRow } from './artists.dto';
 import { artists, trackArtists } from './artists.orm';
 import type { ArtistAggregateDto, ArtistTrackListResult, ListArtistsResult } from './artists.type';
 import { artistNameKey } from './artists.util';
-import { loadArtistsByTrackIds } from './track-artists.repository';
 
 export type ListArtistsInput = {
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
 	q?: string | undefined;
 	limit?: number | undefined;
 };
 
-export type ArtistsRepository = {
-	listArtists(input: ListArtistsInput): Promise<ListArtistsResult>;
-	findArtist(input: { tenantId: Id<'tenant'>; artistId: Id<'artist'> }): Promise<ArtistAggregateDto | null>;
-	listArtistTracks(input: { tenantId: Id<'tenant'>; artistId: Id<'artist'> }): Promise<ArtistTrackListResult>;
+export type FindArtistInput = {
+	viewer: Viewer;
+	artistId: Id<'artist'>;
 };
 
+export type ArtistsRepository = {
+	listArtists(input: ListArtistsInput): Promise<ListArtistsResult>;
+	findArtist(input: FindArtistInput): Promise<ArtistAggregateDto | null>;
+	listArtistTracks(input: FindArtistInput): Promise<ArtistTrackListResult>;
+};
+
+const isPlayable = and(eq(tracks.status, 'ready' satisfies TrackStatus), isNull(tracks.deletedAt));
+
 export function createArtistsRepository(db: Db): ArtistsRepository {
+	const isVisibleTo = (viewer: Viewer) => and(isReadableBy(artists.tenantId, viewer), isNull(artists.deletedAt));
+
+	const selectMerged = (viewer: Viewer, condition?: SQL) =>
+		db
+			.select({
+				id: sql<string>`min(${artists.id})`.as('canonical_id'),
+				name: artists.name,
+				nameKey: artists.nameKey,
+				sortKey: artists.sortKey,
+				trackCount: sql<number>`count(${tracks.id})`,
+				albumCount: sql<number>`count(distinct nullif(${tracks.album}, ''))`,
+				totalDurationMs: sql<number>`coalesce(sum(${tracks.durationMs}), 0)`
+			})
+			.from(artists)
+			.leftJoin(trackArtists, eq(trackArtists.artistId, artists.id))
+			.leftJoin(tracks, and(eq(tracks.id, trackArtists.trackId), isPlayable))
+			.where(and(isVisibleTo(viewer), condition))
+			.groupBy(artists.nameKey)
+			.$dynamic();
+
+	const sharesNameWith = ({ viewer, artistId }: FindArtistInput) =>
+		sql`${artists.nameKey} = (select ${artists.nameKey} from ${artists} where ${and(eq(artists.id, artistId), isVisibleTo(viewer))})`;
+
 	return {
-		listArtists: async (input) => {
-			const conditions = [eq(artists.tenantId, input.tenantId), isNull(artists.deletedAt)];
-
-			if (input.q && input.q.trim().length > 0) {
-				conditions.push(like(artists.nameKey, `%${artistNameKey(input.q)}%`));
-			}
-
-			const query = db
-				.select()
-				.from(artists)
-				.where(and(...conditions))
-				.orderBy(asc(artists.sortKey), asc(artists.id))
-				.$dynamic();
-			const rows = await (input.limit === undefined ? query : query.limit(input.limit));
-
-			const covers = await loadArtistCovers(db, rows.map(({ id }) => id));
-
-			return {
-				items: rows.map((row) => toListedArtistDto(row, covers.get(row.id) ?? null))
-			};
+		listArtists: async ({ viewer, q, limit }) => {
+			const query = selectMerged(viewer, q?.trim() ? like(artists.nameKey, `%${artistNameKey(q)}%`) : undefined).orderBy(
+				asc(artists.sortKey),
+				sql`canonical_id`
+			);
+			const rows: MergedArtistRow[] = await (limit === undefined ? query : query.limit(limit));
+			const covers = await loadArtistCovers(db, viewer, rows.map(({ nameKey }) => nameKey));
+			return { items: rows.map((row) => toListedArtistDto(row, covers.get(row.nameKey) ?? [])) };
 		},
 
-		findArtist: async ({ tenantId, artistId }) => {
-			const artistRows = await db
-				.select()
-				.from(artists)
-				.where(
-					and(
-						eq(artists.id, artistId),
-						eq(artists.tenantId, tenantId),
-						isNull(artists.deletedAt)
-					)
-				)
-				.limit(1);
-			if (!artistRows[0]) return null;
+		findArtist: async (input) => {
+			const [row] = await selectMerged(input.viewer, sharesNameWith(input));
+			return row ? toArtistAggregateDto(row) : null;
+		},
 
-			const aggRows = await db
-				.select({
-					count: sql<number>`COUNT(${tracks.id})`,
-					total: sql<number>`COALESCE(SUM(${tracks.durationMs}), 0)`
-				})
+		listArtistTracks: async (input) => {
+			const credited = db
+				.select({ trackId: trackArtists.trackId })
 				.from(trackArtists)
-				.innerJoin(tracks, eq(tracks.id, trackArtists.trackId))
-				.where(
-					and(
-						eq(trackArtists.artistId, artistId),
-						eq(tracks.tenantId, tenantId),
-						eq(tracks.status, 'ready' satisfies TrackStatus),
-						isNull(tracks.deletedAt)
-					)
-				);
-			const agg = aggRows[0]!;
-			const result = toArtistAggregateDto(artistRows[0], {
-				trackCount: Number(agg.count ?? 0),
-				totalDurationMs: Number(agg.total ?? 0)
-			});
-
-			return result;
-		},
-
-		listArtistTracks: async ({ tenantId, artistId }) => {
+				.innerJoin(artists, eq(artists.id, trackArtists.artistId))
+				.where(and(isVisibleTo(input.viewer), sharesNameWith(input)));
 			const rows = await db
 				.select()
-				.from(trackArtists)
-				.innerJoin(tracks, eq(tracks.id, trackArtists.trackId))
-				.where(
-					and(
-						eq(trackArtists.artistId, artistId),
-						eq(tracks.tenantId, tenantId),
-						eq(tracks.status, 'ready' satisfies TrackStatus),
-						isNull(tracks.deletedAt)
-					)
-				)
+				.from(tracks)
+				.where(and(sql`${tracks.id} in ${credited}`, isReadableBy(tracks.tenantId, input.viewer), isPlayable))
 				.orderBy(asc(tracks.titleKey), asc(tracks.id));
-
-			const artistMap = await loadArtistsByTrackIds(db, rows.map((r) => r.tracks.id));
-
-			const result: ArtistTrackListResult = {
-				items: rows.map((r) => toTrackListItemDto(r.tracks, coverUrlForTrack(r.tracks), artistMap.get(r.tracks.id) ?? []))
-			};
-
-			return result;
+			const detailsOf = await loadTrackDetails(db, rows);
+			return { items: rows.map((row) => toTrackListItemDto(row, coverUrlForTrack(row), detailsOf(row))) };
 		}
 	};
 }

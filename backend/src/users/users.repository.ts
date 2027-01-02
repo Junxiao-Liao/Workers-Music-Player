@@ -12,11 +12,6 @@ export type UserPasswordRecord = UserDto & {
 export type UsersRepository = {
 	findByUsername(username: string): Promise<UserPasswordRecord | null>;
 	findById(userId: UserId): Promise<UserPasswordRecord | null>;
-	updateLastActiveTenant(input: {
-		userId: UserId;
-		tenantId: UserDto['lastActiveTenantId'];
-		now: Date;
-	}): Promise<UserDto>;
 	updatePasswordHash(input: { userId: UserId; passwordHash: string; now: Date }): Promise<void>;
 };
 
@@ -45,17 +40,6 @@ export function createUsersRepository(db: Db): UsersRepository {
 				.limit(1);
 
 			return rows[0] ? toPasswordRecord(rows[0]) : null;
-		},
-		updateLastActiveTenant: async ({ userId, tenantId, now }) => {
-			const rows = await db
-				.update(users)
-				.set({ lastActiveTenantId: tenantId, updatedAt: now })
-				.where(eq(users.id, userId))
-				.returning();
-			if (!rows[0]) {
-				throw new Error('failed to update user active tenant');
-			}
-			return toUserDto(rows[0]);
 		},
 		updatePasswordHash: async ({ userId, passwordHash, now }) => {
 			await db

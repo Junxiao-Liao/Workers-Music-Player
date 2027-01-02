@@ -8,7 +8,10 @@ export type ArtistDto = {
 
 export type ListedArtistDto = ArtistDto & {
 	initial: string;
+	trackCount: number;
+	albumCount: number;
 	coverSong: CoverSong | null;
+	coverSongs: CoverSong[];
 };
 
 export type ListArtistsResult = {
@@ -17,6 +20,7 @@ export type ListArtistsResult = {
 
 export type ArtistAggregateDto = ArtistDto & {
 	trackCount: number;
+	albumCount: number;
 	totalDurationMs: number;
 };
 
