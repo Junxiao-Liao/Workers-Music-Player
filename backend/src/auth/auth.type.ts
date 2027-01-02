@@ -34,6 +34,7 @@ export type SigninResult = CurrentSessionDto & {
 
 export type CurrentSessionInput = {
 	session: SessionContext;
+	arriving: boolean;
 };
 
 export type SwitchTenantInput = {

@@ -15,6 +15,12 @@ export const landingTenant = (
 		? user.lastActiveTenantId
 		: (memberships[0]?.tenantId ?? null);
 
+export const arrivalTenant = (
+	user: Pick<UserDto, 'lastActiveTenantId'>,
+	memberships: Memberships,
+	current: Id<'tenant'> | null
+): Id<'tenant'> | null => (belongsTo(memberships, user.lastActiveTenantId) ? user.lastActiveTenantId : current);
+
 export const canStayIn = (
 	user: Pick<UserDto, 'isAdmin'>,
 	memberships: Memberships,

@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import type { Db } from '../db';
-import { jsonValidator } from '../http/validation';
+import { jsonValidator, queryValidator } from '../http/validation';
 import { requireSession } from '../middleware/middleware.guard';
 import { getClientIp } from '../middleware/request-context';
-import { changePasswordInputSchema, signinInputSchema, switchTenantInputSchema } from './auth.dto';
+import { changePasswordInputSchema, sessionQuerySchema, signinInputSchema, switchTenantInputSchema } from './auth.dto';
 import { createAuthServiceForDb, type AuthService } from './auth.service';
 import { clearSessionCookie, setSessionCookie } from './session.cookie';
 import type { Id } from '../shared/shared.type';
@@ -39,9 +39,9 @@ export function createAuthRoute(deps: AuthRouteDeps = {}) {
 			const { sessionToken: _omit, ...response } = result;
 			return c.json(response);
 		})
-		.get('/auth/session', requireSession(), async (c) => {
+		.get('/auth/session', requireSession(), queryValidator(sessionQuerySchema), async (c) => {
 			const service = serviceFactory(c.var.db);
-			return c.json(await service.getCurrentSession({ session: c.var.session }));
+			return c.json(await service.getCurrentSession({ session: c.var.session, arriving: c.req.valid('query').arriving === 'true' }));
 		})
 		.post('/auth/signout', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
