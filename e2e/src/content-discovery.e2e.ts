@@ -151,7 +151,7 @@ test('home, artists, and global search expose the same library graph', async ({ 
 	await expect(page.getByText(track!.title).first()).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Artists' })).toBeVisible();
 	await expect(page.getByText(artist).first()).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Playlists' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Playlists', level: 1 })).toBeVisible();
 	await expect(page.getByText(playlistName).first()).toBeVisible();
 	await api.dispose();
 });

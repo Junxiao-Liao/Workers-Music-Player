@@ -23,6 +23,33 @@ test('a finished batch stays after one of its songs is opened', async ({ page })
 	await expect(uploadStrip(page).getByRole('button', { name: 'Play now' })).toBeVisible();
 	await openStrip(page);
 	await expect(uploadRow(page, titles[1]!)).toBeVisible();
+	await navigation(page).getByRole('link', { name: 'Home' }).click();
+	await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeAttached();
+	await navigation(page).getByRole('link', { name: 'Songs' }).click();
+	await expect(page.getByRole('row').filter({ hasText: titles[0]! })).toBeVisible();
+	await expect(uploadStrip(page)).toBeHidden();
+});
+
+test('a song removed while it is being sent does not stay in the library', async ({ page }) => {
+	await authenticatePage(page);
+	const title = `Withdrawn ${Date.now()}`;
+	const held = Promise.withResolvers<void>();
+	const deleted = page.waitForResponse((response) => response.request().method() === 'DELETE' && /\/api\/tracks\/[^/]+$/.test(response.url()));
+	await page.route('**/api/uploads/song*', async (route) => {
+		const response = await route.fetch();
+		await held.promise;
+		await route.fulfill({ response });
+	});
+	await page.goto('/library');
+	await chooseFiles(page, [songFile({ name: 'withdrawn.flac', frequency: 530, seconds: 1, tags: { title } })]);
+	await openStrip(page);
+	await expect(uploadRow(page, title)).toContainText('Sending', converted);
+	await uploadRow(page, title).getByRole('button', { name: 'Remove' }).click();
+	await expect(uploadStrip(page)).toBeHidden();
+	held.resolve();
+	expect((await deleted).ok()).toBe(true);
+	const { items } = (await (await page.request.get(apiUrl('/api/tracks'), { params: { q: title } })).json()) as { items: Track[] };
+	expect(items).toEqual([]);
 });
 
 test('uploads rest while another library is open and go on when it is opened again', async ({ page }) => {

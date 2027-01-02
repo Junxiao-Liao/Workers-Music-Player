@@ -1,9 +1,12 @@
 import type { ConversionFailure, ConversionFailureKind, SongIdentity } from '../../audio-conversion';
 import { errorKeyOf } from '../../domain/error-key';
 import { trackNumberOrNull, yearOrNull, type SongDetails } from '../../domain/song-details';
+import { showToast } from '../../ui';
+import { translate } from '../../i18n';
+import { deleteSong } from '../../queries/trackMutations';
 import { addSong, findCopy, hasNoCopy, hasSpaceFor, isAlreadyHere, type SongCopy } from '../../queries/uploads';
 import { identicalFiles } from './identical-files';
-import { useUploadStore, type UploadChange } from './upload-store';
+import { uploadById, useUploadStore, type UploadChange } from './upload-store';
 import { isLanded, type ActiveStage, type Payload, type Stage, type Upload } from './upload.type';
 
 export type UploadRun = {
@@ -118,13 +121,23 @@ const stageAfter = (error: unknown, payload: Payload): Stage => {
 	return { kind: 'failed', messageKey: errorKeyOf(error, 'upload_error_send'), resume: { kind: 'ready', payload } };
 };
 
+const isWithdrawn = (upload: Upload) =>
+	uploadById(upload.id) === undefined && identicalFiles(upload, useUploadStore.getState().uploads).length === 0;
+
+async function takeBackWithdrawn(upload: Upload, stage: Stage): Promise<void> {
+	if (stage.kind !== 'landed' || stage.found || !isWithdrawn(upload)) return;
+	await deleteSong(stage.song).catch(() => showToast(translate('track_delete_error'), { tone: 'error' }));
+}
+
 export async function sendUpload(run: UploadRun): Promise<void> {
 	const { originalSha256, details, stage } = run.upload;
 	if (stage.kind !== 'ready' || !originalSha256 || !details) return;
 	const { payload } = stage;
 	run.write({ stage: { kind: 'sending', payload } });
 	try {
-		run.write({ stage: await send(run, originalSha256, details, payload) });
+		const sent = await send(run, originalSha256, details, payload);
+		run.write({ stage: sent });
+		await takeBackWithdrawn(run.upload, sent);
 	} catch (error) {
 		run.write({ stage: stageAfter(error, payload) });
 	}

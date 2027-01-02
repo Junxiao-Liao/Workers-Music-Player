@@ -4,7 +4,7 @@ Choose **Songs**, then **Add music**, and pick your files. On a computer you can
 
 Progress shows above the list. Open it to see each song, and to retry or remove one that failed. You can use the rest of the app and play music meanwhile, but keep the tab open. A mark on **Songs** shows while songs are being added, or if any failed.
 
-To correct a song, open it and choose **Edit**. You can do this as soon as it is added, without waiting for the rest.
+To correct a song, open it and choose **Edit**. You can do this as soon as it is added, without waiting for the rest. The finished message clears when you leave **Songs**.
 
 ## Formats
 
