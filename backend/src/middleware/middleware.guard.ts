@@ -5,8 +5,8 @@ import type { Id } from '../shared/shared.type';
 import { SESSION_COOKIE } from '../auth/session';
 import { setSessionCookie } from '../auth/session.cookie';
 import type { BackendEnv } from '../app.type';
-import { apiError } from '../http/api-error';
-import { canEditLibrary, canManagePeople } from '../tenants/permissions';
+import { apiError, validationError } from '../http/api-error';
+import { canEditLibrary, canManagePeople, type LibraryAccess } from '../tenants/permissions';
 import { isDemoUser } from '../users/demo-user';
 import { getClientIp } from './request-context';
 import { DEMO_API_RATE_LIMIT_MAX, secondsUntilNextWindow } from './rate-limit.service';
@@ -78,57 +78,37 @@ export const requireSession = (budget: ApiBudget = 'browsing') =>
 		await next();
 	});
 
-type SelectTenant = (c: Context<BackendEnv>) => Id<'tenant'> | null;
+type LibraryRequirement = {
+	permits: (access: LibraryAccess) => boolean;
+	refusal: string;
+};
 
-const intendedTenant: SelectTenant = (c) => (c.req.header(LIBRARY_HEADER) as Id<'tenant'> | undefined) ?? c.var.session.activeTenantId;
+const requestedLibrary = (c: Context<BackendEnv>): Id<'tenant'> => {
+	const libraryId = c.req.param('libraryId') ?? c.req.header(LIBRARY_HEADER);
+	if (!libraryId) throw validationError({ [LIBRARY_HEADER]: 'A library is required.' });
+	return libraryId as Id<'tenant'>;
+};
 
-export const requireTenant = (selectTenant = intendedTenant) =>
+const requireLibrary = ({ permits, refusal }: LibraryRequirement) =>
 	createMiddleware<BackendEnv>(async (c, next) => {
-		const session = { ...c.var.session, activeTenantId: selectTenant(c) };
-		if (!session.activeTenantId) {
-			throw apiError(403, 'no_active_tenant', 'No active tenant selected.');
-		}
-
-		const tenantAccess = await c.var.middlewareService.resolveTenantAccess({
-			session,
-			now: new Date()
-		});
-
-		if (!tenantAccess) {
-			throw apiError(403, 'tenant_forbidden', 'You do not have access to this tenant.');
-		}
-
-		c.set('session', {
-			...session,
-			activeTenantId: tenantAccess.activeTenantId,
-			role: tenantAccess.role
-		});
-
+		const { user } = c.var.session;
+		const library = await c.var.middlewareService.resolveLibraryAccess({ user, libraryId: requestedLibrary(c) });
+		if (!library) throw apiError(403, 'tenant_forbidden', 'You do not have access to this tenant.');
+		if (!permits({ user, role: library.role })) throw apiError(403, 'insufficient_role', refusal);
+		c.set('library', library);
 		await next();
 	});
 
-export const requireTenantEditor = () =>
-	createMiddleware<BackendEnv>(async (c, next) => {
-		if (!canEditLibrary(c.var.session)) {
-			throw apiError(403, 'insufficient_role', 'Editor role required.');
-		}
+export const requireLibraryAccess = () => requireLibrary({ permits: () => true, refusal: 'Library access required.' });
 
-		await next();
-	});
+export const requireLibraryEditor = () => requireLibrary({ permits: canEditLibrary, refusal: 'Editor role required.' });
+
+export const requireLibraryOwner = () => requireLibrary({ permits: canManagePeople, refusal: 'Owner role required.' });
 
 export const limitBody = (maxBytes: number) =>
 	createMiddleware<BackendEnv>(async (c, next) => {
 		if (Number(c.req.header('Content-Length') ?? 0) > maxBytes) {
 			throw apiError(413, 'payload_too_large', 'This upload is too large.');
-		}
-
-		await next();
-	});
-
-export const requireLibraryOwner = () =>
-	createMiddleware<BackendEnv>(async (c, next) => {
-		if (!canManagePeople(c.var.session)) {
-			throw apiError(403, 'insufficient_role', 'Owner role required.');
 		}
 
 		await next();

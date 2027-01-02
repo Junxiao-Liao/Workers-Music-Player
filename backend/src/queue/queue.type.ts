@@ -3,7 +3,6 @@ import type { TrackDto } from '../tracks/tracks.type';
 
 export type QueueItemDto = {
 	id: Id<'queue_item'>;
-	tenantId: Id<'tenant'>;
 	userId: Id<'user'>;
 	trackId: Id<'track'>;
 	position: number;

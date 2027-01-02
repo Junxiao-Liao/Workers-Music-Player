@@ -1,17 +1,16 @@
 # Sharing a library
 
-A library is a set of songs and playlists, such as "Family" or "Work". People see only the libraries they belong to.
+A library is a shared collection of songs that also acts as a playlist, such as "Family" or "Work". People see only the libraries they belong to, while admins see all libraries.
 
 ## Access
 
 | | Can listen | Can edit | Owner |
 | --- | :-: | :-: | :-: |
 | Play songs, search, keep a queue | ✓ | ✓ | ✓ |
-| Add, edit and delete songs | | ✓ | ✓ |
-| Create and change playlists | | ✓ | ✓ |
+| Add, edit, delete, and copy songs into the library | | ✓ | ✓ |
 | Add and remove people | | | ✓ |
 
-A library always has at least one owner. Admins can do everything in every library.
+A library always has at least one owner. Admins can do everything in every library, and create, rename, or delete libraries in **Admin**, then **Libraries**.
 
 ## Add someone who has an account
 
@@ -31,4 +30,6 @@ Send them the site address, username and password. They can change the password 
 
 ## More than one library
 
-With two or more libraries, the library name in the corner becomes a menu. Workers Music Player opens the last one you used.
+There is no library switcher. **Songs**, **Home**, **Search**, **Artists**, and your queue include every library you can access. Open **Libraries** to browse each one like a playlist and play it on its own.
+
+To copy a song into another library you can edit, open its menu and choose **Add to library**. The stored audio is reused without taking extra space, and songs already in that library are skipped.

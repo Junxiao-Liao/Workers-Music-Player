@@ -6,8 +6,6 @@ export const sessionQueryKey = 'session' as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');
 
-const isNullableString = (value: unknown) => value === null || typeof value === 'string';
-
 export const isSessionSnapshot = (value: unknown): value is SessionDto => {
 	if (!isRecord(value) || !isRecord(value.user) || !isRecord(value.preferences) || !Array.isArray(value.tenants)) return false;
 	return Boolean(
@@ -15,7 +13,6 @@ export const isSessionSnapshot = (value: unknown): value is SessionDto => {
 		typeof value.user.username === 'string' &&
 		typeof value.user.isAdmin === 'boolean' &&
 		typeof value.preferences.language === 'string' &&
-		isNullableString(value.activeTenantId) &&
 		typeof value.sessionExpiresAt === 'string'
 	);
 };

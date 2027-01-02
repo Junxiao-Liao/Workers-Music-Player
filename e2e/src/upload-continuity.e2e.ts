@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, uploadTrack, type Track } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, uploadTrack, type Track } from './helpers/api';
 import { createAccount, createLibrary, signIn } from './helpers/libraries';
 import { control, playerBarOf } from './helpers/queue';
 import { lyricsFile, songFile } from './helpers/song-files';
@@ -9,7 +9,7 @@ const navigation = (page: Page) => page.getByRole('navigation', { name: 'Primary
 const playerOf = (page: Page) => page.getByRole('dialog');
 
 test('a finished batch stays after one of its songs is opened', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const stamp = Date.now();
 	const titles = [`Kept one ${stamp}`, `Kept two ${stamp}`];
 	await page.goto('/library');
@@ -31,10 +31,9 @@ test('a finished batch stays after one of its songs is opened', async ({ page })
 });
 
 test('a song removed while it is being sent does not stay in the library', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Withdrawn ${Date.now()}`;
 	const held = Promise.withResolvers<void>();
-	const deleted = page.waitForResponse((response) => response.request().method() === 'DELETE' && /\/api\/tracks\/[^/]+$/.test(response.url()));
 	await page.route('**/api/uploads/song*', async (route) => {
 		const response = await route.fetch();
 		await held.promise;
@@ -46,53 +45,64 @@ test('a song removed while it is being sent does not stay in the library', async
 	await expect(uploadRow(page, title)).toContainText('Sending', converted);
 	await uploadRow(page, title).getByRole('button', { name: 'Remove' }).click();
 	await expect(uploadStrip(page)).toBeHidden();
+	const deleted = page.waitForResponse((response) => response.request().method() === 'DELETE' && /\/api\/tracks\/[^/]+$/.test(response.url()));
 	held.resolve();
 	expect((await deleted).ok()).toBe(true);
 	const { items } = (await (await page.request.get(apiUrl('/api/tracks'), { params: { q: title } })).json()) as { items: Track[] };
 	expect(items).toEqual([]);
 });
 
-test('uploads rest while another library is open and go on when it is opened again', async ({ page }) => {
+test('uploads to two libraries go on together and each page shows its own', async ({ page }) => {
 	const admin = await createApiSession('admin');
-	const owner = await createAccount(admin, 'rester');
+	const owner = await createAccount(admin, 'uploader');
 	const [first, second] = [await createLibrary(admin, owner), await createLibrary(admin, owner)];
+	await admin.dispose();
 	const { api, token } = await signIn(owner);
-	await api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: first.id } });
 	await page.context().addCookies([{ name: 'session', value: token, url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173' }]);
 	const held = Promise.withResolvers<void>();
 	let sends = 0;
 	await page.route('**/api/uploads/song*', async (route) => {
 		sends += 1;
 		await held.promise;
-		await route.continue().catch(() => undefined);
+		await route.continue();
 	});
-	await page.goto('/library');
-	await chooseFiles(page, [songFile({ name: 'resting.flac', frequency: 470, seconds: 1, tags: { title: 'Resting' } })]);
-	await expect.poll(() => sends, converted).toBe(1);
-
-	const switchTo = async (from: string, to: string) => {
-		await page.getByRole('button', { name: from }).click();
-		await page.getByRole('menuitem', { name: to }).click();
-		await expect(page.getByRole('button', { name: to })).toBeVisible();
+	const open = async (name: string) => {
+		await navigation(page).getByRole('link', { name: 'Libraries' }).click();
+		await page.getByRole('main').getByRole('link', { name }).click();
+		await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 	};
-	await switchTo(first.name, second.name);
+	const fileFor = (title: string, frequency: number) => songFile({ name: `${title}.flac`, frequency, seconds: 1, tags: { title } });
+
+	await page.goto('/libraries');
+	await open(first.name);
+	await chooseFiles(page, [fileFor('For first', 470)]);
+	await expect.poll(() => sends, converted).toBe(1);
+	await open(second.name);
 	await expect(page.getByText('No songs yet')).toBeVisible();
 	await expect(uploadStrip(page)).toBeHidden();
-	await page.waitForTimeout(1_000);
-	expect(sends).toBe(1);
+	await chooseFiles(page, [fileFor('For second', 480)]);
+	await expect.poll(() => sends, converted).toBe(2);
+	await openStrip(page);
+	await expect(uploadRow(page, 'For second')).toBeVisible();
+	await expect(uploadRow(page, 'For first')).toHaveCount(0);
 
 	held.resolve();
-	await switchTo(second.name, first.name);
 	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
+	await open(first.name);
+	await expect(stripToggle(page)).toContainText('Added 1 song', converted);
+	await expect(page.getByRole('row').filter({ hasText: 'For first' })).toBeVisible();
+	await navigation(page).getByRole('link', { name: 'Songs' }).click();
+	await expect(stripToggle(page)).toContainText('Added 2 songs');
 	expect(sends).toBe(2);
-	const { items } = (await (await api.get(apiUrl('/api/tracks'))).json()) as { items: Track[] };
-	expect(items.map(({ title }) => title)).toEqual(['Resting']);
+	for (const [library, title] of [[first, 'For first'], [second, 'For second']] as const) {
+		const { items } = (await (await api.get(apiUrl('/api/tracks'), { params: { libraryId: library.id } })).json()) as { items: Track[] };
+		expect(items.map((song) => song.title)).toEqual([title]);
+	}
 	await api.dispose();
-	await admin.dispose();
 });
 
 test('late lyrics skip a file that could not be used and reach the added song', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Namesake ${Date.now()}`;
 	await page.goto('/library');
 	await chooseFiles(page, [{ name: 'namesake.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, 1) }]);
@@ -109,9 +119,9 @@ test('late lyrics skip a file that could not be used and reach the added song', 
 });
 
 test('View on a failure seen over the player leads to Songs, and Back to the page before', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Over player ${Date.now()}`;
-	await uploadTrack(page.request, { title, seconds: 30 });
+	await uploadTrack(page.request, { title, seconds: 30 }, defaultTenantId);
 	const held = Promise.withResolvers<void>();
 	await page.route('**/api/uploads/space*', async (route) => {
 		await held.promise;
@@ -136,9 +146,9 @@ test('View on a failure seen over the player leads to Songs, and Back to the pag
 });
 
 test('a filter typed just before opening the player is still there after', async ({ page }) => {
-	await authenticatePage(page);
+	await authenticatePage(page, 'member');
 	const title = `Filtered ${Date.now()}`;
-	await uploadTrack(page.request, { title, seconds: 30 });
+	await uploadTrack(page.request, { title, seconds: 30 }, defaultTenantId);
 	await page.goto('/library');
 	await page.getByRole('button', { name: title }).first().click();
 	await expect(control(page, 'Pause')).toBeVisible();
@@ -158,7 +168,7 @@ test.describe('after an update', () => {
 	test.use({ serviceWorkers: 'block' });
 
 	test('opening Songs never reloads once the page is in use', async ({ page }) => {
-		await authenticatePage(page);
+		await authenticatePage(page, 'member');
 		const held = Promise.withResolvers<void>();
 		let asked = 0;
 		await page.route('**/assets/workers/worker-*.js', async (route) => {

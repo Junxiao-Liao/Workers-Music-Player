@@ -2,15 +2,15 @@ import { and, eq, getTableColumns, isNull, like, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { sortKeyOf } from '../shared/sort-key';
 import type { Id } from '../shared/shared.type';
+import { isEditableBy, isReadableBy, type Viewer } from '../tenants/library-scope';
 import { artists, trackArtists } from '../artists/artists.orm';
-import { loadArtistsByTrackIds, replaceTrackArtists } from '../artists/track-artists.repository';
+import { replaceTrackArtists } from '../artists/track-artists.repository';
 import { coverUrlForTrack, toTrackDto, toTrackListItemDto } from './tracks.dto';
-import { tracks } from './tracks.orm';
+import { loadTrackDetails } from './track-details.repository';
+import { tracks, type TrackRow } from './tracks.orm';
 import type { LyricsStatus, TrackDto, TrackStatus } from './tracks.type';
 import type { TrackSort } from './tracks.dto';
 import { trackIsAfter, trackOrder, trackPosition, type TrackPosition } from './track-paging';
-
-export type TrackRow = typeof tracks.$inferSelect;
 
 const listColumns = {
 	...getTableColumns(tracks),
@@ -18,7 +18,8 @@ const listColumns = {
 };
 
 export type ListTracksInput = {
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
+	libraryId?: Id<'tenant'> | undefined;
 	q?: string | undefined;
 	includePending: boolean;
 	sort: TrackSort;
@@ -99,10 +100,15 @@ export type SetLyricsRepoInput = {
 export function createTracksRepository(db: Db): TracksRepository {
 	return {
 		listTracks: async (input) => {
-			const conditions = [eq(tracks.tenantId, input.tenantId), isNull(tracks.deletedAt)];
+			const isReady = sql`+${tracks.status} = ${'ready' satisfies TrackStatus}`;
+			const conditions = [
+				isReadableBy(tracks.tenantId, input.viewer),
+				isNull(tracks.deletedAt),
+				input.includePending ? or(isReady, isEditableBy(tracks.tenantId, input.viewer))! : isReady
+			];
 
-			if (!input.includePending) {
-				conditions.push(eq(tracks.status, 'ready' satisfies TrackStatus));
+			if (input.libraryId) {
+				conditions.push(eq(tracks.tenantId, input.libraryId));
 			}
 
 			if (input.q) {
@@ -128,10 +134,11 @@ export function createTracksRepository(db: Db): TracksRepository {
 				.limit(input.limit + 1);
 			const page = rows.slice(0, input.limit);
 			const last = page.at(-1);
+			const detailsOf = await loadTrackDetails(db, page);
 
 			return {
-				items: await toDtos(page, true),
-				next: last && rows.length > input.limit ? trackPosition(input.sort, last) : null
+				items: page.map((row) => toTrackListItemDto(row, coverUrlForTrack(row), detailsOf(row))),
+				next: last && rows.length > input.limit ? trackPosition(input.sort, { ...last, ...detailsOf(last) }) : null
 			};
 		},
 
@@ -293,12 +300,8 @@ export function createTracksRepository(db: Db): TracksRepository {
 		}
 	};
 
-	async function toDtos(rows: TrackRow[], listItems = false): Promise<TrackDto[]> {
-		const artistMap = await loadArtistsByTrackIds(db, rows.map((row) => row.id));
-		return rows.map((row) => {
-			const artists = artistMap.get(row.id) ?? [];
-			const coverUrl = coverUrlForTrack(row);
-			return listItems ? toTrackListItemDto(row, coverUrl, artists) : toTrackDto(row, coverUrl, artists);
-		});
+	async function toDtos(rows: readonly TrackRow[]): Promise<TrackDto[]> {
+		const detailsOf = await loadTrackDetails(db, rows);
+		return rows.map((row) => toTrackDto(row, coverUrlForTrack(row), detailsOf(row)));
 	}
 }

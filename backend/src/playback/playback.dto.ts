@@ -2,9 +2,8 @@ import { z } from 'zod';
 import { encodeBase64Cursor, decodeBase64Cursor } from '../shared/cursor';
 import { fromUnixTimestampSeconds } from '../shared/time';
 import type { Id, Iso8601 } from '../shared/shared.type';
-import type { TrackDto } from '../tracks/tracks.type';
+import type { TrackDetails, TrackDto } from '../tracks/tracks.type';
 import { coverUrlForTrack, toTrackDto } from '../tracks/tracks.dto';
-import type { ArtistDto } from '../artists/artists.type';
 import type { tracks } from '../tracks/tracks.orm';
 import type { playbackHistory } from './playback.orm';
 import type { RecentTrackDto } from './playback.type';
@@ -13,8 +12,7 @@ export const playbackEventSchema = z.object({
 	trackId: z.string().min(1),
 	startedAt: z.iso.datetime(),
 	positionMs: z.number().int().nonnegative(),
-	event: z.enum(['play', 'progress', 'ended']),
-	playlistId: z.string().min(1).nullable()
+	event: z.enum(['play', 'progress', 'ended'])
 });
 
 export const playbackEventsBatchSchema = z.object({
@@ -39,16 +37,15 @@ export type ContinueListeningQuery = z.infer<typeof continueListeningQuerySchema
 export type RecentTrackJoinedRow = {
 	playback: typeof playbackHistory.$inferSelect;
 	track: typeof tracks.$inferSelect;
-	artists: ArtistDto[];
+	details: TrackDetails;
 };
 
 export function toRecentTrackDto(row: RecentTrackJoinedRow): RecentTrackDto {
-	const trackDto: TrackDto = toTrackDto(row.track, coverUrlForTrack(row.track), row.artists);
+	const trackDto: TrackDto = toTrackDto(row.track, coverUrlForTrack(row.track), row.details);
 	return {
 		track: trackDto,
 		lastPlayedAt: fromUnixTimestampSeconds(row.playback.lastPlayedAt),
-		lastPositionMs: row.playback.lastPositionMs,
-		playlistId: (row.playback.lastPlaylistId as Id<'playlist'> | null) ?? null
+		lastPositionMs: row.playback.lastPositionMs
 	};
 }
 

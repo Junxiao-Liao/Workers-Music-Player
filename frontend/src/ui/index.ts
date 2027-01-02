@@ -28,6 +28,20 @@ export { rowShift, useRowReorder, type RowDrag } from './reorder/useRowReorder';
 export { Select, type SelectOption } from './select/Select';
 export { Slider } from './slider/Slider';
 export { Switch } from './switch/Switch';
+export {
+	columnDirection,
+	formatColumnSort,
+	parseColumnSort,
+	toggleColumnSort,
+	type ColumnAlign,
+	type ColumnBreakpoint,
+	type ColumnSort,
+	type ColumnSorting,
+	type ColumnSortOption,
+	type SortableColumn
+} from './table/column-sort';
+export { ColumnSortMenu } from './table/ColumnSortMenu';
+export { DataTable } from './table/DataTable';
 export { PlayingMark } from './table/PlayingMark';
 export { Cell, HeaderCell, Table, TableHead, TableRow, TitleCell, type SortDirection, type TableColumns } from './table/Table';
 export { Tabs, type TabOption } from './tabs/Tabs';

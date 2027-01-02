@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { createWav, e2ePassword } from './helpers/api';
-import { bodyOf, uniqueName, type Account, type Library, type Role } from './helpers/libraries';
+import { createWav, e2ePassword, libraryHeader } from './helpers/api';
+import { addSongsToLibrary, bodyOf, getLibrary, uniqueName, type Account, type Library, type Role } from './helpers/libraries';
 import { startStorageServer, type StorageServer } from './helpers/storage-server';
 
 const LIMIT_BYTES = 1_000_000;
@@ -9,7 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LEFTOVER_COUNT = 520;
 const LEFTOVER_KEY = 'audio/zz-leftover.mp3';
 
-type Song = { id: string; title: string; status: string; durationMs: number | null; coverUrl: string | null; contentType: string };
+type Song = { id: string; tenantId: string; libraryName: string; title: string; status: string; durationMs: number | null; coverUrl: string | null; contentType: string; artists: { id: string; name: string }[] };
 type Named = { id: string; name: string; isDeleted: boolean };
 type Summary = {
 	usedBytes: number;
@@ -36,8 +36,9 @@ const nextAudio = (bytes = 8000) => createWav((bytes - 44) / 16000, (frequency +
 const png = (label: string, bytes = 500) => Buffer.concat([Buffer.from(label), Buffer.alloc(bytes, 1)]);
 const daysAhead = (days: number) => new Date(Date.now() + days * DAY_MS);
 
-const post = (api: APIRequestContext, { title, audio, originalSha256, cover, mimeType = 'audio/wav' }: Upload) =>
+const post = (api: APIRequestContext, library: Library, { title, audio, originalSha256, cover, mimeType = 'audio/wav' }: Upload) =>
 	api.post('/api/tracks', {
+		headers: libraryHeader(library.id),
 		multipart: {
 			file: { name: `${title}.wav`, mimeType, buffer: audio },
 			title,
@@ -47,11 +48,11 @@ const post = (api: APIRequestContext, { title, audio, originalSha256, cover, mim
 		}
 	});
 
-const finalize = async (api: APIRequestContext, id: string) =>
-	bodyOf<Song>(await api.post(`/api/tracks/${id}/finalize`, { data: { durationMs: 1000 } }), 200);
+const finalize = async (api: APIRequestContext, library: Library, id: string) =>
+	bodyOf<Song>(await api.post(`/api/tracks/${id}/finalize`, { headers: libraryHeader(library.id), data: { durationMs: 1000 } }), 200);
 
-const upload = async (api: APIRequestContext, input: Upload) =>
-	finalize(api, (await bodyOf<Song>(await post(api, input), 201)).id);
+const upload = async (api: APIRequestContext, library: Library, input: Upload) =>
+	finalize(api, library, (await bodyOf<Song>(await post(api, library, input), 201)).id);
 
 const expectError = async (response: APIResponse, status: number, code: string) =>
 	expect((await bodyOf<{ error: { code: string } }>(response, status)).error.code).toBe(code);
@@ -68,13 +69,11 @@ const discard = async (api: APIRequestContext, id: string) => {
 	await remove(api, id);
 	return deleteNow(id);
 };
-const duplicateOf = async (api: APIRequestContext, originalSha256: string) =>
+const duplicateOf = async (api: APIRequestContext, library: Library, originalSha256: string) =>
 	bodyOf<{ inLibrary: { trackId: string; title: string } | null; reusable: { durationMs: number; sizeBytes: number } | null }>(
-		await api.get(`/api/uploads/duplicate?originalSha256=${originalSha256}`),
+		await api.get(`/api/uploads/duplicate?originalSha256=${originalSha256}`, { headers: libraryHeader(library.id) }),
 		200
 	);
-const switchTo = async (api: APIRequestContext, library: Library) =>
-	expect((await api.post('/api/auth/switch-tenant', { data: { tenantId: library.id } })).status()).toBe(200);
 
 const createAccount = async (label: string) =>
 	bodyOf<Account>(await admin.post('/api/admin/users', { data: { username: uniqueName(label), password: e2ePassword } }), 201);
@@ -85,22 +84,20 @@ const createLibrary = async (owner: Account, members: { userId: string; role: Ro
 		201
 	)).tenant;
 
-const signIn = async ({ username }: Account, library: Library) => {
+const signIn = async ({ username }: Account) => {
 	const response = await fetch(`${server.origin}/api/auth/signin`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ username, password: e2ePassword })
 	});
 	expect(response.status).toBe(200);
-	const api = await server.withToken(/session=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')![1]!);
-	await switchTo(api, library);
-	return api;
+	return server.withToken(/session=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')![1]!);
 };
 
 const createEditor = async () => {
 	const account = await createAccount('editor');
 	const library = await createLibrary(account);
-	return { account, library, api: await signIn(account, library) };
+	return { account, library, api: await signIn(account) };
 };
 
 test.beforeAll(async () => {
@@ -125,24 +122,25 @@ test.afterAll(async () => {
 
 test('simultaneous uploads never pass the limit and refusals hold no space', async () => {
 	const { api, account, library } = await createEditor();
+	const headers = libraryHeader(library.id);
 	const before = await summaryOf();
 	expect(before.limitBytes).toBe(LIMIT_BYTES);
 	const remaining = LIMIT_BYTES - before.usedBytes;
 	const large = Math.floor((remaining * 0.6) / 2) * 2;
 
-	expect(await bodyOf(await api.get(`/api/uploads/space?sizeBytes=${remaining}`), 200)).toEqual({ fits: true });
-	expect(await bodyOf(await api.get(`/api/uploads/space?sizeBytes=${remaining + 2_000}`), 200)).toEqual({ fits: false });
+	expect(await bodyOf(await api.get(`/api/uploads/space?sizeBytes=${remaining}`, { headers }), 200)).toEqual({ fits: true });
+	expect(await bodyOf(await api.get(`/api/uploads/space?sizeBytes=${remaining + 2_000}`, { headers }), 200)).toEqual({ fits: false });
 
 	const rivals = Array.from({ length: 4 }, (_, index) => ({ title: `Rival ${index}`, audio: nextAudio(large) }));
-	const responses = await Promise.all(rivals.map((rival) => post(api, rival)));
+	const responses = await Promise.all(rivals.map((rival) => post(api, library, rival)));
 	expect(responses.map((response) => response.status()).sort()).toEqual([201, 507, 507, 507]);
 	for (const refused of responses.filter((response) => response.status() === 507)) await expectError(refused, 507, 'not_enough_space');
-	const accepted = await finalize(api, (await bodyOf<Song>(responses.find((response) => response.status() === 201)!, 201)).id);
+	const accepted = await finalize(api, library, (await bodyOf<Song>(responses.find((response) => response.status() === 201)!, 201)).id);
 	const acceptedBytes = rivals.find(({ title }) => title === accepted.title)!.audio.length;
 	expect((await summaryOf()).usedBytes).toBe(before.usedBytes + acceptedBytes);
 
 	const left = LIMIT_BYTES - before.usedBytes - acceptedBytes;
-	await expectError(await post(api, { title: 'Cover too large', audio: nextAudio(8000), cover: png('huge', left) }), 507, 'not_enough_space');
+	await expectError(await post(api, library, { title: 'Cover too large', audio: nextAudio(8000), cover: png('huge', left) }), 507, 'not_enough_space');
 	expect((await summaryOf()).usedBytes).toBe(before.usedBytes + acceptedBytes);
 
 	const log = await activityOf(library);
@@ -156,11 +154,11 @@ test('simultaneous uploads never pass the limit and refusals hold no space', asy
 test('a full store reveals nothing about files in other libraries', async () => {
 	const [holder, stranger] = [await createEditor(), await createEditor()];
 	const shared = nextAudio(9000);
-	const song = await upload(holder.api, { title: 'Private', audio: shared });
-	const filler = await upload(holder.api, { title: 'Filler', audio: nextAudio(Math.floor((LIMIT_BYTES - (await summaryOf()).usedBytes - 1000) / 2) * 2) });
+	const song = await upload(holder.api, holder.library, { title: 'Private', audio: shared });
+	const filler = await upload(holder.api, holder.library, { title: 'Filler', audio: nextAudio(Math.floor((LIMIT_BYTES - (await summaryOf()).usedBytes - 1000) / 2) * 2) });
 
-	await expectError(await post(stranger.api, { title: 'Probe', audio: shared }), 507, 'not_enough_space');
-	const again = await upload(holder.api, { title: 'Private again', audio: shared });
+	await expectError(await post(stranger.api, stranger.library, { title: 'Probe', audio: shared }), 507, 'not_enough_space');
+	const again = await upload(holder.api, holder.library, { title: 'Private again', audio: shared });
 
 	expect(await discard(holder.api, song.id)).toBe(0);
 	expect(await discard(holder.api, again.id)).toBe(shared.length);
@@ -178,34 +176,32 @@ test('a song is reused only between libraries the person can edit', async () => 
 	const originalSha256 = sha256(`original-${crypto.randomUUID()}`);
 	const audio = nextAudio(12000);
 	const cover = png('shared-cover');
-	const source = await upload(api, { title: 'Shared', audio, originalSha256, cover, mimeType: 'audio/mp4; codecs=opus' });
+	const source = await upload(api, library, { title: 'Shared', audio, originalSha256, cover, mimeType: 'audio/mp4; codecs=opus' });
 	expect(source.contentType).toBe('audio/mp4');
 
-	expect(await duplicateOf(api, originalSha256)).toEqual({ inLibrary: { trackId: source.id, title: 'Shared' }, reusable: null });
-	await expectError(await api.post('/api/uploads/reuse', { data: { originalSha256 } }), 409, 'already_in_library');
+	expect(await duplicateOf(api, library, originalSha256)).toEqual({ inLibrary: { trackId: source.id, title: 'Shared' }, reusable: null });
+	await expectError(await api.post('/api/uploads/reuse', { headers: libraryHeader(library.id), data: { originalSha256 } }), 409, 'already_in_library');
 
-	const listenerApi = await signIn(listener, listenerHome);
-	expect(await duplicateOf(listenerApi, originalSha256)).toEqual({ inLibrary: null, reusable: null });
-	expect(await duplicateOf(listenerApi, sha256(audio))).toEqual({ inLibrary: null, reusable: null });
-	await expectError(await listenerApi.post('/api/uploads/reuse', { data: { originalSha256 } }), 404, 'track_not_found');
-	await switchTo(listenerApi, library);
-	await expectError(await listenerApi.get(`/api/uploads/duplicate?originalSha256=${originalSha256}`), 403, 'insufficient_role');
-	await expectError(await listenerApi.get('/api/uploads/space?sizeBytes=1'), 403, 'insufficient_role');
+	const listenerApi = await signIn(listener);
+	expect(await duplicateOf(listenerApi, listenerHome, originalSha256)).toEqual({ inLibrary: null, reusable: null });
+	expect(await duplicateOf(listenerApi, listenerHome, sha256(audio))).toEqual({ inLibrary: null, reusable: null });
+	await expectError(await listenerApi.post('/api/uploads/reuse', { headers: libraryHeader(listenerHome.id), data: { originalSha256 } }), 404, 'track_not_found');
+	await expectError(await listenerApi.get(`/api/uploads/duplicate?originalSha256=${originalSha256}`, { headers: libraryHeader(library.id) }), 403, 'insufficient_role');
+	await expectError(await listenerApi.get('/api/uploads/space?sizeBytes=1', { headers: libraryHeader(library.id) }), 403, 'insufficient_role');
 
-	await switchTo(api, second);
 	const usedBefore = (await summaryOf()).usedBytes;
-	expect(await duplicateOf(api, originalSha256)).toEqual({ inLibrary: null, reusable: { durationMs: 1000, sizeBytes: audio.length } });
-	expect(await duplicateOf(api, sha256(audio))).toMatchObject({ reusable: { sizeBytes: audio.length } });
-	const pending = await bodyOf<Song>(await api.post('/api/uploads/reuse', { data: { originalSha256, title: 'Reused' } }), 201);
+	expect(await duplicateOf(api, second, originalSha256)).toEqual({ inLibrary: null, reusable: { durationMs: 1000, sizeBytes: audio.length } });
+	expect(await duplicateOf(api, second, sha256(audio))).toMatchObject({ reusable: { sizeBytes: audio.length } });
+	const pending = await bodyOf<Song>(await api.post('/api/uploads/reuse', { headers: libraryHeader(second.id), data: { originalSha256, title: 'Reused' } }), 201);
 	expect(pending).toMatchObject({ title: 'Reused', status: 'pending', durationMs: 1000 });
-	const reused = await finalize(api, pending.id);
+	const reused = await finalize(api, second, pending.id);
 	expect((await summaryOf()).usedBytes).toBe(usedBefore);
 	expect(await (await api.get(`/api/tracks/${reused.id}/stream`)).body()).toEqual(audio);
 	expect(await (await api.get(reused.coverUrl!)).body()).toEqual(cover);
-	expect((await duplicateOf(api, originalSha256)).inLibrary?.trackId).toBe(reused.id);
+	expect((await duplicateOf(api, second, originalSha256)).inLibrary?.trackId).toBe(reused.id);
 
-	await expectError(await api.get('/api/uploads/duplicate?originalSha256=nonsense'), 400, 'validation_failed');
-	await expectError(await post(api, { title: 'Bad hash', audio: nextAudio(), originalSha256: 'nonsense' }), 400, 'validation_failed');
+	await expectError(await api.get('/api/uploads/duplicate?originalSha256=nonsense', { headers: libraryHeader(second.id) }), 400, 'validation_failed');
+	await expectError(await post(api, second, { title: 'Bad hash', audio: nextAudio(), originalSha256: 'nonsense' }), 400, 'validation_failed');
 
 	const summary = await summaryOf();
 	for (const { id } of [library, second]) {
@@ -214,35 +210,32 @@ test('a song is reused only between libraries the person can edit', async () => 
 	expect(summary.largestSongs.find(({ id }) => id === reused.id)).toMatchObject({ artistNames: ['Storage Artist'], library: { id: second.id }, sizeBytes: audio.length });
 
 	await remove(api, reused.id);
-	await switchTo(api, library);
 	expect(await discard(api, source.id)).toBe(0);
 	expect((await admin.post(`/api/admin/storage/trash/${reused.id}/restore`)).status()).toBe(204);
-	await switchTo(api, second);
 	expect(await (await api.get(`/api/tracks/${reused.id}/stream`)).body()).toEqual(audio);
 	expect(await discard(api, reused.id)).toBe(audio.length + cover.length);
 	await Promise.all([api.dispose(), listenerApi.dispose()]);
 });
 
-test('a deleted song comes back to its playlist and queue', async () => {
+test('a deleted song comes back to its library and queue', async () => {
 	const { api, account, library } = await createEditor();
 	const outsider = await createEditor();
 	const listener = await createAccount('listener');
 	await admin.post(`/api/admin/tenants/${library.id}/members`, { data: { userId: listener.id, role: 'viewer' } });
-	const listenerApi = await signIn(listener, library);
+	const listenerApi = await signIn(listener);
 	const songs = [];
-	for (const title of ['First', 'Second', 'Third']) songs.push(await upload(api, { title, audio: nextAudio() }));
+	for (const title of ['First', 'Second', 'Third']) songs.push(await upload(api, library, { title, audio: nextAudio() }));
 	const [, second] = songs as [Song, Song, Song];
 	const trackIds = songs.map(({ id }) => id);
-	const playlist = await bodyOf<{ id: string }>(await api.post('/api/playlists', { data: { name: uniqueName('list') } }), 201);
-	for (const trackId of trackIds) expect((await api.post(`/api/playlists/${playlist.id}/tracks`, { data: { trackId } })).ok()).toBe(true);
 	expect((await api.post('/api/queue/items', { data: { trackIds } })).ok()).toBe(true);
-	const playlistTitles = async () =>
-		(await bodyOf<{ items: { track: Song }[] }>(await api.get(`/api/playlists/${playlist.id}/tracks`), 200)).items.map(({ track }) => track.title);
+	const libraryTitles = async () =>
+		(await bodyOf<{ items: Song[] }>(await api.get(`/api/tracks?libraryId=${library.id}&sort=createdAt:asc`), 200)).items.map(({ title }) => title);
 	const queueTitles = async () =>
 		(await bodyOf<{ items: { track: Song }[] }>(await api.get('/api/queue'), 200)).items.map(({ track }) => track.title);
 
 	await remove(api, second.id);
-	expect(await playlistTitles()).toEqual(['First', 'Third']);
+	expect(await libraryTitles()).toEqual(['First', 'Third']);
+	expect((await getLibrary(api, library.id)).trackCount).toBe(2);
 	expect(await queueTitles()).toEqual(['First', 'Third']);
 	expect((await api.get(`/api/tracks/${second.id}/stream`)).status()).toBe(404);
 	const [trashed] = await trashOf(library);
@@ -254,12 +247,13 @@ test('a deleted song comes back to its playlist and queue', async () => {
 	expect((await api.post(`/api/tracks/${second.id}/restore`)).status()).toBe(204);
 	await expectError(await api.post(`/api/tracks/${second.id}/restore`), 404, 'track_not_found');
 	await expectError(await admin.delete(`/api/admin/storage/trash/${second.id}`), 404, 'track_not_found');
-	expect(await playlistTitles()).toEqual(['First', 'Second', 'Third']);
+	expect(await libraryTitles()).toEqual(['First', 'Second', 'Third']);
+	expect((await getLibrary(api, library.id)).trackCount).toBe(3);
 	expect(await queueTitles()).toEqual(['First', 'Second', 'Third']);
 	expect(await trashOf(library)).toEqual([]);
 
 	expect(await discard(api, second.id)).toBe(8000);
-	expect(await playlistTitles()).toEqual(['First', 'Third']);
+	expect(await libraryTitles()).toEqual(['First', 'Third']);
 	await expectError(await api.post(`/api/tracks/${second.id}/restore`), 404, 'track_not_found');
 	expect((await activityOf(library)).slice(0, 4).map(({ kind, username }) => [kind, username])).toEqual([
 		['purge', 'admin'],
@@ -276,14 +270,14 @@ test('a deleted song comes back to its playlist and queue', async () => {
 });
 
 test('only admins see storage, and its lists are paged', async () => {
-	const { api } = await createEditor();
+	const { api, library } = await createEditor();
 	for (const url of ['/api/admin/storage', '/api/admin/storage/activity', '/api/admin/storage/trash']) {
 		await expectError(await api.get(url), 403, 'admin_required');
 	}
 	await expectError(await api.post('/api/admin/storage/trash/anything/restore'), 403, 'admin_required');
 	await expectError(await api.delete('/api/admin/storage/trash/anything'), 403, 'admin_required');
 
-	for (const title of ['One', 'Two', 'Three']) await remove(api, (await upload(api, { title, audio: nextAudio() })).id);
+	for (const title of ['One', 'Two', 'Three']) await remove(api, (await upload(api, library, { title, audio: nextAudio() })).id);
 	for (const list of ['activity', 'trash']) {
 		const idsOf = async (query: string) => {
 			const page = await bodyOf<Page<{ id: string }>>(await admin.get(`/api/admin/storage/${list}?${query}`), 200);
@@ -300,9 +294,9 @@ test('only admins see storage, and its lists are paged', async () => {
 
 test('the daily job counts unknown files, clears expired data and keeps what it did not record', async () => {
 	const { api, library } = await createEditor();
-	const kept = await upload(api, { title: 'Kept', audio: nextAudio(), cover: png('kept') });
-	const trashed = await upload(api, { title: 'Expired', audio: nextAudio(), cover: png('kept') });
-	const unfinished = await bodyOf<Song>(await post(api, { title: 'Unfinished', audio: nextAudio() }), 201);
+	const kept = await upload(api, library, { title: 'Kept', audio: nextAudio(), cover: png('kept') });
+	const trashed = await upload(api, library, { title: 'Expired', audio: nextAudio(), cover: png('kept') });
+	const unfinished = await bodyOf<Song>(await post(api, library, { title: 'Unfinished', audio: nextAudio() }), 201);
 	await remove(api, trashed.id);
 	const abandonedKey = 'audio/abandoned.mp3';
 	const interruptedKey = 'audio/interrupted.mp3';
@@ -327,7 +321,7 @@ test('the daily job counts unknown files, clears expired data and keeps what it 
 	expect((await trashOf(library)).map(({ id }) => id)).toEqual([trashed.id]);
 	expect((await api.get(`/api/tracks/${unfinished.id}`)).status()).toBe(200);
 
-	const recovered = await upload(api, { title: 'Recovered', audio: leftoverAudio });
+	const recovered = await upload(api, library, { title: 'Recovered', audio: leftoverAudio });
 	expect((await summaryOf()).usedBytes).toBe(counted.usedBytes);
 	expect(await discard(api, recovered.id)).toBe(leftoverAudio.length);
 
@@ -367,21 +361,21 @@ test('the daily job counts unknown files, clears expired data and keeps what it 
 	await api.dispose();
 });
 
-const sendSong = (api: APIRequestContext, { title, audio, sha256: declared = sha256(audio) }: Pick<Upload, 'title' | 'audio'> & { sha256?: string }) =>
+const sendSong = (api: APIRequestContext, library: Library, { title, audio, sha256: declared = sha256(audio) }: Pick<Upload, 'title' | 'audio'> & { sha256?: string }) =>
 	api.post(`/api/uploads/song?${new URLSearchParams({ title, artistNames: 'Storage Artist', album: 'Sent Album', sha256: declared, originalSha256: sha256(`original ${title}`) })}`, {
-		headers: { 'Content-Type': 'audio/wav' },
+		headers: { 'Content-Type': 'audio/wav', ...libraryHeader(library.id) },
 		data: audio
 	});
 
 test('a song sent as one stream arrives intact or not at all', async () => {
-	const { api } = await createEditor();
+	const { api, library } = await createEditor();
 	const audio = nextAudio(12_000);
 	const before = (await summaryOf()).usedBytes;
-	await expectError(await sendSong(api, { title: 'Damaged', audio, sha256: sha256('something else') }), 400, 'upload_damaged');
+	await expectError(await sendSong(api, library, { title: 'Damaged', audio, sha256: sha256('something else') }), 400, 'upload_damaged');
 	expect((await summaryOf()).usedBytes).toBe(before);
 
-	const pending = await bodyOf<Song>(await sendSong(api, { title: 'Sent', audio }), 201);
-	const song = await finalize(api, pending.id);
+	const pending = await bodyOf<Song>(await sendSong(api, library, { title: 'Sent', audio }), 201);
+	const song = await finalize(api, library, pending.id);
 	expect(song).toMatchObject({ title: 'Sent', contentType: 'audio/wav' });
 	expect(await (await api.get(`/api/tracks/${song.id}/stream`)).body()).toEqual(audio);
 	expect((await summaryOf()).usedBytes).toBe(before + audio.length);
@@ -392,7 +386,7 @@ test('a song sent as one stream arrives intact or not at all', async () => {
 test('free space changes the same way whether or not another library holds the file', async () => {
 	const [holder, stranger] = [await createEditor(), await createEditor()];
 	const shared = nextAudio(16_000);
-	await upload(holder.api, { title: 'Held', audio: shared });
+	await upload(holder.api, holder.library, { title: 'Held', audio: shared });
 	const recount = async (days: number) => {
 		for (const _ of [1, 2]) expect(await server.runDailyJob(daysAhead(days))).toBe(200);
 	};
@@ -401,10 +395,10 @@ test('free space changes the same way whether or not another library holds the f
 
 	const guess = Buffer.from(shared);
 	guess.writeInt16LE(1, 100);
-	await expectError(await sendSong(stranger.api, { title: 'Guess', audio: guess, sha256: sha256(shared) }), 400, 'upload_damaged');
+	await expectError(await sendSong(stranger.api, stranger.library, { title: 'Guess', audio: guess, sha256: sha256(shared) }), 400, 'upload_damaged');
 	expect((await summaryOf()).usedBytes).toBe(before);
 
-	const song = await finalize(stranger.api, (await bodyOf<Song>(await sendSong(stranger.api, { title: 'Also held', audio: shared }), 201)).id);
+	const song = await finalize(stranger.api, stranger.library, (await bodyOf<Song>(await sendSong(stranger.api, stranger.library, { title: 'Also held', audio: shared }), 201)).id);
 	expect((await summaryOf()).usedBytes).toBe(before + shared.length);
 	expect(await (await stranger.api.get(`/api/tracks/${song.id}/stream`)).body()).toEqual(shared);
 	await recount(41);
@@ -417,58 +411,124 @@ test('a reused song keeps the album only when none is given', async () => {
 	const originalSha256 = sha256(`album ${crypto.randomUUID()}`);
 	const source = await bodyOf<Song>(
 		await api.post('/api/tracks', {
+			headers: libraryHeader(library.id),
 			multipart: { file: { name: 'album.wav', mimeType: 'audio/wav', buffer: nextAudio() }, title: 'With album', artistNames: 'Storage Artist', album: 'First Album', originalSha256 }
 		}),
 		201
 	);
-	await finalize(api, source.id);
+	await finalize(api, library, source.id);
 	for (const [album, expected] of [[undefined, 'First Album'], [null, null], ['Other', 'Other']] as const) {
-		await switchTo(api, await createLibrary(account));
-		const reused = await bodyOf<{ album: string | null }>(await api.post('/api/uploads/reuse', { data: { originalSha256, album } }), 201);
+		const target = await createLibrary(account);
+		const reused = await bodyOf<{ album: string | null }>(await api.post('/api/uploads/reuse', { headers: libraryHeader(target.id), data: { originalSha256, album } }), 201);
 		expect(reused.album).toBe(expected);
 	}
-	await switchTo(api, library);
 	await api.dispose();
 });
 
-test('a request says which library it is for, whatever the session has open', async () => {
+test('upload routes require X-Library-Id while track reads check access to the song library', async () => {
 	const { api, account, library } = await createEditor();
 	const second = await createLibrary(account);
 	const outsider = await createEditor();
-	const headers = { 'X-Library-Id': library.id };
-	await switchTo(api, second);
+
+	await expectError(await api.get('/api/uploads/space?sizeBytes=1'), 400, 'validation_failed');
+	await expectError(
+		await api.post('/api/tracks', {
+			multipart: { file: { name: 'missing.wav', mimeType: 'audio/wav', buffer: nextAudio() }, title: 'Missing header', artistNames: 'Storage Artist' }
+		}),
+		400,
+		'validation_failed'
+	);
+
 	const song = await bodyOf<Song>(
-		await api.post('/api/tracks', { headers, multipart: { file: { name: 'a.wav', mimeType: 'audio/wav', buffer: nextAudio() }, title: 'For the first', artistNames: 'Storage Artist' } }),
+		await api.post('/api/tracks', {
+			headers: libraryHeader(library.id),
+			multipart: { file: { name: 'a.wav', mimeType: 'audio/wav', buffer: nextAudio() }, title: 'For the first', artistNames: 'Storage Artist' }
+		}),
 		201
 	);
-	await expectError(await api.get(`/api/tracks/${song.id}`), 404, 'track_not_found');
-	expect((await api.get(`/api/tracks/${song.id}`, { headers })).status()).toBe(200);
-	expect((await outsider.api.get(`/api/tracks/${song.id}`, { headers })).ok()).toBe(false);
+	await expectError(await api.post(`/api/tracks/${song.id}/finalize`, { data: { durationMs: 1000 } }), 400, 'validation_failed');
+	expect((await api.get(`/api/tracks/${song.id}`)).status()).toBe(200);
+	expect((await api.get(`/api/tracks/${song.id}`, { headers: libraryHeader(second.id) })).status()).toBe(200);
+	await expectError(await outsider.api.get(`/api/tracks/${song.id}`, { headers: libraryHeader(library.id) }), 404, 'track_not_found');
 	await Promise.all([api.dispose(), outsider.api.dispose()]);
 });
 
-test('playlist places count only the songs that can be seen', async () => {
-	const { api } = await createEditor();
-	const songs: Record<string, Song> = {};
-	for (const title of ['A', 'B', 'C', 'D']) songs[title] = await upload(api, { title, audio: nextAudio() });
-	const idOf = (title: string) => songs[title]!.id;
-	const { id } = await bodyOf<{ id: string }>(await api.post('/api/playlists', { data: { name: uniqueName('places') } }), 201);
-	const titles = async () =>
-		(await bodyOf<{ items: { track: Song }[] }>(await api.get(`/api/playlists/${id}/tracks`), 200)).items.map(({ track }) => track.title);
-	const addAll = async () =>
-		(await bodyOf<{ added: number }>(await api.post(`/api/playlists/${id}/songs`, { data: { trackIds: ['A', 'B', 'C', 'D', 'A'].map(idOf) } }), 200)).added;
-	expect(await addAll()).toBe(4);
-	expect(await addAll()).toBe(0);
-	expect(await titles()).toEqual(['A', 'B', 'C', 'D']);
+test('copying songs into a library reuses blobs, skips duplicates, and enforces permissions', async () => {
+	const owner = await createEditor();
+	const target = await createLibrary(owner.account);
+	const listener = await createAccount('copier');
+	const listenerOwn = await createLibrary(listener);
+	const hidden = await createEditor();
+	expect((await admin.post(`/api/admin/tenants/${owner.library.id}/members`, { data: { userId: listener.id, role: 'viewer' } })).status()).toBe(201);
+	const listenerApi = await signIn(listener);
 
-	await remove(api, idOf('A'));
-	const moved = await api.patch(`/api/playlists/${id}/tracks/${idOf('D')}`, { data: { position: 2 } });
-	expect(moved.ok(), await moved.text()).toBe(true);
-	expect(await titles()).toEqual(['B', 'D', 'C']);
-	expect((await api.delete(`/api/playlists/${id}/tracks/${idOf('D')}`)).ok()).toBe(true);
-	expect((await api.post(`/api/playlists/${id}/tracks`, { data: { trackId: idOf('D'), position: 2 } })).ok()).toBe(true);
-	expect(await titles()).toEqual(['B', 'D', 'C']);
-	expect((await api.post(`/api/tracks/${idOf('A')}/restore`)).status()).toBe(204);
-	expect(await titles()).toEqual(['A', 'B', 'D', 'C']);
-	await api.dispose();
+	const audioA = nextAudio(10_000);
+	const audioB = nextAudio(10_000);
+	const audioC = nextAudio(10_000);
+	const originalShaA = sha256(`copy-original-a-${crypto.randomUUID()}`);
+	const cover = png('copied-cover');
+	const songA = await upload(owner.api, owner.library, { title: 'Copy A', audio: audioA, cover, originalSha256: originalShaA });
+	const songB = await upload(owner.api, owner.library, { title: 'Copy B', audio: audioB, cover });
+	const songC = await upload(owner.api, owner.library, { title: 'Copy C', audio: audioC });
+	const pending = await bodyOf<Song>(await post(owner.api, owner.library, { title: 'Copy Pending', audio: nextAudio() }), 201);
+	const secret = await upload(hidden.api, hidden.library, { title: 'Copy Secret', audio: nextAudio() });
+
+	const usedBefore = (await summaryOf()).usedBytes;
+	expect(await addSongsToLibrary(owner.api, target.id, [songA.id, songB.id, songA.id])).toEqual({
+		libraryId: target.id,
+		libraryName: target.name,
+		added: 2,
+		alreadyPresent: 0
+	});
+	expect((await summaryOf()).usedBytes).toBe(usedBefore);
+
+	const copiedSongs = (await bodyOf<{ items: Song[] }>(await owner.api.get(`/api/tracks?libraryId=${target.id}&sort=title:asc`), 200)).items;
+	expect(copiedSongs.map((song) => [song.title, song.libraryName, song.artists.map((artist) => artist.name)])).toEqual([
+		['Copy A', target.name, ['Storage Artist']],
+		['Copy B', target.name, ['Storage Artist']]
+	]);
+	const copiedA = copiedSongs[0]!;
+	expect(await (await owner.api.get(`/api/tracks/${copiedA.id}/stream`)).body()).toEqual(audioA);
+	expect(await (await owner.api.get(copiedA.coverUrl!)).body()).toEqual(cover);
+
+	expect(await addSongsToLibrary(owner.api, target.id, [songA.id, songB.id, songC.id])).toEqual({
+		libraryId: target.id,
+		libraryName: target.name,
+		added: 1,
+		alreadyPresent: 2
+	});
+	expect((await summaryOf()).usedBytes).toBe(usedBefore);
+
+	const duplicateBytes = await upload(owner.api, owner.library, { title: 'Duplicate Bytes', audio: audioA });
+	const duplicateOriginal = await upload(owner.api, owner.library, { title: 'Duplicate Original', audio: nextAudio(10_000), originalSha256: originalShaA });
+	const usedAfterDuplicates = (await summaryOf()).usedBytes;
+	expect(usedAfterDuplicates).toBe(usedBefore + 10_000);
+	expect(await addSongsToLibrary(owner.api, target.id, [duplicateBytes.id, duplicateOriginal.id])).toEqual({
+		libraryId: target.id,
+		libraryName: target.name,
+		added: 0,
+		alreadyPresent: 2
+	});
+
+	expect(await addSongsToLibrary(listenerApi, listenerOwn.id, [songA.id])).toEqual({
+		libraryId: listenerOwn.id,
+		libraryName: listenerOwn.name,
+		added: 1,
+		alreadyPresent: 0
+	});
+	expect((await summaryOf()).usedBytes).toBe(usedAfterDuplicates);
+
+	await expectError(await listenerApi.post(`/api/libraries/${owner.library.id}/songs`, { data: { trackIds: [songA.id] } }), 403, 'insufficient_role');
+	await expectError(await listenerApi.post(`/api/libraries/${target.id}/songs`, { data: { trackIds: [songA.id] } }), 403, 'tenant_forbidden');
+
+	const freshTarget = await createLibrary(owner.account);
+	await expectError(await owner.api.post(`/api/libraries/${freshTarget.id}/songs`, { data: { trackIds: [songA.id, secret.id] } }), 404, 'track_not_found');
+	await expectError(await owner.api.post(`/api/libraries/${freshTarget.id}/songs`, { data: { trackIds: [songA.id, pending.id] } }), 404, 'track_not_found');
+	expect((await getLibrary(owner.api, freshTarget.id)).trackCount).toBe(0);
+
+	expect(await discard(owner.api, songB.id)).toBe(0);
+	const copiedB = copiedSongs[1]!;
+	expect(await (await owner.api.get(`/api/tracks/${copiedB.id}/stream`)).body()).toEqual(audioB);
+	expect(await discard(owner.api, copiedB.id)).toBe(audioB.length);
+	await Promise.all([owner.api.dispose(), listenerApi.dispose(), hidden.api.dispose()]);
 });

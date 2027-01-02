@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { canAdminister } from '../../domain/permissions';
 import { useDesktop } from '../../hooks/useDesktop';
-import { useLibraryAccess } from '../../hooks/useLibraryAccess';
+import { useSession } from '../../hooks/useSession';
 import { useTranslation } from '../../i18n/useTranslation';
 import { Tabs } from '../../ui';
 import page from '../../styles/page.module.css';
@@ -24,9 +24,9 @@ export function AdminLayout() {
 	const { pathname } = useLocation();
 	const desktop = useDesktop();
 	const [toolsPlace, setToolsPlace] = useState<ToolsPlace>(null);
-	const access = useLibraryAccess();
+	const session = useSession();
 	const section = sections.find(({ value }) => pathname.startsWith(value)) ?? sections[0];
-	if (!canAdminister(access)) return <NotFoundPage />;
+	if (!canAdminister(session)) return <NotFoundPage />;
 	return (
 		<div className={styles.admin}>
 			<h1 className={page.hidden}>{t('admin_dashboard_title')}</h1>

@@ -2,7 +2,7 @@ import { bar, dot, drawn, line, shape } from './drawn';
 
 export const HomeGlyph = drawn(shape('M10.9 3.3a1.8 1.8 0 0 1 2.2 0l7 5.5c.6.4.9 1.1.9 1.8v8.6c0 1-.8 1.8-1.8 1.8h-4.4v-5.2c0-.7-.5-1.2-1.2-1.2h-3.2c-.7 0-1.2.5-1.2 1.2V21H4.8c-1 0-1.8-.8-1.8-1.8v-8.6c0-.7.3-1.4.9-1.8z'));
 export const SongGlyph = drawn(shape('M19.3 2.7c.6-.1 1.2.3 1.2 1v11.5c0 2-1.6 3.5-3.5 3.5s-3.2-1.2-3.2-2.8c0-1.9 1.5-3.3 3.4-3.3.5 0 .9.1 1.3.2V7.3L10 9v9.2c0 2-1.6 3.5-3.5 3.5s-3.2-1.2-3.2-2.8c0-1.9 1.5-3.3 3.4-3.3.5 0 .9.1 1.3.2V6c0-.5.3-.9.8-1z'));
-export const PlaylistGlyph = drawn(
+export const LibraryGlyph = drawn(
 	bar(3, 4, 13, 2.3, 1.15),
 	bar(3, 9.3, 13, 2.3, 1.15),
 	bar(3, 14.6, 7, 2.3, 1.15),

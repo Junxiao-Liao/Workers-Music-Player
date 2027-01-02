@@ -4,12 +4,13 @@ import { ScreenHeader } from '../../components/navigation/ScreenHeader';
 import { PageSection } from '../../components/PageSection';
 import { QueryState } from '../../components/QueryState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useLibraries } from '../../hooks/useLibraries';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useSearchQuery } from '../../queries/search';
 import { PageState, phoneQuery, SearchField, useMediaQuery } from '../../ui';
 import { SearchGlyph } from '../../ui/icon/glyphs';
 import { ArtistGrid } from '../artists/ArtistGrid';
-import { PlaylistCards } from '../playlists/PlaylistCards';
+import { LibraryCards } from '../libraries/LibraryCards';
 import { SongTable } from '../songs/SongTable';
 import { SearchStart } from './SearchStart';
 import styles from './search.module.css';
@@ -24,6 +25,7 @@ export function SearchPage() {
 	const q = useDebouncedValue(input.trim(), 250);
 	const query = useSearchQuery(q);
 	const found = query.data;
+	const showLibrary = useLibraries().length > 1;
 
 	useEffect(() => {
 		if (q !== written) setParams(q ? { q } : {}, { replace: true, state });
@@ -38,16 +40,16 @@ export function SearchPage() {
 			{q ? (
 				<QueryState
 					{...query}
-					empty={!found?.tracks.length && !found?.artists.length && !found?.playlists.length}
+					empty={!found?.tracks.length && !found?.artists.length && !found?.libraries.length}
 					failure="page"
 					emptyState={<PageState mark={SearchGlyph} message={t('search_empty', { q })} />}
 					onRetry={() => void query.refetch()}
 				>
-					{({ tracks, artists, playlists }) => (
+					{({ tracks, artists, libraries }) => (
 						<div className={styles.results}>
 							{tracks.length > 0 ? (
 								<PageSection title={t('songs_title')}>
-									<SongTable songs={tracks} />
+									<SongTable songs={tracks} showLibrary={showLibrary} />
 								</PageSection>
 							) : null}
 							{artists.length > 0 ? (
@@ -55,9 +57,9 @@ export function SearchPage() {
 									<ArtistGrid artists={artists} />
 								</PageSection>
 							) : null}
-							{playlists.length > 0 ? (
-								<PageSection title={t('playlists_title')}>
-									<PlaylistCards playlists={playlists} />
+							{libraries.length > 0 ? (
+								<PageSection title={t('nav_libraries')}>
+									<LibraryCards libraries={libraries} />
 								</PageSection>
 							) : null}
 						</div>

@@ -1,32 +1,58 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db';
-import { collectInBatches } from '../db/batch';
-import { loadCoverSongs } from '../tracks/cover-songs.repository';
+import { listed } from '../db/listed';
+import { isReadableBy, type Viewer } from '../tenants/library-scope';
+import { coverIdentity, loadCoverSongs } from '../tracks/cover-songs.repository';
 import { tracks } from '../tracks/tracks.orm';
 import type { CoverSong, TrackStatus } from '../tracks/tracks.type';
-import { trackArtists } from './artists.orm';
+import { artists, trackArtists } from './artists.orm';
 
-const bestCovered = (db: Db, artistIds: string[]) => {
-	const ranked = db
+const COVERS_PER_ARTIST = 4;
+
+const firstWithEachCover = (db: Db, viewer: Viewer, nameKeys: readonly string[]) => {
+	const bestFirst = sql`order by ${tracks.coverR2Key} is null, coalesce(${tracks.album}, '') = '', ${tracks.titleKey}, ${tracks.id}`;
+	const placed = db
 		.select({
-			artistId: trackArtists.artistId,
+			nameKey: artists.nameKey,
 			trackId: trackArtists.trackId,
-			rank: sql<number>`row_number() over (partition by ${trackArtists.artistId} order by ${tracks.coverR2Key} is null, coalesce(${tracks.album}, '') = '', ${tracks.titleKey}, ${tracks.id})`.as('rank')
+			place: sql<number>`row_number() over (partition by ${artists.nameKey} ${bestFirst})`.as('place'),
+			repeat: sql<number>`row_number() over (partition by ${artists.nameKey}, ${coverIdentity} ${bestFirst})`.as('repeat')
 		})
-		.from(trackArtists)
+		.from(artists)
+		.innerJoin(trackArtists, eq(trackArtists.artistId, artists.id))
 		.innerJoin(tracks, eq(tracks.id, trackArtists.trackId))
-		.where(and(inArray(trackArtists.artistId, artistIds), eq(tracks.status, 'ready' satisfies TrackStatus), isNull(tracks.deletedAt)))
-		.as('ranked');
-	return db.select({ artistId: ranked.artistId, trackId: ranked.trackId }).from(ranked).where(eq(ranked.rank, 1)).orderBy(asc(ranked.artistId));
+		.where(
+			and(
+				sql`${artists.nameKey} in ${listed(nameKeys)}`,
+				isNull(artists.deletedAt),
+				isReadableBy(artists.tenantId, viewer),
+				eq(tracks.status, 'ready' satisfies TrackStatus),
+				isNull(tracks.deletedAt)
+			)
+		)
+		.as('placed');
+	const distinct = db
+		.select({
+			nameKey: placed.nameKey,
+			trackId: placed.trackId,
+			rank: sql<number>`row_number() over (partition by ${placed.nameKey} order by ${placed.place})`.as('rank')
+		})
+		.from(placed)
+		.where(eq(placed.repeat, 1))
+		.as('distinct_covers');
+	return db
+		.select({ nameKey: distinct.nameKey, trackId: distinct.trackId })
+		.from(distinct)
+		.where(lte(distinct.rank, COVERS_PER_ARTIST))
+		.orderBy(asc(distinct.nameKey), asc(distinct.rank));
 };
 
-export async function loadArtistCovers(db: Db, artistIds: readonly string[]): Promise<ReadonlyMap<string, CoverSong>> {
-	const chosen = await collectInBatches(artistIds, (batch) => bestCovered(db, batch));
+export async function loadArtistCovers(db: Db, viewer: Viewer, nameKeys: readonly string[]): Promise<ReadonlyMap<string, CoverSong[]>> {
+	if (nameKeys.length === 0) return new Map();
+	const chosen = await firstWithEachCover(db, viewer, nameKeys);
 	const songs = await loadCoverSongs(db, chosen.map(({ trackId }) => trackId));
-	return new Map(
-		chosen.flatMap(({ artistId, trackId }) => {
-			const song = songs.get(trackId);
-			return song ? [[artistId, song] as const] : [];
-		})
-	);
+	return chosen.reduce((covers, { nameKey, trackId }) => {
+		const song = songs.get(trackId);
+		return song ? covers.set(nameKey, [...(covers.get(nameKey) ?? []), song]) : covers;
+	}, new Map<string, CoverSong[]>());
 }

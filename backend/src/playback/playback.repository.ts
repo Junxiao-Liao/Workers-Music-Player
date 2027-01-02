@@ -1,9 +1,10 @@
 import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { collectInBatches } from '../db/batch';
-import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import type { Id, Iso8601 } from '../shared/shared.type';
 import { toIso8601 } from '../shared/time';
+import { isReadableBy, type Viewer } from '../tenants/library-scope';
+import { loadTrackDetails } from '../tracks/track-details.repository';
 import { tracks } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import { playbackHistory } from './playback.orm';
@@ -18,31 +19,27 @@ import type { RecentTracksPage } from './playback.type';
 
 export type UpsertHistoryInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	trackId: Id<'track'>;
 	lastPlayedAt: Date;
 	lastPositionMs: number;
-	playlistId: Id<'playlist'> | null;
 	now: Date;
 };
 
 export type ListRecentInput = {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
 	limit: number;
 	cursor?: string | undefined;
 };
 
 export type ListContinueListeningInput = {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
 	limit: number;
 };
 
 export type PlaybackRepository = {
 	filterVisibleTrackIds(
 		trackIds: Id<'track'>[],
-		tenantId: Id<'tenant'>
+		viewer: Viewer
 	): Promise<Set<Id<'track'>>>;
 	upsertHistory(input: UpsertHistoryInput): Promise<void>;
 	listRecent(input: ListRecentInput): Promise<RecentTracksPage>;
@@ -51,7 +48,7 @@ export type PlaybackRepository = {
 
 export function createPlaybackRepository(db: Db): PlaybackRepository {
 	return {
-		filterVisibleTrackIds: async (trackIds, tenantId) => {
+		filterVisibleTrackIds: async (trackIds, viewer) => {
 			if (trackIds.length === 0) return new Set();
 			const rows = await collectInBatches([...new Set(trackIds)], (batch) =>
 				db
@@ -60,7 +57,7 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 					.where(
 						and(
 							inArray(tracks.id, batch),
-							eq(tracks.tenantId, tenantId),
+							isReadableBy(tracks.tenantId, viewer),
 							eq(tracks.status, 'ready' satisfies TrackStatus),
 							isNull(tracks.deletedAt)
 						)
@@ -74,19 +71,16 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 				.insert(playbackHistory)
 				.values({
 					userId: input.userId,
-					tenantId: input.tenantId,
 					trackId: input.trackId,
-					lastPlaylistId: input.playlistId,
 					lastPlayedAt: input.lastPlayedAt,
 					lastPositionMs: input.lastPositionMs,
 					updatedAt: input.now
 				})
 				.onConflictDoUpdate({
-					target: [playbackHistory.userId, playbackHistory.tenantId, playbackHistory.trackId],
+					target: [playbackHistory.userId, playbackHistory.trackId],
 					set: {
 						lastPlayedAt: sql`excluded.last_played_at`,
 						lastPositionMs: sql`excluded.last_position_ms`,
-						lastPlaylistId: sql`excluded.last_playlist_id`,
 						updatedAt: sql`excluded.updated_at`
 					},
 					setWhere: sql`excluded.last_played_at >= ${playbackHistory.lastPlayedAt}`
@@ -95,8 +89,8 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 
 		listRecent: async (input) => {
 			const conditions = [
-				eq(playbackHistory.userId, input.userId),
-				eq(playbackHistory.tenantId, input.tenantId),
+				eq(playbackHistory.userId, input.viewer.id),
+				isReadableBy(tracks.tenantId, input.viewer),
 				isNull(tracks.deletedAt)
 			];
 
@@ -125,12 +119,12 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 			const hasMore = rows.length > input.limit;
 			const sliced = rows.slice(0, input.limit);
 
-			const artistMap = await loadArtistsByTrackIds(db, sliced.map((r) => r.tracks.id));
+			const detailsOf = await loadTrackDetails(db, sliced.map((r) => r.tracks));
 			const items = sliced.map((r) =>
 				toRecentTrackDto({
 					playback: r.playback_history as RecentTrackJoinedRow['playback'],
 					track: r.tracks as RecentTrackJoinedRow['track'],
-					artists: artistMap.get(r.tracks.id) ?? []
+					details: detailsOf(r.tracks)
 				})
 			);
 
@@ -151,8 +145,8 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 				.innerJoin(tracks, eq(tracks.id, playbackHistory.trackId))
 				.where(
 					and(
-						eq(playbackHistory.userId, input.userId),
-						eq(playbackHistory.tenantId, input.tenantId),
+						eq(playbackHistory.userId, input.viewer.id),
+						isReadableBy(tracks.tenantId, input.viewer),
 						isNull(tracks.deletedAt),
 						isResumable
 					)
@@ -160,12 +154,12 @@ export function createPlaybackRepository(db: Db): PlaybackRepository {
 				.orderBy(desc(playbackHistory.lastPlayedAt), desc(playbackHistory.trackId))
 				.limit(input.limit);
 
-			const artistMap = await loadArtistsByTrackIds(db, rows.map((r) => r.tracks.id));
+			const detailsOf = await loadTrackDetails(db, rows.map((r) => r.tracks));
 			const items = rows.map((r) =>
 				toRecentTrackDto({
 					playback: r.playback_history as RecentTrackJoinedRow['playback'],
 					track: r.tracks as RecentTrackJoinedRow['track'],
-					artists: artistMap.get(r.tracks.id) ?? []
+					details: detailsOf(r.tracks)
 				})
 			);
 

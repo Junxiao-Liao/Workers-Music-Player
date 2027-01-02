@@ -1,5 +1,6 @@
 import type { BackendBindings } from '../app.type';
 import type { Brand, Id, Iso8601 } from '../shared/shared.type';
+import type { Viewer } from '../tenants/library-scope';
 
 export type ObjectKey = Brand<string, 'object_key'>;
 export type Sha256Hex = Brand<string, 'sha256_hex'>;
@@ -9,10 +10,7 @@ export type ObjectKind = 'audio' | 'cover';
 
 export type StorageEnv = Pick<BackendBindings, 'R2' | 'STORAGE_LIMIT_BYTES'>;
 
-export type Editor = {
-	id: Id<'user'>;
-	isAdmin: boolean;
-};
+export type Editor = Viewer;
 
 export type FileContent = { kind: 'buffer'; bytes: ArrayBuffer } | { kind: 'stream'; stream: ReadableStream<Uint8Array>; sha256: Sha256Hex };
 

@@ -2,8 +2,6 @@ import type { AuthRepository } from './auth.repository';
 import { createAuthRepository } from './auth.repository';
 import type { Db } from '../db';
 import { apiError } from '../http/api-error';
-import type { AuditRepository } from '../audit/audit.repository';
-import { createAuditRepository } from '../audit/audit.repository';
 import type { PrefsService } from '../prefs/prefs.service';
 import { createPrefsService } from '../prefs/prefs.service';
 import { createPrefsRepository } from '../prefs/prefs.repository';
@@ -14,8 +12,6 @@ import { createUsersRepository } from '../users/users.repository';
 import type { UserDto } from '../users/users.type';
 import { DEMO_USERNAME } from '../users/demo-user';
 import type { TenantMembershipDto } from '../tenants/tenants.type';
-import { arrivalTenant, canStayIn, landingTenant } from './landing';
-import type { Id } from '../shared/shared.type';
 import { toIso8601 } from '../shared/time';
 import { hashPassword as defaultHashPassword, verifyPassword as defaultVerifyPassword } from './password';
 import type {
@@ -25,9 +21,7 @@ import type {
 	DemoSigninInput,
 	DemoSigninResult,
 	SigninInput,
-	SigninResult,
-	SwitchTenantInput,
-	SwitchTenantResult
+	SigninResult
 } from './auth.type';
 
 export type AuthService = {
@@ -35,7 +29,6 @@ export type AuthService = {
 	demoSignIn(input: DemoSigninInput): Promise<DemoSigninResult>;
 	getCurrentSession(input: CurrentSessionInput): Promise<CurrentSessionDto>;
 	signOut(input: { sessionTokenHash: string }): Promise<void>;
-	switchTenant(input: SwitchTenantInput): Promise<SwitchTenantResult>;
 	changePassword(input: ChangePasswordInput): Promise<void>;
 };
 
@@ -44,7 +37,6 @@ export type AuthServiceDependencies = {
 	usersRepository: UsersRepository;
 	tenantsRepository: TenantsRepository;
 	prefsService: PrefsService;
-	auditRepository: AuditRepository;
 	verifyPassword?: (password: string, hash: string) => Promise<boolean>;
 	hashPassword?: (password: string) => Promise<string>;
 	now?: () => Date;
@@ -60,11 +52,9 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 		tenants: TenantMembershipDto[],
 		client: DemoSigninInput
 	): Promise<SigninResult> => {
-		const activeTenantId = landingTenant(user, tenants);
 		const [session, preferences] = await Promise.all([
 			deps.authRepository.createSession({
 				userId: user.id,
-				activeTenantId,
 				now: now(),
 				ip: client.ip,
 				userAgent: client.userAgent
@@ -75,21 +65,9 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 			user: toPublicUser(user),
 			tenants,
 			preferences,
-			activeTenantId,
 			sessionToken: session.token,
 			sessionExpiresAt: toIso8601(session.expiresAt)
 		};
-	};
-
-	const settleSession = async (
-		{ session: { user, sessionTokenHash, activeTenantId }, arriving }: CurrentSessionInput,
-		tenants: TenantMembershipDto[]
-	): Promise<Id<'tenant'> | null> => {
-		const wanted = arriving ? arrivalTenant(user, tenants, activeTenantId) : activeTenantId;
-		const settled = canStayIn(user, tenants, wanted) ? wanted : landingTenant(user, tenants);
-		return settled === activeTenantId
-			? settled
-			: deps.authRepository.moveSession({ sessionTokenHash, from: activeTenantId, to: settled });
 	};
 
 	return {
@@ -105,7 +83,7 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 				throw invalidCredentials();
 			}
 
-			const tenants = await deps.tenantsRepository.listActiveMembershipsForUser(user.id);
+			const tenants = await deps.tenantsRepository.listAccessibleLibrariesForUser(user);
 			return openSession(user, tenants, input);
 		},
 		demoSignIn: async (input) => {
@@ -117,7 +95,7 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 				throw apiError(403, 'account_disabled', 'Account is disabled.');
 			}
 
-			const tenants = await deps.tenantsRepository.listActiveMembershipsForUser(demoUser.id);
+			const tenants = await deps.tenantsRepository.listAccessibleLibrariesForUser(demoUser);
 			const hasElevatedRole = tenants.some((t) => t.role !== 'viewer');
 			if (hasElevatedRole) {
 				throw apiError(403, 'insufficient_role', 'Demo account must be viewer-only.');
@@ -125,61 +103,20 @@ export function createAuthService(deps: AuthServiceDependencies): AuthService {
 
 			return openSession(demoUser, tenants, input);
 		},
-		getCurrentSession: async (input) => {
-			const { session } = input;
+		getCurrentSession: async ({ session }) => {
 			const [tenants, preferences] = await Promise.all([
-				deps.tenantsRepository.listActiveMembershipsForUser(session.user.id),
+				deps.tenantsRepository.listAccessibleLibrariesForUser(session.user),
 				deps.prefsService.getPreferences(session.user.id)
 			]);
 			return {
 				user: toPublicUser(session.user),
 				tenants,
 				preferences,
-				activeTenantId: await settleSession(input, tenants),
 				sessionExpiresAt: session.sessionExpiresAt as CurrentSessionDto['sessionExpiresAt']
 			};
 		},
 		signOut: async ({ sessionTokenHash }) => {
 			await deps.authRepository.deleteSession(sessionTokenHash);
-		},
-		switchTenant: async ({ session, tenantId }) => {
-			const tenant = await deps.tenantsRepository.findActiveTenantById(tenantId);
-			if (!tenant) {
-				throw apiError(404, 'tenant_not_found', 'Tenant not found.');
-			}
-
-			const membership = await deps.tenantsRepository.findActiveMembership({
-				userId: session.user.id,
-				tenantId
-			});
-			if (!membership && !session.user.isAdmin) {
-				throw apiError(403, 'tenant_forbidden', 'You do not have access to this tenant.');
-			}
-
-			const user = await deps.usersRepository.updateLastActiveTenant({
-				userId: session.user.id,
-				tenantId,
-				now: now()
-			});
-			await deps.authRepository.setSessionActiveTenant({
-				sessionTokenHash: session.sessionTokenHash,
-				tenantId
-			});
-			if (!membership && session.user.isAdmin) {
-				await deps.auditRepository.insertAdminEnter({
-					actorId: session.user.id,
-					tenantId,
-					now: now()
-				});
-			}
-
-			return {
-				user: toPublicUser(user),
-				tenants: await deps.tenantsRepository.listActiveMembershipsForUser(user.id),
-				preferences: await deps.prefsService.getPreferences(user.id),
-				activeTenantId: tenantId,
-				sessionExpiresAt: session.sessionExpiresAt
-			};
 		},
 		changePassword: async ({ session, currentPassword, newPassword }) => {
 			const user = await deps.usersRepository.findById(session.user.id);
@@ -212,8 +149,7 @@ export function createAuthServiceForDb(db: Db): AuthService {
 		authRepository: createAuthRepository(db),
 		usersRepository: createUsersRepository(db),
 		tenantsRepository: createTenantsRepository(db),
-		prefsService: createPrefsService(createPrefsRepository(db)),
-		auditRepository: createAuditRepository(db)
+		prefsService: createPrefsService(createPrefsRepository(db))
 	});
 }
 
@@ -237,7 +173,6 @@ function toPublicUser(user: UserDto): UserDto {
 		username: user.username,
 		isAdmin: user.isAdmin,
 		isActive: user.isActive,
-		lastActiveTenantId: user.lastActiveTenantId,
 		createdAt: user.createdAt
 	};
 }

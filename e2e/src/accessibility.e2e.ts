@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, uploadTracks } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, uploadTracks } from './helpers/api';
 import { songFile } from './helpers/song-files';
 import { chooseFiles, converted, openStrip, stripToggle, uploadRow } from './helpers/uploading';
 
@@ -24,14 +24,16 @@ async function expectAccessible(page: Page, screen: string) {
 test.beforeAll(async () => {
 	const api = await createApiSession('admin');
 	const stamp = Date.now();
-	const tracks = await uploadTracks(api, [
-		{ title: `Accessible Two ${stamp}`, artist: 'Accessible Artist', seconds: 40 },
-		{ title: `Accessible One ${stamp}`, artist: '王菲', album: '寓言', seconds: 40, lyricsLrc: '[00:00.00]first line\n[00:20.00]second line' }
-	]);
-	const playlist = await api.post(apiUrl('/api/playlists'), { data: { name: `Accessible Playlist ${stamp}` } });
-	expect(playlist.status(), await playlist.text()).toBe(201);
+	const tracks = await uploadTracks(
+		api,
+		[
+			{ title: `Accessible Two ${stamp}`, artist: 'Accessible Artist', seconds: 40 },
+			{ title: `Accessible One ${stamp}`, artist: '王菲', album: '寓言', seconds: 40, lyricsLrc: '[00:00.00]first line\n[00:20.00]second line' }
+		],
+		defaultTenantId
+	);
 	const progress = await api.post(apiUrl('/api/playback-events'), {
-		data: { events: [{ trackId: tracks[0]!.id, playlistId: null, startedAt: new Date().toISOString(), positionMs: 12_000, event: 'progress' }] }
+		data: { events: [{ trackId: tracks[0]!.id, startedAt: new Date().toISOString(), positionMs: 12_000, event: 'progress' }] }
 	});
 	expect(progress.status(), await progress.text()).toBe(204);
 	await api.dispose();
@@ -39,7 +41,7 @@ test.beforeAll(async () => {
 
 for (const colorScheme of ['dark', 'light'] as const) {
 	for (const [device, viewport] of Object.entries(viewports)) {
-		test(`Home, Songs, player and Share have no serious accessibility violations, ${colorScheme} ${device}`, async ({ page }) => {
+		test(`Home, Songs, Libraries, player and Share have no serious accessibility violations, ${colorScheme} ${device}`, async ({ page }) => {
 			await page.setViewportSize(viewport);
 			await page.emulateMedia({ colorScheme });
 			await authenticatePage(page, 'admin');
@@ -75,6 +77,12 @@ for (const colorScheme of ['dark', 'light'] as const) {
 			await expect(page.getByRole('list', { name: 'Now playing' })).toContainText('Accessible One');
 			await expectAccessible(page, 'Queue');
 
+			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Libraries' }).click();
+			await expect(page.getByRole('heading', { name: 'Libraries', level: 1 })).toBeVisible();
+			await expectAccessible(page, 'Libraries');
+			await page.getByRole('list', { name: 'Libraries' }).getByRole('link', { name: /Default/ }).click();
+			await expect(page.getByRole('heading', { name: 'Default', level: 1 })).toBeVisible();
+			await expectAccessible(page, 'Library detail');
 			await page.getByRole('button', { name: 'Share', exact: true }).click();
 			await expect(page.getByRole('dialog', { name: 'Share Default' }).getByRole('list', { name: 'Access' })).toBeVisible();
 			await expectAccessible(page, 'Share');
@@ -95,11 +103,15 @@ for (const colorScheme of ['dark', 'light'] as const) {
 				songFile({ name: 'heard.flac', frequency: 320, seconds: 1, tags: { title: `Heard ${stamp}` } }),
 				{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(4000, 7) }
 			]);
+			const chooseLibrary = page.getByRole('dialog', { name: 'Add music' });
+			await expect(chooseLibrary).toBeVisible();
+			await expectAccessible(page, 'Choose upload library');
+			await chooseLibrary.getByRole('button', { name: 'Add' }).click();
 			await openStrip(page);
 			await expect(uploadRow(page, 'broken.mp3').getByRole('alert')).toBeVisible(converted);
 			await expect(uploadRow(page, `Heard ${stamp}`)).toContainText('Sending', converted);
 			await expectAccessible(page, 'Adding songs');
-			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Playlists' }).click();
+			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Libraries' }).click();
 			await expectAccessible(page, 'Mark on Songs');
 			await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Songs' }).click();
 			await openStrip(page);

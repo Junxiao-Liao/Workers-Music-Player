@@ -8,7 +8,7 @@ export function RenameLibraryDialog({ library: { id, name }, onClose }: { librar
 	return (
 		<RenameDialog
 			title={t('admin_rename_library')}
-			label={t('playlist_field_name')}
+			label={t('field_name')}
 			current={name}
 			change={rename}
 			onSave={(next) => rename.mutate({ id, name: next }, { onSuccess: onClose })}

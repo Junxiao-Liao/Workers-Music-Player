@@ -1,8 +1,8 @@
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import type { Id } from '../shared/shared.type';
+import { isEditableBy } from '../tenants/library-scope';
 import { tracks } from '../tracks/tracks.orm';
-import { isEditableBy } from './sql-fragments';
 import type { Editor, Sha256Hex } from './storage.type';
 
 export type SongCopy = typeof tracks.$inferSelect;

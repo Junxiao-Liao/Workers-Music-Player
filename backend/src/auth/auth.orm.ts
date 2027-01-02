@@ -1,5 +1,4 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { tenants } from '../tenants/tenants.orm';
 import { users } from '../users/users.orm';
 
 export const sessions = sqliteTable(
@@ -9,7 +8,6 @@ export const sessions = sqliteTable(
 		userId: text('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
-		activeTenantId: text('active_tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
 		expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
 		lastRefreshedAt: integer('last_refreshed_at', { mode: 'timestamp' }).notNull(),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),

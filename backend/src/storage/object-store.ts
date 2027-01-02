@@ -1,13 +1,15 @@
 import { and, eq, inArray, lte, ne, not, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
+import { listed } from '../db/listed';
 import { apiError } from '../http/api-error';
 import { createId } from '../shared/id';
 import type { Id } from '../shared/shared.type';
+import { isEditableBy } from '../tenants/library-scope';
 import { tracks } from '../tracks/tracks.orm';
 import { storageClaims, storageUsage, storedObjects } from './storage.orm';
 import { requireMatch, rejectMismatch } from './content-check';
 import { coarseStepOf, daysBefore, hoursBefore, storageLimitOf } from './storage.policy';
-import { fitsWithin, isClaimed, isEditableBy, isReferenced, listed, releaseUsage, seconds } from './sql-fragments';
+import { fitsWithin, isClaimed, isReferenced, releaseUsage, seconds } from './sql-fragments';
 import type { ByteCount, Editor, FreedObject, ObjectKey, StorableFile, StorageEnv } from './storage.type';
 
 const STALE_CLAIM_HOURS = 1;

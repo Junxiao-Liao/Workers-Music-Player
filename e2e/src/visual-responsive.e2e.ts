@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
+import { apiUrl, authenticatePage, defaultTenantId, uploadTracks } from './helpers/api';
 
 const mobileViewport = { width: 390, height: 844 };
 
@@ -94,7 +94,7 @@ test('songs without covers carry a sleeve named after their album, else the song
 		{ title: `Glory Box Visual ${stamp}`, artist: `Portishead ${stamp}`, album: `“Dummy” ${stamp}`, seconds: 0.2 },
 		{ title: `彼岸花 Visual ${stamp}`, artist: `王菲 ${stamp}`, album: `寓言 ${stamp}`, seconds: 0.2 },
 		{ title: `nude Visual ${stamp}`, artist: `Radiohead ${stamp}`, album: null, seconds: 0.2 }
-	]);
+	], defaultTenantId);
 	await page.goto('/library');
 	await fillSearchAndWait(page, 'Search songs', `Visual ${stamp}`, '/api/tracks');
 	const songRow = (title: string) => page.getByRole('row').filter({ hasText: `${title} Visual ${stamp}` });
@@ -123,17 +123,7 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 	const title = `Mobile layout track with an intentionally long title ${stamp}`;
 	const artist = `Mobile layout artist with an intentionally long name ${stamp}`;
 	const album = `Mobile layout album ${stamp}`;
-	const playlistName = `Mobile layout playlist ${stamp}`;
-	const [track] = await uploadTracks(page.request, [{ title, artist, album, seconds: 20 }]);
-	const playlistResponse = await page.request.post(apiUrl('/api/playlists'), {
-		data: { name: playlistName, description: 'Mobile layout coverage' }
-	});
-	expect(playlistResponse.status(), await playlistResponse.text()).toBe(201);
-	const playlist = await playlistResponse.json();
-	const addResponse = await page.request.post(apiUrl(`/api/playlists/${playlist.id}/tracks`), {
-		data: { trackId: track!.id }
-	});
-	expect(addResponse.status(), await addResponse.text()).toBe(201);
+	const [track] = await uploadTracks(page.request, [{ title, artist, album, seconds: 20 }], defaultTenantId);
 
 	const routes: [string, string, string][] = [
 		['/', 'Home', 'mobile-home'],
@@ -141,8 +131,8 @@ test('mobile routes stay inside the viewport and playback chrome remains usable'
 		[`/library/${track!.id}`, title, 'mobile-track-detail'],
 		['/artists', 'Songs', 'mobile-artists'],
 		[`/artists/${track!.artists[0]!.id}`, artist, 'mobile-artist-detail'],
-		['/playlists', 'Playlists', 'mobile-playlists'],
-		[`/playlists/${playlist.id}`, playlistName, 'mobile-playlist-detail'],
+		['/libraries', 'Libraries', 'mobile-libraries'],
+		[`/libraries/${defaultTenantId}`, 'Default', 'mobile-library-detail'],
 		['/search', 'Search', 'mobile-search'],
 		['/queue', 'Your queue is empty', 'mobile-queue-empty'],
 		['/settings', 'Settings', 'mobile-settings'],
@@ -213,14 +203,15 @@ test('desktop routes and playback chrome remain balanced at wide viewport', asyn
 	const stamp = Date.now();
 	const title = `Desktop layout track with an intentionally long title ${stamp}`;
 	const artist = `Desktop layout artist ${stamp}`;
-	const [track] = await uploadTracks(page.request, [{ title, artist, album: `Desktop layout album ${stamp}`, seconds: 20 }]);
+	const [track] = await uploadTracks(page.request, [{ title, artist, album: `Desktop layout album ${stamp}`, seconds: 20 }], defaultTenantId);
 
 	const routes: [string, string, string][] = [
 		['/', 'Home', 'desktop-home'],
 		['/library', 'Songs', 'desktop-library'],
 		[`/library/${track!.id}`, title, 'desktop-track-detail'],
 		['/artists', 'Songs', 'desktop-artists'],
-		['/playlists', 'Playlists', 'desktop-playlists'],
+		['/libraries', 'Libraries', 'desktop-libraries'],
+		[`/libraries/${defaultTenantId}`, 'Default', 'desktop-library-detail'],
 		['/search', 'Search', 'desktop-search'],
 		['/settings', 'Settings', 'desktop-settings'],
 		['/admin', 'Admin', 'desktop-admin']

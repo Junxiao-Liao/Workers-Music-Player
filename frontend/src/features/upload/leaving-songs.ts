@@ -1,7 +1,9 @@
-import { sectionOf, sectionRoot } from '../../layout/navigation';
+import { sectionOf } from '../../layout/navigation';
 import { router } from '../../router';
 
-const isSongs = (pathname: string) => sectionOf(pathname) !== '' && sectionRoot(pathname) === '/library';
+const songSections: ReadonlySet<string> = new Set(['library', 'artists', 'libraries']);
+
+const isSongs = (pathname: string) => songSections.has(sectionOf(pathname));
 
 export function onLeavingSongs(leave: () => void) {
 	let inSongs = isSongs(router.state.location.pathname);

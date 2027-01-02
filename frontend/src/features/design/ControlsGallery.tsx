@@ -21,7 +21,7 @@ export function ButtonGallery() {
 				</Button>
 				<Button icon={AddGlyph}>{t('action_add_music')}</Button>
 				<Button variant="ghost">{t('action_cancel')}</Button>
-				<Button variant="danger">{t('playlist_edit_delete')}</Button>
+				<Button variant="danger">{t('admin_delete_tenant')}</Button>
 				<Button variant="dangerSolid">{t('action_delete')}</Button>
 			</div>
 			<div className={styles.row}>
@@ -88,7 +88,7 @@ export function FieldGallery() {
 			<GallerySection name="TextField, Select, Combobox">
 				<SearchField label={t('library_search_placeholder')} value={query} onValueChange={setQuery} />
 				<div className={styles.fields}>
-					<TextField label={t('playlist_field_name')} value={name} onValueChange={setName} />
+					<TextField label={t('field_name')} value={name} onValueChange={setName} />
 					<TextField
 						label={t('auth_password')}
 						type="password"

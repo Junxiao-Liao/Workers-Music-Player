@@ -1,15 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, secondaryTenantId, uploadTracks } from './helpers/api';
 
 test('playback transport and local-first queue reconcile with the server', async ({ page }) => {
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = Date.now();
-	const tracks = await uploadTracks(page.request, [
-		{ title: `Playback One ${stamp}`, artist: 'Playback Artist', seconds: 20 },
-		{ title: `Playback Two ${stamp}`, artist: 'Playback Artist', seconds: 20 },
-		{ title: `Playback Three ${stamp}`, artist: 'Playback Artist', seconds: 20 }
-	]);
+	const tracks = await uploadTracks(
+		page.request,
+		[
+			{ title: `Playback One ${stamp}`, artist: 'Playback Artist', seconds: 20 },
+			{ title: `Playback Two ${stamp}`, artist: 'Playback Artist', seconds: 20 },
+			{ title: `Playback Three ${stamp}`, artist: 'Playback Artist', seconds: 20 }
+		],
+		defaultTenantId
+	);
 	const added = await page.request.post(apiUrl('/api/queue/items'), {
 		data: { trackIds: tracks.map((track) => track.id) }
 	});
@@ -71,10 +75,14 @@ test('looped playback advances through a direct-stream handoff without an ended 
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = Date.now();
-	const tracks = await uploadTracks(page.request, [
-		{ title: `Wrap One ${stamp}`, artist: 'Wrap Artist', seconds: 12 },
-		{ title: `Wrap Two ${stamp}`, artist: 'Wrap Artist', seconds: 12 }
-	]);
+	const tracks = await uploadTracks(
+		page.request,
+		[
+			{ title: `Wrap One ${stamp}`, artist: 'Wrap Artist', seconds: 12 },
+			{ title: `Wrap Two ${stamp}`, artist: 'Wrap Artist', seconds: 12 }
+		],
+		defaultTenantId
+	);
 	const added = await page.request.post(apiUrl('/api/queue/items'), {
 		data: { trackIds: tracks.map((track) => track.id) }
 	});
@@ -106,12 +114,18 @@ test('synced lyrics render in the full player and support seek interactions', as
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = Date.now();
-	const [track] = await uploadTracks(page.request, [{
-		title: `Lyrics Playback ${stamp}`,
-		artist: 'Lyrics Artist',
-		seconds: 8,
-		lyricsLrc: '[00:00.00]opening line\n[00:04.00]later line'
-	}]);
+	const [track] = await uploadTracks(
+		page.request,
+		[
+			{
+				title: `Lyrics Playback ${stamp}`,
+				artist: 'Lyrics Artist',
+				seconds: 8,
+				lyricsLrc: '[00:00.00]opening line\n[00:04.00]later line'
+			}
+		],
+		defaultTenantId
+	);
 	await page.goto(`/library/${track!.id}`);
 	await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click();
 	await page.getByRole('region', { name: 'Player' }).getByRole('button', { name: 'Open player', exact: true }).click();
@@ -127,7 +141,7 @@ test('synced lyrics render in the full player and support seek interactions', as
 test('continue listening resumes the restored song where it stopped', async ({ page }) => {
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
-	const [track] = await uploadTracks(page.request, [{ title: `Resume ${Date.now()}`, artist: 'Resume Artist', seconds: 60 }]);
+	const [track] = await uploadTracks(page.request, [{ title: `Resume ${Date.now()}`, artist: 'Resume Artist', seconds: 60 }], defaultTenantId);
 	await page.goto(`/library/${track!.id}`);
 	await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click();
 	const player = page.getByRole('region', { name: 'Player' });
@@ -155,10 +169,14 @@ test('a deleted song leaves the queue everywhere it stands', async ({ page }) =>
 	await authenticatePage(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = Date.now();
-	const [kept, gone] = await uploadTracks(page.request, [
-		{ title: `Kept ${stamp}`, seconds: 30 },
-		{ title: `Gone ${stamp}`, seconds: 30 }
-	]);
+	const [kept, gone] = await uploadTracks(
+		page.request,
+		[
+			{ title: `Kept ${stamp}`, seconds: 30 },
+			{ title: `Gone ${stamp}`, seconds: 30 }
+		],
+		defaultTenantId
+	);
 	const added = await page.request.post(apiUrl('/api/queue/items'), { data: { trackIds: [gone!.id, kept!.id, gone!.id] } });
 	expect(added.status(), await added.text()).toBe(201);
 	const { items: queued } = (await (await page.request.get(apiUrl('/api/queue'))).json()) as { items: { id: string }[] };
@@ -179,4 +197,43 @@ test('a deleted song leaves the queue everywhere it stands', async ({ page }) =>
 	await expect(queue.getByRole('listitem')).toHaveCount(3);
 	await expect(queue.getByRole('listitem').first()).toContainText(kept!.title);
 	await expect(queue.getByRole('listitem').filter({ hasText: gone!.title })).toHaveCount(2);
+});
+
+test('the queue spans songs from different libraries as one per-user list', async ({ page }) => {
+	const admin = await createApiSession('admin');
+	const stamp = Date.now();
+	const [secondarySong] = await uploadTracks(admin, [{ title: `Cross Secondary ${stamp}`, artist: 'Cross Artist', seconds: 20 }], secondaryTenantId);
+	await admin.dispose();
+	await authenticatePage(page, 'member');
+	await page.request.delete(apiUrl('/api/queue'));
+	const [defaultSong] = await uploadTracks(page.request, [{ title: `Cross Default ${stamp}`, artist: 'Cross Artist', seconds: 20 }], defaultTenantId);
+	const added = await page.request.post(apiUrl('/api/queue/items'), {
+		data: { trackIds: [defaultSong!.id, secondarySong!.id] }
+	});
+	expect(added.status(), await added.text()).toBe(201);
+	const queued = (await (await page.request.get(apiUrl('/api/queue'))).json()) as {
+		items: { id: string; track: { id: string; tenantId: string; libraryName: string } }[];
+	};
+	expect(queued.items.map((item) => 'tenantId' in item)).toEqual([false, false]);
+	expect(queued.items.map(({ track }) => ({ id: track.id, tenantId: track.tenantId, libraryName: track.libraryName }))).toEqual([
+		{ id: defaultSong!.id, tenantId: defaultTenantId, libraryName: 'Default' },
+		{ id: secondarySong!.id, tenantId: secondaryTenantId, libraryName: 'Secondary' }
+	]);
+	await page.request.patch(apiUrl(`/api/queue/items/${queued.items[0]!.id}`), { data: { isCurrent: true } });
+
+	await page.goto(`/libraries/${defaultTenantId}`);
+	const playerBar = page.getByRole('region', { name: 'Player' });
+	await expect(playerBar.getByText(defaultSong!.title)).toBeVisible();
+	await playerBar.getByRole('button', { name: 'Queue', exact: true }).click();
+	const drawer = page.getByRole('complementary', { name: 'Queue' });
+	await expect(drawer.getByRole('listitem')).toHaveCount(2);
+	await expect(drawer.getByText(secondarySong!.title)).toBeVisible();
+
+	await page.goto(`/libraries/${secondaryTenantId}`);
+	await expect(playerBar.getByText(defaultSong!.title)).toBeVisible();
+	await playerBar.getByRole('button', { name: 'Queue', exact: true }).click();
+	await expect(drawer.getByRole('listitem')).toHaveCount(2);
+	await playerBar.getByRole('button', { name: 'Next', exact: true }).click();
+	await expect(playerBar.getByText(secondarySong!.title)).toBeVisible();
+	await expect(page.locator('audio')).toHaveAttribute('data-track-id', secondarySong!.id);
 });

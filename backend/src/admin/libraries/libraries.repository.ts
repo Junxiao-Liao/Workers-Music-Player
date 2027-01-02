@@ -1,21 +1,20 @@
 import { and, asc, eq, inArray, isNull, notExists } from 'drizzle-orm';
-import { sessions } from '../../auth/auth.orm';
 import type { Db } from '../../db';
 import { collectInBatches } from '../../db/batch';
+import { contains } from '../../db/contains';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../../shared/cursor';
 import type { Id } from '../../shared/shared.type';
 import { toTenantDto } from '../../tenants/tenants.dto';
 import { memberships, tenants } from '../../tenants/tenants.orm';
 import type { TenantDto } from '../../tenants/tenants.type';
 import { tracks } from '../../tracks/tracks.orm';
-import { contains, countRows, countsById } from '../admin.query';
+import { countRows, countsById } from '../admin.query';
 import type { AdminListResponse } from '../admin.type';
 import type { LibraryDto, LibraryListQuery } from './libraries.type';
 
 export type LibrariesRepository = {
 	list(query: LibraryListQuery): Promise<AdminListResponse<LibraryDto>>;
 	findById(tenantId: Id<'tenant'>): Promise<TenantDto | null>;
-	leaveSessions(tenantId: Id<'tenant'>): Promise<void>;
 };
 
 export function createLibrariesRepository(db: Db): LibrariesRepository {
@@ -71,9 +70,6 @@ export function createLibrariesRepository(db: Db): LibrariesRepository {
 				.where(and(eq(tenants.id, tenantId), isNull(tenants.deletedAt)))
 				.limit(1);
 			return row ? toTenantDto(row) : null;
-		},
-		leaveSessions: async (tenantId) => {
-			await db.update(sessions).set({ activeTenantId: null }).where(eq(sessions.activeTenantId, tenantId));
 		}
 	};
 }

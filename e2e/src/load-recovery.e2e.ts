@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { authenticatePage } from './helpers/api';
+import { authenticatePage, defaultTenantId } from './helpers/api';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -29,11 +29,11 @@ for (const [part, asset] of [
 
 test('a page script lost after opening the app still leads to the chosen page', async ({ page }) => {
 	await authenticatePage(page, 'member');
-	const documents = await dropDuringFirstLoad(page, /\/assets\/PlaylistsPage-[^/]+\.js$/);
+	const documents = await dropDuringFirstLoad(page, /\/assets\/LibrariesPage-[^/]+\.js$/);
 	await page.goto('/library');
-	await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Playlists' }).click();
-	await expect(page.getByRole('heading', { name: 'Playlists', level: 1 })).toBeVisible();
-	await expect(page).toHaveURL(/\/playlists$/);
+	await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Libraries' }).click();
+	await expect(page.getByRole('heading', { name: 'Libraries', level: 1 })).toBeVisible();
+	await expect(page).toHaveURL(/\/libraries$/);
 	expect(documents).toHaveLength(2);
 });
 
@@ -41,7 +41,7 @@ test('a dialog script that drops leaves the page and its audio in place', async 
 	await authenticatePage(page, 'admin');
 	const connection = { down: true };
 	await page.route(/\/assets\/ShareDialog-[^/]+\.js$/, (route) => (connection.down ? route.abort('failed') : route.continue()));
-	await page.goto('/library');
+	await page.goto(`/libraries/${defaultTenantId}`);
 	await page.locator('audio').evaluate((element) => element.setAttribute('data-kept', 'true'));
 	await page.getByRole('button', { name: 'Share', exact: true }).click();
 	await expect(page.getByText('Something went wrong').first()).toBeVisible();

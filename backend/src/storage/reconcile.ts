@@ -1,8 +1,9 @@
 import { and, eq, gt, isNull, lte, not, sql } from 'drizzle-orm';
 import type { Db } from '../db';
+import { listed } from '../db/listed';
 import { storageUsage, storedObjects } from './storage.orm';
 import { hoursBefore } from './storage.policy';
-import { isReferenced, listed, recountUsage, seconds } from './sql-fragments';
+import { isReferenced, recountUsage, seconds } from './sql-fragments';
 
 const SETTLED_HOURS = 1;
 const COVER_PREFIX = 'covers/';

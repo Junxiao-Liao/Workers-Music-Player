@@ -11,8 +11,8 @@ async function expectError(response: APIResponse, status: number, code: string) 
 }
 
 const readSession = async (api: APIRequestContext) => bodyOf<Session>(await api.get(apiUrl('/api/auth/session')), 200);
-const switchTo = async (api: APIRequestContext, library: Library) =>
-	bodyOf<Session>(await api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: library.id } }), 200);
+const byLibraryOrder = (left: Library, right: Library) =>
+	left.name < right.name ? -1 : left.name > right.name ? 1 : left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
 
 const membersUrl = (library: Pick<Library, 'id'>, userId?: string) =>
 	apiUrl(`/api/libraries/${library.id}/members${userId ? `/${userId}` : ''}`);
@@ -82,14 +82,12 @@ test('only owners and admins reach the people of a library', async () => {
 	await anonymous.dispose();
 
 	const { api: platformAdmin } = await signIn({ username: 'admin' });
-	await switchTo(platformAdmin, library);
 	expect(await rolesOf(library, platformAdmin)).toEqual({
 		[owner.username]: 'owner',
 		[editor.username]: 'member',
 		[listener.username]: 'viewer'
 	});
 	expect((await peopleOf(library).change(platformAdmin, listener.id, 'member')).status()).toBe(200);
-	await switchTo(platformAdmin, { id: 'tnt_00000000-0000-7000-8000-000000000001', name: 'Default' });
 	await platformAdmin.dispose();
 });
 
@@ -133,7 +131,9 @@ test('a library always keeps an owner', async () => {
 		422,
 		'cannot_remove_last_owner'
 	);
-	expect((await readSession(firstApi)).activeTenantId).toBe(library.id);
+	const session = await readSession(firstApi);
+	expect(session).not.toHaveProperty('activeTenantId');
+	expect(session.tenants).toEqual([expect.objectContaining({ tenantId: library.id, tenantName: library.name, role: 'owner' })]);
 
 	expect((await peopleOf(library).add(firstApi, second.username, 'owner')).status()).toBe(201);
 	const { api: secondApi } = await signIn(second);
@@ -159,13 +159,13 @@ test('owning one library grants nothing in another', async () => {
 	]);
 	const { api } = await signIn(owner);
 
-	await switchTo(api, own);
 	expect(await rolesOf(own, api)).toEqual({ [owner.username]: 'owner' });
 	await expectError(await peopleOf(own).change(api, listener.id, 'owner'), 404, 'user_not_found');
 	await expectError(await peopleOf(own).remove(api, neighbour.id), 404, 'user_not_found');
 
 	expect(await rolesOf(own, api)).toEqual({ [owner.username]: 'owner' });
 	const elsewhere = await createLibrary(admin, neighbour);
+	await expectError(await api.get(apiUrl(`/api/libraries/${elsewhere.id}`)), 404, 'tenant_not_found');
 	await expectError(await peopleOf(elsewhere).list(api), 403, 'tenant_forbidden');
 	await expectError(await peopleOf(elsewhere).add(api, owner.username, 'owner'), 403, 'tenant_forbidden');
 	await expectError(await peopleOf(other).list(api), 403, 'insufficient_role');
@@ -181,58 +181,63 @@ test('owning one library grants nothing in another', async () => {
 	await neighbourApi.dispose();
 });
 
-test('removing someone revokes access and moves their open session elsewhere', async () => {
+test('removing someone revokes access immediately without an active library', async () => {
 	const owner = await createAccount(admin, 'owner');
 	const guest = await createAccount(admin, 'guest');
 	const shared = await createLibrary(admin, owner, [{ userId: guest.id, role: 'member' }]);
 	const { api: ownerApi } = await signIn(owner);
 	const { api: guestApi } = await signIn(guest);
-	const track = await uploadTrack(ownerApi, { title: uniqueName('shared') });
+	const track = await uploadTrack(ownerApi, { title: uniqueName('shared') }, shared.id);
 	expect((await guestApi.get(apiUrl(`/api/tracks/${track.id}`))).status()).toBe(200);
 
 	expect((await peopleOf(shared).remove(ownerApi, guest.id)).status()).toBe(204);
-	await expectError(await guestApi.get(apiUrl(`/api/tracks/${track.id}`)), 403, 'no_active_tenant');
-	expect((await guestApi.get(apiUrl(`/api/tracks/${track.id}/stream`))).status()).toBe(401);
-	expect(await readSession(guestApi)).toMatchObject({ activeTenantId: null, tenants: [] });
-	await expectError(
-		await guestApi.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: shared.id } }),
-		403,
-		'tenant_forbidden'
-	);
+	await expectError(await guestApi.get(apiUrl(`/api/tracks/${track.id}`)), 404, 'track_not_found');
+	await expectError(await guestApi.get(apiUrl(`/api/tracks/${track.id}/stream`)), 404, 'track_not_found');
+	await expectError(await guestApi.get(apiUrl(`/api/libraries/${shared.id}`)), 404, 'tenant_not_found');
+	const emptySession = await readSession(guestApi);
+	expect(emptySession).not.toHaveProperty('activeTenantId');
+	expect(emptySession.tenants).toEqual([]);
+	expect([404, 405]).toContain((await guestApi.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: shared.id } })).status());
 
 	const refuge = await createLibrary(admin, owner, [{ userId: guest.id, role: 'viewer' }]);
-	expect((await readSession(guestApi)).activeTenantId).toBe(refuge.id);
+	expect((await readSession(guestApi)).tenants).toEqual([expect.objectContaining({ tenantId: refuge.id, role: 'viewer' })]);
 	await expectError(await guestApi.get(apiUrl(`/api/tracks/${track.id}`)), 404, 'track_not_found');
 	await ownerApi.dispose();
 	await guestApi.dispose();
 });
 
-test('signing in lands in the last used library, else the first', async () => {
+test('sessions list every accessible library sorted by name without an active library', async () => {
 	const owner = await createAccount(admin, 'owner');
 	const first = await createLibrary(admin, owner);
 	const guest = await createAccount(admin, 'guest', { tenantId: first.id, role: 'viewer' });
 	const loner = await createAccount(admin, 'loner');
 
 	const initial = await signIn(guest);
-	expect(initial.session).toMatchObject({ activeTenantId: first.id, tenants: [{ role: 'viewer' }] });
+	expect(initial.session).not.toHaveProperty('activeTenantId');
+	expect(initial.session.user).not.toHaveProperty('lastActiveTenantId');
+	expect(initial.session.tenants).toEqual([expect.objectContaining({ tenantId: first.id, tenantName: first.name, role: 'viewer' })]);
 
 	const second = await createLibrary(admin, owner, [{ userId: guest.id, role: 'member' }]);
-	await switchTo(initial.api, second);
 	const returning = await signIn(guest);
-	expect(returning.session.activeTenantId).toBe(second.id);
+	expect(returning.session.tenants.map((tenant) => tenant.tenantId)).toEqual([first, second].sort(byLibraryOrder).map((library) => library.id));
 
 	const { api: ownerApi } = await signIn(owner);
-	await switchTo(ownerApi, second);
 	expect((await peopleOf(second).remove(ownerApi, guest.id)).status()).toBe(204);
-	expect((await readSession(returning.api)).activeTenantId).toBe(first.id);
+	expect((await readSession(returning.api)).tenants.map((tenant) => tenant.tenantId)).toEqual([first.id]);
 	const demoted = await signIn(guest);
-	expect(demoted.session.activeTenantId).toBe(first.id);
+	expect(demoted.session.tenants.map((tenant) => tenant.tenantId)).toEqual([first.id]);
 
 	const alone = await signIn(loner);
-	expect(alone.session).toMatchObject({ activeTenantId: null, tenants: [] });
+	expect(alone.session).not.toHaveProperty('activeTenantId');
+	expect(alone.session.tenants).toEqual([]);
 
 	const demo = await bodyOf<Session>(await admin.post(apiUrl('/api/auth/demo-signin')), 200);
-	expect(demo.activeTenantId).toBe('tnt_00000000-0000-7000-8000-000000000001');
+	expect(demo).not.toHaveProperty('activeTenantId');
+	expect(demo.tenants).toEqual([expect.objectContaining({ tenantId: 'tnt_00000000-0000-7000-8000-000000000001', role: 'viewer' })]);
+
+	const adminSession = await readSession(admin);
+	expect(adminSession.tenants).toContainEqual(expect.objectContaining({ tenantId: first.id, tenantName: first.name, role: null }));
+	expect(adminSession.tenants).toContainEqual(expect.objectContaining({ tenantId: second.id, tenantName: second.name, role: null }));
 	await Promise.all([initial.api, returning.api, demoted.api, alone.api, ownerApi].map((api) => api.dispose()));
 });
 

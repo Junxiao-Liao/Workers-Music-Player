@@ -42,9 +42,9 @@ export function OverlayGallery() {
 					trigger={<Button iconEnd={ChevronDownGlyph}>{library}</Button>}
 					groups={[libraryNames.map((label) => ({ label, current: label === library, onSelect: () => setLibrary(label) }))]}
 				/>
-				<Button onClick={() => setDialogOpen(true)}>{t('playlists_create')}</Button>
+				<Button onClick={() => setDialogOpen(true)}>{t('admin_create_tenant')}</Button>
 				<Button variant="danger" onClick={() => setConfirmOpen(true)}>
-					{t('playlist_edit_delete')}
+					{t('admin_delete_tenant')}
 				</Button>
 				<Button onClick={() => undoable(t('queue_added'), () => undefined)}>{t('queue_add_to_end')}</Button>
 				<Button onClick={() => showToast(t('edit_track_error_generic'), { tone: 'error' })}>{t('edit_track_save')}</Button>
@@ -52,23 +52,23 @@ export function OverlayGallery() {
 			<Dialog
 				open={dialogOpen}
 				onOpenChange={setDialogOpen}
-				title={t('playlist_create_title')}
+				title={t('admin_create_tenant')}
 				onSubmit={close}
 				footer={
 					<>
 						<Button onClick={close}>{t('action_cancel')}</Button>
 						<Button type="submit" variant="primary" disabled={!name.trim()}>
-							{t('playlist_create_save')}
+							{t('admin_create')}
 						</Button>
 					</>
 				}
 			>
-				<TextField label={t('playlist_field_name')} value={name} onValueChange={setName} />
+				<TextField label={t('field_name')} value={name} onValueChange={setName} />
 			</Dialog>
 			<ConfirmDialog
 				open={confirmOpen}
 				onOpenChange={setConfirmOpen}
-				title={t('playlist_edit_delete_confirm')}
+				title={t('admin_delete_confirm', { name: library })}
 				confirmLabel={t('action_delete')}
 				onConfirm={() => setConfirmOpen(false)}
 			/>
@@ -117,7 +117,7 @@ export function StateGallery() {
 			label: 'ErrorLine',
 			content: (
 				<div className={styles.panel}>
-					<ErrorLine message={t('playlists_error')} onRetry={() => undefined} />
+					<ErrorLine message={t('state_error')} onRetry={() => undefined} />
 				</div>
 			)
 		},

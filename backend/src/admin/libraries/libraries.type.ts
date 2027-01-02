@@ -1,5 +1,5 @@
 import type { Id } from '../../shared/shared.type';
-import type { TenantDto, TenantMembershipDto, TenantRole } from '../../tenants/tenants.type';
+import type { LibraryMembershipDto, TenantDto, TenantRole } from '../../tenants/tenants.type';
 import type { UserDto } from '../../users/users.type';
 import type { AdminListQuery } from '../admin.type';
 
@@ -8,7 +8,7 @@ export type LibraryDto = TenantDto & {
 	trackCount: number;
 };
 
-export type LibraryPersonDto = TenantMembershipDto & {
+export type LibraryPersonDto = LibraryMembershipDto & {
 	user: UserDto;
 };
 

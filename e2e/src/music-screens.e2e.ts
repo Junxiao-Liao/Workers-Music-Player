@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, uploadTracks } from './helpers/api';
+import { createApiSession, uploadTracks } from './helpers/api';
+import { createAccount, createLibrary, signIn } from './helpers/libraries';
 import { lyricsFile, songFile } from './helpers/song-files';
 import { addMusicButton, chooseFiles, converted, openStrip, stripToggle, uploadRow, uploadStrip } from './helpers/uploading';
 
@@ -28,10 +29,15 @@ for (const { name, ...look } of looks) {
 	test.describe(name, () => {
 		test.use({ ...look, isMobile: look.hasTouch });
 
-		test('adding, editing and arranging songs fit the screen', async ({ page }) => {
-			await authenticatePage(page);
+		test('adding, editing and sharing out songs fit the screen', async ({ page }) => {
+			const admin = await createApiSession('admin');
+			const owner = await createAccount(admin, 'screens');
+			const [first, second] = [await createLibrary(admin, owner), await createLibrary(admin, owner)];
+			await admin.dispose();
+			const { api, token } = await signIn(owner);
+			await page.context().addCookies([{ name: 'session', value: token, url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173' }]);
 			const stamp = `${name} ${Date.now()}`;
-			await page.goto('/library');
+			await page.goto(`/libraries/${first.id}`);
 			await expect(addMusicButton(page)).toBeVisible();
 			await chooseFiles(page, [
 				songFile({ name: 'first.flac', frequency: 300, tags: { title: `Night Drive ${stamp}`, artist: 'Mai Kuraki', album: 'Evening Roads' } }),
@@ -60,24 +66,35 @@ for (const { name, ...look } of looks) {
 			await expect(page.getByText('City lights are fading')).toBeVisible();
 			await settle(page, `${name}-song`);
 
-			const songs = await uploadTracks(page.request, [
+			await uploadTracks(api, [
 				{ title: `Arrange One ${stamp}`, artist: 'Mai Kuraki', album: 'Evening Roads', seconds: 1 },
 				{ title: `Arrange Two ${stamp}`, artist: '王菲', album: '寓言', seconds: 1 },
 				{ title: `Arrange Three ${stamp}`, artist: 'Portishead', album: null, seconds: 1 }
-			]);
-			const created = await page.request.post(apiUrl('/api/playlists'), { data: { name: `Late evening ${stamp}`, description: 'Songs for driving' } });
-			const { id } = (await created.json()) as { id: string };
-			await page.goto(`/playlists/${id}`);
-			await expect(page.getByRole('heading', { name: `Late evening ${stamp}` })).toBeVisible();
-			await settle(page, `${name}-playlist-empty`);
-			for (const { id: trackId } of songs) await page.request.post(apiUrl(`/api/playlists/${id}/tracks`), { data: { trackId } });
-			await page.reload();
+			], first.id);
+			await page.goto('/libraries');
+			await expect(page.getByRole('main').getByRole('link', { name: first.name })).toBeVisible();
+			await settle(page, `${name}-libraries`);
+			await page.goto(`/libraries/${second.id}`);
+			await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'No songs yet' })).toBeVisible();
+			await settle(page, `${name}-library-empty`);
+			await page.goto(`/libraries/${first.id}`);
+			const arranged = page.getByRole('row').filter({ hasText: 'Arrange Three' });
+			await expect(arranged).toBeVisible();
+			await settle(page, `${name}-library`);
+			await arranged.getByRole('button', { name: 'More actions' }).click();
+			await page.getByRole('menuitem', { name: 'Add to library' }).click();
+			await expect(page.getByRole('dialog', { name: 'Add to library' }).getByRole('button', { name: second.name })).toBeVisible();
+			await settle(page, `${name}-add-to-library`);
+			await page.keyboard.press('Escape');
+
+			await page.goto('/library');
 			await expect(page.getByRole('row').filter({ hasText: 'Arrange Three' })).toBeVisible();
-			await settle(page, `${name}-playlist`);
-			await page.getByRole('button', { name: 'Add songs' }).click();
-			await page.getByRole('dialog').getByLabel('Search songs').fill(stamp);
-			await page.getByRole('dialog').getByRole('checkbox', { name: `Night Drive ${stamp}` }).click();
-			await settle(page, `${name}-add-songs`);
+			await settle(page, `${name}-songs`);
+			await chooseFiles(page, [songFile({ name: 'later.flac', frequency: 450 })]);
+			await expect(page.getByRole('dialog', { name: 'Add music' }).getByRole('combobox', { name: 'Library' })).toBeVisible();
+			await settle(page, `${name}-choose-library`);
+			await api.dispose();
 		});
 	});
 }

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import type { Db } from '../db';
 import { formValidator, jsonValidator, queryValidator } from '../http/validation';
-import { limitBody, requireSession, requireTenant, requireTenantEditor } from '../middleware/middleware.guard';
+import { limitBody, requireLibraryEditor, requireSession } from '../middleware/middleware.guard';
 import { apiError } from '../http/api-error';
 import {
 	coverFormSchema,
@@ -15,11 +15,11 @@ import {
 import { coverResponse } from '../http/cover-response';
 import { createTracksServiceForDb, type TracksService } from './tracks.service';
 import { createStreamTicketPayload, signStreamTicket } from './stream-auth';
+import { requireTrackEditor, requireTrackReader } from './track-access.guard';
 import { resolveStreamTenant } from './stream-access';
 import type { StorageEnv } from '../storage/storage.type';
 import { createTrashService } from '../storage/trash.service';
 import type { Id } from '../shared/shared.type';
-import { canEditLibrary } from '../tenants/permissions';
 
 const MAX_FORM_BYTES = 30_000_000;
 
@@ -31,23 +31,22 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 	const serviceFactory = deps.createTracksService ?? createTracksServiceForDb;
 
 	return new Hono<Env>()
-		.get('/tracks', requireSession(), requireTenant(), queryValidator(trackQuerySchema), async (c) => {
+		.get('/tracks', requireSession(), queryValidator(trackQuerySchema), async (c) => {
 			const query = c.req.valid('query');
 			const service = serviceFactory(c.var.db, c.env);
 
 			return c.json(
 				await service.listTracks({
-					tenantId: c.var.session.activeTenantId!,
-					isEditor: canEditLibrary(c.var.session),
+					viewer: c.var.session.user,
 					query
 				})
 			);
 		})
-		.get('/tracks/:id', requireSession(), requireTenant(), async (c) => {
+		.get('/tracks/:id', requireSession(), requireTrackReader(), async (c) => {
 			const service = serviceFactory(c.var.db, c.env);
 			const track = await service.getTrack(
 				c.req.param('id') as Id<'track'>,
-				c.var.session.activeTenantId!
+				c.var.library.id
 			);
 
 			if (!track) {
@@ -56,9 +55,9 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 
 			return c.json(track);
 		})
-		.get('/tracks/:id/stream-ticket', requireSession(), requireTenant(), async (c) => {
+		.get('/tracks/:id/stream-ticket', requireSession(), requireTrackReader(), async (c) => {
 			const trackId = c.req.param('id') as Id<'track'>;
-			const tenantId = c.var.session.activeTenantId!;
+			const tenantId = c.var.library.id;
 			const service = serviceFactory(c.var.db, c.env);
 			const track = await service.getTrack(trackId, tenantId);
 			if (!track) {
@@ -83,8 +82,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.post(
 			'/tracks',
 			requireSession('adding'),
-			requireTenant(),
-			requireTenantEditor(),
+			requireLibraryEditor(),
 			limitBody(MAX_FORM_BYTES),
 			formValidator(uploadTrackFormSchema),
 			async (c) => {
@@ -92,7 +90,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 				const service = serviceFactory(c.var.db, c.env);
 				const { file, cover, originalSha256, ...metadata } = form;
 				const track = await service.createTrack({
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					uploader: c.var.session.user,
 					audio: { kind: 'file', file },
 					coverFile: cover,
@@ -106,14 +104,13 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.post(
 			'/tracks/:id/finalize',
 			requireSession('adding'),
-			requireTenant(),
-			requireTenantEditor(),
+			requireLibraryEditor(),
 			jsonValidator(finalizeTrackInputSchema),
 			async (c) => {
 				const service = serviceFactory(c.var.db, c.env);
 				const track = await service.finalizeTrack({
 					trackId: c.req.param('id') as Id<'track'>,
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					input: c.req.valid('json')
 				});
 
@@ -123,14 +120,13 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.patch(
 			'/tracks/:id',
 			requireSession(),
-			requireTenant(),
-			requireTenantEditor(),
+			requireTrackEditor(),
 			jsonValidator(updateTrackInputSchema),
 			async (c) => {
 				const service = serviceFactory(c.var.db, c.env);
 				const track = await service.updateTrack({
 					trackId: c.req.param('id') as Id<'track'>,
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					input: c.req.valid('json')
 				});
 
@@ -140,14 +136,13 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.put(
 			'/tracks/:id/lyrics',
 			requireSession(),
-			requireTenant(),
-			requireTenantEditor(),
+			requireTrackEditor(),
 			jsonValidator(lyricsInputSchema),
 			async (c) => {
 				const service = serviceFactory(c.var.db, c.env);
 				const track = await service.setLyrics({
 					trackId: c.req.param('id') as Id<'track'>,
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					input: c.req.valid('json')
 				});
 
@@ -157,13 +152,12 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.delete(
 			'/tracks/:id/lyrics',
 			requireSession(),
-			requireTenant(),
-			requireTenantEditor(),
+			requireTrackEditor(),
 			async (c) => {
 				const service = serviceFactory(c.var.db, c.env);
 				await service.clearLyrics(
 					c.req.param('id') as Id<'track'>,
-					c.var.session.activeTenantId!
+					c.var.library.id
 				);
 
 				return c.body(null, 204);
@@ -172,13 +166,12 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.delete(
 			'/tracks/:id',
 			requireSession(),
-			requireTenant(),
-			requireTenantEditor(),
+			requireTrackEditor(),
 			async (c) => {
 				const service = serviceFactory(c.var.db, c.env);
 				await service.softDeleteTrack({
 					trackId: c.req.param('id') as Id<'track'>,
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					actorId: c.var.session.user.id
 				});
 
@@ -188,12 +181,11 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.post(
 			'/tracks/:id/restore',
 			requireSession(),
-			requireTenant(),
-			requireTenantEditor(),
+			requireTrackEditor(),
 			async (c) => {
 				await createTrashService(c.var.db, c.env).restore({
 					trackId: c.req.param('id') as Id<'track'>,
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					actorId: c.var.session.user.id
 				});
 
@@ -203,8 +195,7 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 		.put(
 			'/tracks/:id/cover',
 			requireSession('adding'),
-			requireTenant(),
-			requireTenantEditor(),
+			requireTrackEditor(),
 			limitBody(MAX_FORM_BYTES),
 			formValidator(coverFormSchema),
 			async (c) => {
@@ -212,29 +203,29 @@ export function createTracksRoute(deps: TracksRouteDeps = {}) {
 				return c.json(
 					await service.setCover({
 						trackId: c.req.param('id') as Id<'track'>,
-						tenantId: c.var.session.activeTenantId!,
+						tenantId: c.var.library.id,
 						editor: c.var.session.user,
 						coverFile: c.req.valid('form').cover
 					})
 				);
 			}
 		)
-		.delete('/tracks/:id/cover', requireSession('adding'), requireTenant(), requireTenantEditor(), async (c) => {
+		.delete('/tracks/:id/cover', requireSession('adding'), requireTrackEditor(), async (c) => {
 			const service = serviceFactory(c.var.db, c.env);
 			return c.json(
 				await service.setCover({
 					trackId: c.req.param('id') as Id<'track'>,
-					tenantId: c.var.session.activeTenantId!,
+					tenantId: c.var.library.id,
 					editor: c.var.session.user,
 					coverFile: null
 				})
 			);
 		})
-		.get('/tracks/:id/cover', requireSession('covers'), requireTenant(), async (c) => {
+		.get('/tracks/:id/cover', requireSession('covers'), requireTrackReader(), async (c) => {
 			const service = serviceFactory(c.var.db, c.env);
 			const object = await service.getCover({
 				trackId: c.req.param('id') as Id<'track'>,
-				tenantId: c.var.session.activeTenantId!
+				tenantId: c.var.library.id
 			});
 
 			return coverResponse(object);

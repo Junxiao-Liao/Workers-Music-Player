@@ -4,6 +4,8 @@ import { createObjectStore, type ObjectStore } from '../storage/object-store';
 import type { ActivityEntry, ByteCount, Editor, ObjectKey, Sha256Hex, StorableFile, StorageEnv } from '../storage/storage.type';
 import type { Id } from '../shared/shared.type';
 import { createId } from '../shared/id';
+import { createLibraryCatalog, libraryNotFound, type LibraryCatalog } from '../libraries/library-catalog.repository';
+import type { Viewer } from '../tenants/library-scope';
 import { ApiError, apiError } from '../http/api-error';
 import { decodeTrackCursor, encodeTrackCursor } from './track-cursor';
 import type { CreateTrackInput, FinalizeTrackInput, LyricsInput, TrackQuery, UpdateTrackInput } from './tracks.dto';
@@ -101,8 +103,7 @@ export type UploadedAudio = { kind: 'file'; file: UploadFile } | ({ kind: 'strea
 type StorableAudio = StorableFile & { hash: string };
 
 export type ListServiceInput = {
-	tenantId: Id<'tenant'>;
-	isEditor: boolean;
+	viewer: Viewer;
 	query: TrackQuery;
 };
 
@@ -154,6 +155,7 @@ export type StreamInput = {
 
 export type TracksServiceDependencies = {
 	tracksRepository: TracksRepository;
+	libraryCatalog: Pick<LibraryCatalog, 'find'>;
 	store: ObjectStore;
 	activity: ActivityRepository;
 	r2: R2Bucket;
@@ -239,12 +241,12 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 
 	return {
 		listTracks: async (input) => {
-			if (input.query.includePending && !input.isEditor) {
-				throw apiError(403, 'insufficient_role', 'Editor role required to view pending uploads.');
-			}
+			const libraryId = input.query.libraryId as Id<'tenant'> | undefined;
+			if (libraryId && !(await deps.libraryCatalog.find({ viewer: input.viewer, libraryId }))) throw libraryNotFound();
 
 			const page = await deps.tracksRepository.listTracks({
-				tenantId: input.tenantId,
+				viewer: input.viewer,
+				libraryId,
 				q: input.query.q || undefined,
 				includePending: input.query.includePending,
 				sort: input.query.sort,
@@ -450,6 +452,7 @@ export function createTracksService(deps: TracksServiceDependencies): TracksServ
 export function createTracksServiceForDb(db: Db, env: StorageEnv): TracksService {
 	return createTracksService({
 		tracksRepository: createTracksRepository(db),
+		libraryCatalog: createLibraryCatalog(db),
 		store: createObjectStore({ db, env }),
 		activity: createActivityRepository(db),
 		r2: env.R2

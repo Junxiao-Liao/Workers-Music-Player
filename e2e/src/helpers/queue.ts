@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { addSessionCookies, apiUrl, uploadTracks, type Track } from './api';
+import { addSessionCookies, apiUrl, defaultTenantId, uploadTracks, type Track } from './api';
 
 const storageKey = 'workers-music-player-player';
 
@@ -11,11 +11,11 @@ export const control = (page: Page, name: string) => playerBarOf(page).getByRole
 
 export const titlesOf = (songs: readonly Track[]) => songs.map(({ title }) => title);
 
-export async function uploadSongs(page: Page, names: readonly string[], seconds = 30): Promise<Track[]> {
+export async function uploadSongs(page: Page, names: readonly string[], seconds = 30, libraryId = defaultTenantId): Promise<Track[]> {
 	await addSessionCookies(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = crypto.randomUUID().slice(0, 8);
-	return uploadTracks(page.request, names.map((name) => ({ title: `${name} ${stamp}`, artist: 'Queue Artist', seconds })));
+	return uploadTracks(page.request, names.map((name) => ({ title: `${name} ${stamp}`, artist: 'Queue Artist', seconds })), libraryId);
 }
 
 export async function queueOnServer(page: Page, songs: readonly Track[]) {

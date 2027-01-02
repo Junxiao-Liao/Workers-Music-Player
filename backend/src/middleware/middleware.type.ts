@@ -1,4 +1,5 @@
 import type { Id } from '../shared/shared.type';
+import type { Viewer } from '../tenants/library-scope';
 import type { TenantRole } from '../tenants/tenants.type';
 import type { UserId } from '../users/users.type';
 import type { UserDto } from '../users/users.type';
@@ -6,8 +7,6 @@ import type { UserDto } from '../users/users.type';
 export type SessionContext = {
 	user: UserDto;
 	sessionTokenHash: string;
-	activeTenantId: Id<'tenant'> | null;
-	role: TenantRole | null;
 	sessionExpiresAt: string;
 };
 
@@ -22,14 +21,14 @@ export type SessionValidationResult = SessionContext & {
 	refreshedSessionExpiresAt: string | null;
 };
 
-export type TenantAccessInput = {
-	session: SessionContext;
-	now: Date;
+export type LibraryContext = {
+	id: Id<'tenant'>;
+	role: TenantRole | null;
 };
 
-export type TenantAccessResult = {
-	activeTenantId: Id<'tenant'>;
-	role: TenantRole | null;
+export type LibraryAccessInput = {
+	user: Viewer;
+	libraryId: Id<'tenant'>;
 };
 
 export type AuthRateLimitInput = {
@@ -57,7 +56,7 @@ export type ApiRateLimitResult = {
 
 export type MiddlewareService = {
 	validateSession(input: SessionValidationInput): Promise<SessionValidationResult | null>;
-	resolveTenantAccess(input: TenantAccessInput): Promise<TenantAccessResult | null>;
+	resolveLibraryAccess(input: LibraryAccessInput): Promise<LibraryContext | null>;
 	checkAuthRateLimit(input: AuthRateLimitInput): Promise<AuthRateLimitResult>;
 	checkApiRateLimit(input: ApiRateLimitInput): Promise<ApiRateLimitResult>;
 };

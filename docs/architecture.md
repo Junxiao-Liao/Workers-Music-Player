@@ -1,7 +1,7 @@
 # Architecture
 
 ```text
-Browser ── site, API ──> Worker ──> D1  accounts, libraries, songs, playlists
+Browser ── site, API ──> Worker ──> D1  accounts, libraries, songs
    │                        └─────> R2  audio and covers
    └─ converts songs before upload
 ```
@@ -20,7 +20,7 @@ A free Worker is too small to convert audio, so the browser does it. The Worker 
 | `frontend/src/audio-conversion` | Song conversion, in a web worker |
 | `e2e/src` | End-to-end tests |
 
-In the code, a library is a `tenant`, a song is a `track`, and Can edit is the `member` role.
+In the code, a library is a `tenant`, a song is a `track`, and Can edit is the `member` role. Songs, Home, Search, artists, and the queue span all libraries a person can access; admins see every library.
 
 The frontend's API client takes its types straight from the backend's routes, so a mismatch fails the type check.
 

@@ -20,16 +20,16 @@ test('the installed app opens and browses offline', async ({ page, context }) =>
 	await authenticatePage(page, 'admin');
 	const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
 	await installApp(page);
-	await navigation.getByRole('link', { name: 'Playlists' }).click();
-	await expect(page.getByRole('heading', { name: 'Playlists', level: 1 })).toBeVisible();
+	await navigation.getByRole('link', { name: 'Libraries' }).click();
+	await expect(page.getByRole('heading', { name: 'Libraries', level: 1 })).toBeVisible();
 
 	await context.setOffline(true);
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 	await navigation.getByRole('link', { name: 'Songs' }).click();
 	await expect(page.getByRole('heading', { name: 'Songs' })).toBeVisible();
-	await navigation.getByRole('link', { name: 'Playlists' }).click();
-	await expect(page.getByRole('heading', { name: 'Playlists', level: 1 })).toBeVisible();
+	await navigation.getByRole('link', { name: 'Libraries' }).click();
+	await expect(page.getByRole('heading', { name: 'Libraries', level: 1 })).toBeVisible();
 	await page.goto('/settings');
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });

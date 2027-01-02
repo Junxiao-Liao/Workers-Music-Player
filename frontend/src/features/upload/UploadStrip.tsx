@@ -1,5 +1,6 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { useLibraries } from '../../hooks/useLibraries';
 import { useTranslation } from '../../i18n/useTranslation';
 import type { Translate } from '../../i18n/translation';
 import { Icon, IconButton } from '../../ui';
@@ -8,7 +9,8 @@ import { withVars } from '../../ui/lib/css-vars';
 import { summaryOf, type BatchSummary } from './batch-summary';
 import { FailedActions, FinishedActions } from './StripActions';
 import { labelOf } from './upload-label';
-import { uploadsHere, useUploadStore } from './upload-store';
+import { showStrip } from './upload-news';
+import { uploadsIn, useUploadStore, type UploadScope } from './upload-store';
 import type { Upload } from './upload.type';
 import { clearFinished, removeUpload } from './uploads';
 import { UploadArtwork } from './UploadArtwork';
@@ -24,22 +26,29 @@ const headlineOf = ({ phase, total, position, failed, added }: BatchSummary, t: 
 const announcementOf = (summary: BatchSummary, t: Translate): string =>
 	summary.phase === 'adding' ? t('upload_remaining', { count: summary.total }) : headlineOf(summary, t);
 
-function StripDetail({ summary }: { summary: BatchSummary }) {
-	const { t } = useTranslation();
-	const { phase, failed, added, present, total, lead } = summary;
-	if (phase === 'adding' && failed > 0) return <span className={styles.trouble}>{t('upload_not_added', { count: failed })}</span>;
+function detailOf({ phase, failed, added, present, total, lead }: BatchSummary, t: Translate): string | null {
+	if (phase === 'adding' && failed > 0) return t('upload_not_added', { count: failed });
 	if (phase === 'failed' && failed === 1 && lead.stage.kind === 'failed') return t(lead.stage.messageKey);
 	if (phase === 'failed' && added > 0) return t('upload_added', { count: added });
 	if (phase === 'done' && added > 0 && present > 0) return t('upload_already_present', { count: present });
 	return phase === 'done' && total > 1 ? null : labelOf(lead).title;
 }
 
-function Strip({ uploads, summary }: { uploads: readonly Upload[]; summary: BatchSummary }) {
+function useTargetName(uploads: readonly Upload[], scope: UploadScope): string | null {
+	const libraries = useLibraries();
+	const [target, ...others] = new Set(uploads.map(({ libraryId }) => libraryId));
+	if (scope !== undefined || libraries.length < 2 || others.length > 0) return null;
+	return libraries.find(({ tenantId }) => tenantId === target)?.tenantName ?? null;
+}
+
+function Strip({ uploads, summary, scope }: { uploads: readonly Upload[]; summary: BatchSummary; scope: UploadScope }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const listId = useId();
 	const toggle = useRef<HTMLButtonElement>(null);
 	const { phase, fraction, sendingOnly, failed } = summary;
+	const detail = detailOf(summary, t);
+	const targetName = useTargetName(uploads, scope);
 	const remove = useCallback((id: string) => {
 		toggle.current?.focus({ preventScroll: true });
 		removeUpload(id);
@@ -52,14 +61,15 @@ function Strip({ uploads, summary }: { uploads: readonly Upload[]; summary: Batc
 					<span className={styles.words}>
 						<span className={styles.headline}>{headlineOf(summary, t)}</span>
 						<span className={styles.detail}>
-							<StripDetail summary={summary} />
+							{detail ? <span className={phase === 'adding' && failed > 0 ? styles.trouble : undefined}>{detail}</span> : null}
+							{targetName ? <span className={styles.target}>{targetName}</span> : null}
 						</span>
 					</span>
 					<Icon glyph={ChevronDownGlyph} size={18} className={styles.chevron} />
 				</button>
 				{phase === 'done' ? <FinishedActions uploads={uploads} /> : null}
-				{phase === 'failed' || (open && failed > 1) ? <FailedActions summary={summary} /> : null}
-				{phase === 'done' ? <IconButton label={t('ui_dismiss')} icon={CloseGlyph} onClick={clearFinished} /> : null}
+				{phase === 'failed' || (open && failed > 1) ? <FailedActions summary={summary} scope={scope} /> : null}
+				{phase === 'done' ? <IconButton label={t('ui_dismiss')} icon={CloseGlyph} onClick={() => clearFinished(scope)} /> : null}
 			</div>
 			{phase === 'adding' ? (
 				<div
@@ -78,10 +88,11 @@ function Strip({ uploads, summary }: { uploads: readonly Upload[]; summary: Batc
 	);
 }
 
-export function UploadStrip() {
+export function UploadStrip({ libraryId }: { libraryId?: string }) {
 	const { t } = useTranslation();
-	const uploads = useUploadStore(useShallow(uploadsHere));
+	const uploads = useUploadStore(useShallow(uploadsIn(libraryId)));
 	const summary = summaryOf(uploads);
+	useEffect(() => showStrip(libraryId), [libraryId]);
 	return (
 		<>
 			<p role="status" className={styles.announcement}>
@@ -89,7 +100,7 @@ export function UploadStrip() {
 			</p>
 			{summary ? (
 				<div className={styles.place}>
-					<Strip uploads={uploads} summary={summary} />
+					<Strip uploads={uploads} summary={summary} scope={libraryId} />
 				</div>
 			) : null}
 		</>

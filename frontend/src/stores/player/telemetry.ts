@@ -6,7 +6,6 @@ export type PlaybackEventPayload = {
 	startedAt: string;
 	positionMs: number;
 	event: 'play' | 'progress' | 'ended';
-	playlistId: null;
 };
 
 export type TelemetryController = ReturnType<typeof createTelemetryController>;
@@ -19,8 +18,7 @@ export function createTelemetryController() {
 			trackId: track.id,
 			startedAt: new Date().toISOString(),
 			positionMs: Math.max(0, Math.floor(positionMs)),
-			event,
-			playlistId: null
+			event
 		});
 	}
 

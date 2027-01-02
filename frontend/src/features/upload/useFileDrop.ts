@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import type { ChosenFiles } from './chosen-files';
 import { droppedFiles } from './dropped-files';
-import type { ChosenFiles } from './useAddMusic';
 
 const carriesFiles = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes('Files') ?? false;
 

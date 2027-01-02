@@ -3,7 +3,9 @@ import { getCookie } from 'hono/cookie';
 import type { BackendEnv } from '../app.type';
 import { SESSION_COOKIE } from '../auth/session';
 import { setSessionCookie } from '../auth/session.cookie';
+import { apiError } from '../http/api-error';
 import type { Id } from '../shared/shared.type';
+import { findTrackLibrary } from './track-access.guard';
 import { verifyStreamTicket } from './stream-auth';
 
 export async function resolveStreamTenant(
@@ -31,14 +33,12 @@ export async function resolveStreamTenant(
 		ip: null,
 		userAgent: c.req.header('User-Agent') ?? null
 	});
-	if (!session?.activeTenantId) return null;
-	const { refreshedSessionExpiresAt, ...sessionContext } = session;
+	if (!session) return null;
+	const { refreshedSessionExpiresAt, user } = session;
 	if (refreshedSessionExpiresAt) {
 		setSessionCookie(c, token, refreshedSessionExpiresAt);
 	}
-	const tenantAccess = await c.var.middlewareService.resolveTenantAccess({
-		session: sessionContext,
-		now: new Date()
-	});
-	return tenantAccess?.activeTenantId ?? null;
+	const library = await findTrackLibrary(c, user, trackId);
+	if (!library) throw apiError(404, 'track_not_found', 'Track not found.');
+	return library.id;
 }

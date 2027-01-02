@@ -20,7 +20,7 @@ type SwipeGesture = {
 function fallbackPath(pathname: string) {
 	if (/^\/library\/[^/]+$/.test(pathname)) return '/library';
 	if (/^\/artists\/[^/]+$/.test(pathname)) return '/artists';
-	if (/^\/playlists\/[^/]+$/.test(pathname)) return '/playlists';
+	if (/^\/libraries\/[^/]+$/.test(pathname)) return '/libraries';
 	if (pathname === '/settings/change-password') return '/settings';
 	if (pathname === '/settings' || pathname.startsWith('/admin')) return '/';
 	return null;

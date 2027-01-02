@@ -4,6 +4,7 @@ import { batchValues, collectInBatches } from '../db/batch';
 import { createId } from '../shared/id';
 import { sortKeyOf } from '../shared/sort-key';
 import type { Id } from '../shared/shared.type';
+import { refreshArtistKeys } from './artist-keys.repository';
 import { artists, trackArtists } from './artists.orm';
 import type { ArtistDto } from './artists.type';
 import { artistNameKey, dedupeArtistNames } from './artists.util';
@@ -50,7 +51,8 @@ export async function replaceTrackArtists(
 	const links = artistIds.map((artistId, position) => ({ trackId, artistId, position, createdAt: now }));
 	await db.batch([
 		db.delete(trackArtists).where(eq(trackArtists.trackId, trackId)),
-		...batchValues(links, TRACK_ARTIST_ROWS_PER_INSERT).map((rows) => db.insert(trackArtists).values(rows))
+		...batchValues(links, TRACK_ARTIST_ROWS_PER_INSERT).map((rows) => db.insert(trackArtists).values(rows)),
+		refreshArtistKeys(db, [trackId])
 	]);
 }
 

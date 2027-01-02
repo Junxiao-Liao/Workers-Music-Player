@@ -1,0 +1,38 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-6);
+}
+
+.bar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-3);
+	min-height: 44px;
+}
+
+.tools {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+}
+
+.songs {
+	--ui-sticky-top: var(--shell-top, 0px);
+}
+
+.songs:has([data-letter-index]) {
+	padding-right: var(--ui-space-3);
+}
+
+@media (max-width: 639px) {
+	.tools:has([data-search-open]) {
+		position: absolute;
+		inset: 0;
+		background: var(--ui-page);
+	}
+}

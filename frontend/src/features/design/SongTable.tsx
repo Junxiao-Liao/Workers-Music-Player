@@ -16,7 +16,7 @@ import {
 	type SortDirection
 } from '../../ui';
 import { useTranslation } from '../../i18n/useTranslation';
-import { AddToPlaylistGlyph, AddToQueueGlyph, DeleteGlyph, EditGlyph, MoreGlyph, PlayNextGlyph } from '../../ui/icon/glyphs';
+import { AddToLibraryGlyph, AddToQueueGlyph, DeleteGlyph, EditGlyph, MoreGlyph, PlayNextGlyph } from '../../ui/icon/glyphs';
 import type { SampleSong } from './sample-songs';
 
 const columns = {
@@ -40,7 +40,7 @@ export function SongTable({ songs }: { songs: readonly SampleSong[] }) {
 		[
 			{ label: t('queue_add_play_next'), icon: PlayNextGlyph, onSelect: () => undefined },
 			{ label: t('queue_add_to_end'), icon: AddToQueueGlyph, onSelect: () => undefined },
-			{ label: t('track_action_add_to_playlist'), icon: AddToPlaylistGlyph, onSelect: () => undefined }
+			{ label: t('library_add_songs'), icon: AddToLibraryGlyph, onSelect: () => undefined }
 		],
 		[
 			{ label: t('track_edit'), icon: EditGlyph, onSelect: () => undefined },

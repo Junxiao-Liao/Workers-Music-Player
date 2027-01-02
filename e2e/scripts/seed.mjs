@@ -23,10 +23,10 @@ const tenants = [
 	['tnt_00000000-0000-7000-8000-000000000002', 'Secondary']
 ];
 const users = [
-	['usr_00000000-0000-7000-8000-000000000001', 'admin', 1, tenants[0][0]],
-	['usr_00000000-0000-7000-8000-000000000002', 'member', 0, tenants[0][0]],
-	['usr_00000000-0000-7000-8000-000000000003', 'viewer', 0, tenants[0][0]],
-	['usr_00000000-0000-7000-8000-000000000004', 'demo', 0, tenants[0][0]]
+	['usr_00000000-0000-7000-8000-000000000001', 'admin', 1],
+	['usr_00000000-0000-7000-8000-000000000002', 'member', 0],
+	['usr_00000000-0000-7000-8000-000000000003', 'viewer', 0],
+	['usr_00000000-0000-7000-8000-000000000004', 'demo', 0]
 ];
 const memberships = [
 	['mem_00000000-0000-7000-8000-000000000001', users[0][0], tenants[0][0], 'owner'],
@@ -41,8 +41,8 @@ const lines = [];
 for (const [id, name] of tenants) {
 	lines.push(`INSERT INTO tenants (id, name, created_at, updated_at) VALUES ('${id}', '${name}', ${now}, ${now});`);
 }
-for (const [id, username, isAdmin, tenantId] of users) {
-	lines.push(`INSERT INTO users (id, username, password_hash, is_admin, is_active, last_active_tenant_id, created_at, updated_at) VALUES ('${id}', '${username}', '${hash}', ${isAdmin}, 1, '${tenantId}', ${now}, ${now});`);
+for (const [id, username, isAdmin] of users) {
+	lines.push(`INSERT INTO users (id, username, password_hash, is_admin, is_active, created_at, updated_at) VALUES ('${id}', '${username}', '${hash}', ${isAdmin}, 1, ${now}, ${now});`);
 	lines.push(`INSERT INTO user_preferences (user_id, updated_at) VALUES ('${id}', ${now});`);
 }
 for (const [id, userId, tenantId, role] of memberships) {
@@ -56,6 +56,6 @@ const sessionTokens = [
 ];
 for (const [token, userId] of sessionTokens) {
 	const tokenHash = createHash('sha256').update(token).digest('hex');
-	lines.push(`INSERT INTO sessions (token_hash, user_id, active_tenant_id, expires_at, last_refreshed_at, created_at) VALUES ('${tokenHash}', '${userId}', '${tenants[0][0]}', ${now + 2592000}, ${now}, ${now});`);
+	lines.push(`INSERT INTO sessions (token_hash, user_id, expires_at, last_refreshed_at, created_at) VALUES ('${tokenHash}', '${userId}', ${now + 2592000}, ${now}, ${now});`);
 }
 console.log(lines.join('\n'));

@@ -1,8 +1,9 @@
 import { asc, desc, sql, type SQL } from 'drizzle-orm';
 import type { Id } from '../shared/shared.type';
+import { tenants } from '../tenants/tenants.orm';
 import { toUnixTimestampSeconds } from '../shared/time';
 import type { TrackSort } from './tracks.dto';
-import { albumSortKey, durationSortKey, tracks } from './tracks.orm';
+import { albumSortKey, durationSortKey, tracks, type TrackRow } from './tracks.orm';
 
 export type TrackSortKey = string | number;
 
@@ -13,7 +14,7 @@ export type TrackPosition = {
 
 type SortField = TrackSort extends `${infer Field}:${string}` ? Field : never;
 type SortDirection = 'asc' | 'desc';
-type SortableTrack = Pick<typeof tracks.$inferSelect, 'id' | 'createdAt' | 'titleKey' | 'album' | 'durationMs'>;
+type SortableTrack = Pick<TrackRow, 'id' | 'createdAt' | 'titleKey' | 'artistKey' | 'album' | 'durationMs'> & { libraryName: string };
 
 type SortDefinition = {
 	expression: SQL;
@@ -33,6 +34,16 @@ const sortDefinitions: Record<SortField, SortDefinition> = {
 	title: {
 		expression: sql`${tracks.titleKey}`,
 		keyOf: (track) => track.titleKey,
+		accepts: isText
+	},
+	artist: {
+		expression: sql`${tracks.artistKey}`,
+		keyOf: (track) => track.artistKey,
+		accepts: isText
+	},
+	library: {
+		expression: sql`(select ${tenants.name} from ${tenants} where ${tenants.id} = ${tracks.tenantId})`,
+		keyOf: (track) => track.libraryName,
 		accepts: isText
 	},
 	album: {

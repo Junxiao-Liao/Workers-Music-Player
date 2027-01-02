@@ -1,13 +1,12 @@
 import { Hono } from 'hono';
 import type { BackendEnv as Env } from '../app.type';
 import type { Db } from '../db';
-import { jsonValidator, queryValidator } from '../http/validation';
+import { jsonValidator } from '../http/validation';
 import { requireSession } from '../middleware/middleware.guard';
 import { getClientIp } from '../middleware/request-context';
-import { changePasswordInputSchema, sessionQuerySchema, signinInputSchema, switchTenantInputSchema } from './auth.dto';
+import { changePasswordInputSchema, signinInputSchema } from './auth.dto';
 import { createAuthServiceForDb, type AuthService } from './auth.service';
 import { clearSessionCookie, setSessionCookie } from './session.cookie';
-import type { Id } from '../shared/shared.type';
 
 export type AuthRouteDeps = {
 	createAuthService?: (db: Db) => AuthService;
@@ -39,25 +38,15 @@ export function createAuthRoute(deps: AuthRouteDeps = {}) {
 			const { sessionToken: _omit, ...response } = result;
 			return c.json(response);
 		})
-		.get('/auth/session', requireSession(), queryValidator(sessionQuerySchema), async (c) => {
+		.get('/auth/session', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
-			return c.json(await service.getCurrentSession({ session: c.var.session, arriving: c.req.valid('query').arriving === 'true' }));
+			return c.json(await service.getCurrentSession({ session: c.var.session }));
 		})
 		.post('/auth/signout', requireSession(), async (c) => {
 			const service = serviceFactory(c.var.db);
 			await service.signOut({ sessionTokenHash: c.var.session.sessionTokenHash });
 			clearSessionCookie(c);
 			return c.body(null, 204);
-		})
-		.post('/auth/switch-tenant', requireSession(), jsonValidator(switchTenantInputSchema), async (c) => {
-			const body = c.req.valid('json');
-			const service = serviceFactory(c.var.db);
-			return c.json(
-				await service.switchTenant({
-					session: c.var.session,
-					tenantId: body.tenantId as Id<'tenant'>
-				})
-			);
 		})
 		.post('/auth/change-password', requireSession(), jsonValidator(changePasswordInputSchema), async (c) => {
 			const body = c.req.valid('json');

@@ -54,7 +54,7 @@ export function CreateLibraryDialog({ onClose }: { onClose: () => void }) {
 		>
 			{create.isError && !nameTaken ? <ErrorLine message={t(errorKeyOf(create.error))} /> : null}
 			<TextField
-				label={t('playlist_field_name')}
+				label={t('field_name')}
 				value={name}
 				onValueChange={(value) => {
 					setName(value);

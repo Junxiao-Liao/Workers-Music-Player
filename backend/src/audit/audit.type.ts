@@ -1,1 +1,1 @@
-export type AuditTargetType = 'user' | 'tenant' | 'membership' | 'track' | 'playlist';
+export type AuditTargetType = 'user' | 'tenant' | 'membership' | 'track';

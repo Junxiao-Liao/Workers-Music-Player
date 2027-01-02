@@ -43,12 +43,12 @@ export const router: ReturnType<typeof createBrowserRouter> = createBrowserRoute
 											{ path: 'artists', lazy: page(() => import('./features/artists/ArtistsPage'), 'ArtistsPage') }
 										]
 									},
-									{ path: 'playlists', lazy: page(() => import('./features/playlists/PlaylistsPage'), 'PlaylistsPage') },
+									{ path: 'libraries', lazy: page(() => import('./features/libraries/LibrariesPage'), 'LibrariesPage') },
 									{ path: 'search', lazy: page(() => import('./features/search/SearchPage'), 'SearchPage') },
 									{ path: 'queue', lazy: page(() => import('./features/queue/QueuePage'), 'QueuePage') },
 									{ path: 'artists/:artistId', lazy: page(() => import('./features/artists/ArtistDetailPage'), 'ArtistDetailPage') },
 									{ path: 'library/:trackId', lazy: page(() => import('./features/tracks/TrackDetailPage'), 'TrackDetailPage') },
-									{ path: 'playlists/:playlistId', lazy: page(() => import('./features/playlists/PlaylistDetailPage'), 'PlaylistDetailPage') },
+									{ path: 'libraries/:libraryId', lazy: page(() => import('./features/libraries/LibraryDetailPage'), 'LibraryDetailPage') },
 									{ path: 'upload', element: <Navigate to="/library" replace /> },
 									{ path: 'settings', lazy: page(() => import('./features/settings/SettingsPage'), 'SettingsPage') },
 									{ path: 'settings/change-password', lazy: page(() => import('./features/auth/ChangePasswordPage'), 'ChangePasswordPage') },
@@ -62,7 +62,7 @@ export const router: ReturnType<typeof createBrowserRouter> = createBrowserRoute
 											{ path: 'storage', lazy: page(() => import('./features/admin/storage/StoragePage'), 'StoragePage') }
 										]
 									},
-									{ path: 'tenants', element: <Navigate to="/" replace /> },
+									{ path: 'tenants', element: <Navigate to="/libraries" replace /> },
 									{ path: '*', element: <NotFoundPage /> }
 								]
 							}

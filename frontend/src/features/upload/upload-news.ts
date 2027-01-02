@@ -5,20 +5,23 @@ import { refreshSongViews } from '../../queries/trackMutations';
 import { usePlayerStore } from '../../stores/player/player-store';
 import { showToast } from '../../ui';
 import { throttled } from './throttled';
-import { uploadsHere, useUploadStore } from './upload-store';
+import { isWithin, useUploadStore, type UploadScope } from './upload-store';
 import { addedSongs, isFailed, isLanded, isUnderway, type Upload } from './upload.type';
 
 const refresh = throttled(refreshSongViews, 5_000);
 
-let stripShown = false;
+let shownStrip: { scope: UploadScope } | null = null;
 let releaseScreen: (() => void) | null = null;
 
-export function showStrip(): () => void {
-	stripShown = true;
+export function showStrip(scope: UploadScope): () => void {
+	const strip = { scope };
+	shownStrip = strip;
 	return () => {
-		stripShown = false;
+		if (shownStrip === strip) shownStrip = null;
 	};
 }
+
+const isUnseen = (upload: Upload): boolean => !shownStrip || !isWithin(shownStrip.scope)(upload);
 
 const keepScreenAwake = (adding: boolean) => {
 	if (adding) {
@@ -44,14 +47,11 @@ const announceEnd = (uploads: readonly Upload[]) => {
 const landedCount = (uploads: readonly Upload[]) => uploads.filter(isLanded).length;
 
 export const followUploadNews = () =>
-	void useUploadStore.subscribe((state, previous) => {
-		const [uploads, earlier] = [uploadsHere(state), uploadsHere(previous)];
+	void useUploadStore.subscribe(({ uploads }, { uploads: earlier }) => {
 		const adding = uploads.some(isUnderway);
 		keepScreenAwake(adding);
-		if (state.libraryId !== previous.libraryId) return;
-		const ended = !adding && earlier.some(isUnderway);
-		if (ended) {
+		if (!adding && earlier.some(isUnderway)) {
 			refresh.now();
-			if (!stripShown) announceEnd(uploads);
+			announceEnd(uploads.filter(isUnseen));
 		} else if (landedCount(uploads) > landedCount(earlier)) refresh.soon();
 	});

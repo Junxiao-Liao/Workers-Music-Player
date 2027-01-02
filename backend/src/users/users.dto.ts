@@ -20,7 +20,6 @@ export const userDtoSchema = z.object({
 	username: usernameSchema,
 	isAdmin: z.boolean(),
 	isActive: z.boolean(),
-	lastActiveTenantId: z.string().nullable(),
 	createdAt: z.string()
 });
 
@@ -30,7 +29,6 @@ export function toUserDto(user: typeof users.$inferSelect): UserDto {
 		username: usernameSchema.parse(user.username),
 		isAdmin: user.isAdmin,
 		isActive: user.isActive,
-		lastActiveTenantId: user.lastActiveTenantId as UserDto['lastActiveTenantId'],
 		createdAt: fromUnixTimestampSeconds(user.createdAt)
 	};
 }

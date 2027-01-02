@@ -20,7 +20,7 @@ export type QueryStateProps<T> = {
 export function QueryState<T>({ isPending, isError, error, data, loading, missing, empty = false, emptyState, failure = 'section', onRetry, children }: QueryStateProps<T>) {
 	const { t } = useTranslation();
 	if (isPending) return loading ?? <SkeletonRows />;
-	if (missing && isMissing({ error, data })) return missing;
+	if (missing && isMissing({ error })) return missing;
 	if (isError && data === undefined) {
 		const Failure = failure === 'page' ? PageError : ErrorLine;
 		return <Failure message={t('state_error')} {...(onRetry && { onRetry })} />;

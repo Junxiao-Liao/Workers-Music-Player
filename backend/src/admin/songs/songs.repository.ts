@@ -1,17 +1,17 @@
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { artists, trackArtists } from '../../artists/artists.orm';
-import { loadArtistsByTrackIds } from '../../artists/track-artists.repository';
 import { auditLogs } from '../../audit/audit.orm';
 import type { Db } from '../../db';
 import { runInBatches } from '../../db/batch';
+import { contains } from '../../db/contains';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../../shared/cursor';
 import { createId } from '../../shared/id';
 import type { Id } from '../../shared/shared.type';
 import { tenants } from '../../tenants/tenants.orm';
 import { coverUrlForTrack, toTrackDto } from '../../tracks/tracks.dto';
+import { loadTrackDetails } from '../../tracks/track-details.repository';
 import { tracks } from '../../tracks/tracks.orm';
 import type { SongDto, SongListQuery } from './songs.type';
-import { contains } from '../admin.query';
 import type { AdminListResponse } from '../admin.type';
 
 const AUDIT_ROWS_PER_INSERT = 12;
@@ -72,11 +72,11 @@ export function createSongsRepository(db: Db): SongsRepository {
 				.offset(offset);
 
 			const page = rows.slice(0, query.limit);
-			const artistMap = await loadArtistsByTrackIds(db, page.map((row) => row.track.id));
+			const detailsOf = await loadTrackDetails(db, page.map(({ track }) => track));
 
 			return {
 				items: page.map(({ track, tenantName, tenantDeletedAt }) => ({
-					...toTrackDto(track, coverUrlForTrack(track), artistMap.get(track.id) ?? []),
+					...toTrackDto(track, coverUrlForTrack(track), detailsOf(track)),
 					tenantName: tenantName ?? track.tenantId,
 					tenantDeleted: tenantDeletedAt !== null,
 					isDeleted: track.deletedAt !== null,

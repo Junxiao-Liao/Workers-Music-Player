@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, uploadTrack } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, uploadTrack } from './helpers/api';
 
 async function waitForQueryResponse(page: Page, pathname: string, q: string) {
 	const responsePromise = page.waitForResponse((response) => {
@@ -24,7 +24,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
 			artist: 'Flat Surface Artist',
 			seconds: 60,
 			lyricsLrc: '[00:00.00]First flat line\n[00:20.00]Second flat line'
-		});
+		}, defaultTenantId);
 
 		for (const route of ['/', '/library', '/admin']) {
 			await page.goto(route);
@@ -57,16 +57,7 @@ test('viewer accounts see playback actions without library mutation controls', a
 		title: `Viewer Hidden ${stamp}`,
 		artist: 'Viewer Hidden Artist',
 		seconds: 2
-	});
-	const playlistResponse = await api.post(apiUrl('/api/playlists'), {
-		data: { name: `Viewer Playlist ${stamp}` }
-	});
-	expect(playlistResponse.status(), await playlistResponse.text()).toBe(201);
-	const playlist = await playlistResponse.json();
-	const addResponse = await api.post(apiUrl(`/api/playlists/${playlist.id}/tracks`), {
-		data: { trackId: track.id }
-	});
-	expect(addResponse.status(), await addResponse.text()).toBe(201);
+	}, defaultTenantId);
 	await api.dispose();
 
 	await authenticatePage(page, 'viewer');
@@ -93,18 +84,38 @@ test('viewer accounts see playback actions without library mutation controls', a
 	await page.getByRole('row').filter({ hasText: track.title }).getByRole('button', { name: 'More actions' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Play next' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Details' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: 'Add to playlist' })).toHaveCount(0);
+	await expect(page.getByRole('menuitem', { name: 'Add to library' })).toHaveCount(0);
 	await expect(page.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 
-	await page.goto('/playlists');
-	await expect(page.getByRole('button', { name: 'Create playlist' })).toHaveCount(0);
-	await page.goto(`/playlists/${playlist.id}`);
+	await page.goto('/libraries');
+	await page.getByRole('main').getByRole('link', { name: 'Default' }).click();
+	await expect(page.getByRole('heading', { name: 'Default', level: 1 })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Add songs' })).toBeHidden();
-	await expect(page.getByRole('button', { name: 'Playlist options' })).toBeHidden();
-	await expect(page.getByRole('button', { name: /^Move / })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Add music' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+	await fillAndWait(page, 'Search songs', track.title, '/api/tracks');
+	await expect(page.getByRole('columnheader', { name: 'Library', exact: true })).toHaveCount(0);
 	await page.getByRole('row').filter({ hasText: track.title }).getByRole('button', { name: 'More actions' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Details' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: 'Remove from playlist' })).toHaveCount(0);
+	await expect(page.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
+});
+
+test('navigation leads to every section without a library to switch', async ({ page }) => {
+	await authenticatePage(page, 'member');
+	const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+	await expect(navigation.getByRole('link')).toHaveText(['Home', 'Songs', 'Libraries', 'Search']);
+	for (const [name, path] of [['Songs', '/library'], ['Libraries', '/libraries'], ['Search', '/search'], ['Home', '/']] as const) {
+		await navigation.getByRole('link', { name }).click();
+		await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+		await expect(navigation.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+		await expect(page.getByRole('button', { name: /^(Default|Secondary|Share)$/ })).toHaveCount(0);
+	}
+	await page.goto(`/libraries/${defaultTenantId}`);
+	await expect(navigation.getByRole('link', { name: 'Libraries' })).toHaveAttribute('aria-current', 'true');
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(navigation.getByRole('link')).toHaveText(['Home', 'Songs', 'Libraries', 'Search', 'Queue']);
+	await expect(page.getByRole('banner').getByRole('link', { name: 'Workers Music Player' })).toBeVisible();
+	await expect(page.getByRole('banner').getByRole('button')).toHaveCount(1);
 });

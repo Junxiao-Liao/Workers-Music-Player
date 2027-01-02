@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addSessionCookies, apiUrl, authenticatePage, createApiSession, uploadTrack } from './helpers/api';
-import { createAccount, createLibrary, signIn } from './helpers/libraries';
+import { addSessionCookies, authenticatePage, defaultTenantId, uploadTrack } from './helpers/api';
 import { control } from './helpers/queue';
 
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Primary navigation' });
@@ -50,7 +49,7 @@ test.describe('a new version', () => {
 
 	test('waits while the app is in use and opens with the next page', async ({ page }) => {
 		await authenticatePage(page, 'member');
-		await uploadTrack(page.request, { title: `Searchable ${Date.now()}`, seconds: 1 });
+		await uploadTrack(page.request, { title: `Searchable ${Date.now()}`, seconds: 1 }, defaultTenantId);
 		await openSection(page, 'Songs');
 		await expect(songFilter(page)).toBeVisible();
 		const documents = countDocuments(page);
@@ -61,10 +60,10 @@ test.describe('a new version', () => {
 		await page.waitForTimeout(800);
 		expect(documents).toHaveLength(0);
 		await expect(songFilter(page)).toHaveValue('half typed');
-		await openSection(page, 'Playlists');
+		await openSection(page, 'Libraries');
 		await expect.poll(() => documents.length).toBe(1);
-		await expect(page).toHaveURL(/\/playlists$/);
-		await expect(page.getByRole('heading', { name: 'Playlists', level: 1 })).toBeVisible();
+		await expect(page).toHaveURL(/\/libraries$/);
+		await expect(page.getByRole('heading', { name: 'Libraries', level: 1 })).toBeVisible();
 	});
 
 	test('opens when the listener comes back', async ({ page }) => {
@@ -81,7 +80,7 @@ test.describe('a new version', () => {
 	test('never interrupts a playing song', async ({ page }) => {
 		await authenticatePage(page, 'member');
 		const title = `Uninterrupted ${Date.now()}`;
-		await uploadTrack(page.request, { title, seconds: 60 });
+		await uploadTrack(page.request, { title, seconds: 60 }, defaultTenantId);
 		await openSection(page, 'Songs');
 		await page.getByRole('button', { name: title }).first().click();
 		await expect(control(page, 'Pause')).toBeVisible();
@@ -89,7 +88,7 @@ test.describe('a new version', () => {
 		const checks = await releaseNewVersion(page);
 		await comeBack(page);
 		await expect.poll(checks).toBeGreaterThan(0);
-		await openSection(page, 'Playlists');
+		await openSection(page, 'Libraries');
 		await page.waitForTimeout(800);
 		expect(documents).toHaveLength(0);
 		await expect(page.locator('audio')).toHaveJSProperty('paused', false);
@@ -98,32 +97,4 @@ test.describe('a new version', () => {
 		await expect.poll(() => documents.length).toBe(1);
 		await expect(control(page, 'Play')).toBeVisible();
 	});
-});
-
-test('the app opens in the library used last on any device', async ({ page }) => {
-	const admin = await createApiSession('admin');
-	const owner = await createAccount(admin, 'traveller');
-	const [first, second] = [await createLibrary(admin, owner), await createLibrary(admin, owner)];
-	const [phone, computer] = [await signIn(owner), await signIn(owner)];
-	const useOnComputer = async ({ id }: { id: string }) =>
-		expect((await computer.api.post(apiUrl('/api/auth/switch-tenant'), { data: { tenantId: id } })).status()).toBe(200);
-	const shown = ({ name }: { name: string }) => expect(page.getByRole('button', { name })).toBeVisible();
-
-	await useOnComputer(first);
-	await page.context().addCookies([{ name: 'session', value: phone.token, url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173' }]);
-	await page.goto('/');
-	await shown(first);
-	await useOnComputer(second);
-	await page.reload();
-	await shown(first);
-	await page.goto('/library');
-	await shown(second);
-	await expect(page.getByText('No songs yet')).toBeVisible();
-
-	await page.getByRole('button', { name: second.name }).click();
-	await page.getByRole('menuitem', { name: first.name }).click();
-	await shown(first);
-	await page.goto('/');
-	await shown(first);
-	await Promise.all([phone.api, computer.api, admin].map((api) => api.dispose()));
 });

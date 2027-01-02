@@ -43,9 +43,3 @@ export const landedSongs = (uploads: readonly Upload[]): TrackDto[] => [
 
 export const addedSongs = (uploads: readonly Upload[]): TrackDto[] =>
 	landedStages(uploads).flatMap(({ song, found }) => (found ? [] : [song]));
-
-export const restingStage = (stage: Stage): Stage => {
-	if (stage.kind === 'identifying') return { kind: 'waiting' };
-	if (stage.kind === 'converting') return { kind: 'identified' };
-	return stage.kind === 'sending' ? { kind: 'ready', payload: stage.payload } : stage;
-};

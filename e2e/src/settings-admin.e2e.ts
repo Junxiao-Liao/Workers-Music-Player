@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiUrl, authenticatePage, createApiSession, e2ePassword, signInThroughForm, uploadTrack } from './helpers/api';
+import { apiUrl, authenticatePage, createApiSession, defaultTenantId, e2ePassword, secondaryTenantId, signInThroughForm, uploadTrack } from './helpers/api';
 import { bodyOf, createAccount, createLibrary, signIn, uniqueName } from './helpers/libraries';
 
 type Preferences = { language: string; theme: string; autoPlayNext: boolean; defaultLibrarySort: string };
@@ -74,11 +74,11 @@ test('a setting that cannot be saved returns to its previous value', async ({ pa
 test('playback stops after a song when the next one should not play', async ({ page }) => {
 	const admin = await createApiSession('admin');
 	const person = await createAccount(admin, 'settings');
-	await createLibrary(admin, person);
+	const library = await createLibrary(admin, person);
 	await admin.dispose();
 	const session = await signIn(person);
 	const stamp = Date.now();
-	for (const title of [`A first ${stamp}`, `B second ${stamp}`]) await uploadTrack(session.api, { title, seconds: 2 });
+	for (const title of [`A first ${stamp}`, `B second ${stamp}`]) await uploadTrack(session.api, { title, seconds: 2 }, library.id);
 	await bodyOf(await session.api.patch('/api/me/preferences', { data: { autoPlayNext: false, defaultLibrarySort: 'title:asc' } }), 200);
 	await session.api.dispose();
 
@@ -128,26 +128,24 @@ test('a person changes their password and signs in with it', async ({ page }) =>
 	await signInThroughForm(page, person.username, nextPassword);
 });
 
-test('libraries switch from the header and keep the current section', async ({ page }) => {
-	await authenticatePage(page, 'admin');
+test('songs of every library are listed together and narrowed by opening one', async ({ page }) => {
 	const api = await createApiSession('admin');
-	const track = await uploadTrack(api, { title: `Switch Library ${Date.now()}` });
+	const stamp = Date.now();
+	const songs = [
+		{ library: 'Default', track: await uploadTrack(api, { title: `Together One ${stamp}` }, defaultTenantId) },
+		{ library: 'Secondary', track: await uploadTrack(api, { title: `Together Two ${stamp}` }, secondaryTenantId) }
+	];
 	await api.dispose();
-	const song = page.getByRole('button', { name: track.title });
-
+	await authenticatePage(page, 'member');
 	await page.goto('/library');
-	await expect(song).toBeVisible();
-	await page.getByRole('button', { name: 'Default' }).click();
-	await page.getByRole('menuitem', { name: 'Secondary' }).click();
-	await expect(page.getByRole('button', { name: 'Secondary' })).toBeVisible();
-	await expect(page).toHaveURL(/\/library/);
-	await expect(page.getByText('No songs yet')).toBeVisible();
-	await expect(song).toHaveCount(0);
-
-	await page.getByRole('button', { name: 'Secondary' }).click();
-	await page.getByRole('menuitem', { name: 'Default' }).click();
-	await expect(page.getByRole('button', { name: 'Default' })).toBeVisible();
-	await expect(song).toBeVisible();
+	await page.getByRole('searchbox', { name: 'Search songs' }).fill(String(stamp));
+	for (const { library, track } of songs) await expect(page.getByRole('row').filter({ hasText: track.title })).toContainText(library);
+	for (const { library, track } of songs) {
+		await page.goto('/libraries');
+		await page.getByRole('main').getByRole('link', { name: library }).click();
+		await expect(page.getByRole('button', { name: track.title })).toBeVisible();
+		for (const other of songs.filter((song) => song.library !== library)) await expect(page.getByText(other.track.title)).toHaveCount(0);
+	}
 });
 
 test('an admin adds a person who can listen straight away, then manages the account', async ({ page, browser }) => {
@@ -187,7 +185,8 @@ test('an admin adds a person who can listen straight away, then manages the acco
 	const personContext = await browser.newContext();
 	const personPage = await personContext.newPage();
 	await signInThroughForm(personPage, username, password);
-	await expect(personPage.getByText(library.name)).toBeVisible();
+	await personPage.goto('/libraries');
+	await expect(personPage.getByRole('main').getByRole('link', { name: library.name })).toBeVisible();
 	await personPage.goto('/library');
 	await expect(personPage.getByRole('button', { name: 'Add music' }).first()).toBeVisible();
 

@@ -3,6 +3,7 @@ import { expect, request as playwrightRequest, type APIRequestContext, type Page
 export const e2ePassword = 'SeedAdmin123!';
 export const apiOrigin = process.env.E2E_API_URL ?? 'http://127.0.0.1:8787';
 export const defaultTenantId = 'tnt_00000000-0000-7000-8000-000000000001';
+export const secondaryTenantId = 'tnt_00000000-0000-7000-8000-000000000002';
 export const sessionTokens = {
 	admin: 'e2e-admin-session-token',
 	member: 'e2e-member-session-token',
@@ -12,6 +13,8 @@ export const sessionTokens = {
 
 export type Track = {
 	id: string;
+	tenantId: string;
+	libraryName: string;
 	title: string;
 	artists: { id: string; name: string }[];
 	album: string | null;
@@ -24,6 +27,19 @@ export type Track = {
 	lyricsStatus: string;
 	status: string;
 };
+
+export type UploadTrackInput = {
+	title: string;
+	artist?: string;
+	album?: string | null;
+	seconds?: number;
+	lyricsLrc?: string;
+	trackNumber?: number;
+	genre?: string;
+	year?: number;
+};
+
+export const libraryHeader = (libraryId: string) => ({ 'X-Library-Id': libraryId });
 
 export function apiUrl(path: string) {
 	return `${apiOrigin}${path}`;
@@ -70,20 +86,6 @@ export async function signInApi(api: APIRequestContext, username = 'admin') {
 	return response;
 }
 
-export async function signInPage(page: Page, username = 'admin') {
-	await page.goto('/signin');
-	await page.getByLabel('Username').fill(username);
-	await page.getByLabel('Password').fill(e2ePassword);
-	await page.getByRole('button', { name: 'Sign in' }).click();
-	await expect(page).toHaveURL(/\/$/);
-	const switchResponse = await page.request.post(apiUrl('/api/auth/switch-tenant'), {
-		data: { tenantId: defaultTenantId }
-	});
-	expect(switchResponse.status(), await switchResponse.text()).toBe(200);
-	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
-}
-
 export function createWav(seconds = 2, frequency = 440) {
 	const sampleRate = 8000;
 	const samples = Math.floor(sampleRate * seconds);
@@ -109,21 +111,11 @@ export function createWav(seconds = 2, frequency = 440) {
 	return buffer;
 }
 
-export async function uploadTrack(
-	api: APIRequestContext,
-	input: {
-		title: string;
-		artist?: string;
-		album?: string | null;
-		seconds?: number;
-		lyricsLrc?: string;
-		trackNumber?: number;
-		genre?: string;
-		year?: number;
-	}
-) {
+export async function uploadTrack(api: APIRequestContext, input: UploadTrackInput, libraryId: string) {
 	const seconds = input.seconds ?? 2;
+	const headers = libraryHeader(libraryId);
 	const create = await api.post(apiUrl('/api/tracks'), {
+		headers,
 		multipart: {
 			file: {
 				name: `${input.title}.wav`,
@@ -142,14 +134,14 @@ export async function uploadTrack(
 	if (input.trackNumber) finalizeBody.trackNumber = input.trackNumber;
 	if (input.genre) finalizeBody.genre = input.genre;
 	if (input.year) finalizeBody.year = input.year;
-	const finalize = await api.post(apiUrl(`/api/tracks/${pending.id}/finalize`), { data: finalizeBody });
+	const finalize = await api.post(apiUrl(`/api/tracks/${pending.id}/finalize`), { headers, data: finalizeBody });
 	expect(finalize.status(), await finalize.text()).toBe(200);
 	return await finalize.json() as Track;
 }
 
-export async function uploadTracks(api: APIRequestContext, inputs: Parameters<typeof uploadTrack>[1][]) {
-	const tracks = [];
-	for (const input of inputs) tracks.push(await uploadTrack(api, input));
+export async function uploadTracks(api: APIRequestContext, inputs: UploadTrackInput[], libraryId: string) {
+	const tracks: Track[] = [];
+	for (const input of inputs) tracks.push(await uploadTrack(api, input, libraryId));
 	return tracks;
 }
 

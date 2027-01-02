@@ -1,6 +1,6 @@
 import { isOutdated, reloadOnce } from '../app-update';
 import { forgetTouches, isTouched } from '../app-touch';
-import { rejoinLastLibrary } from '../queries/session';
+import { recheckSession } from '../queries/query-client';
 import { isQuiet } from './quiet';
 import { onNewPage, onReturn } from './returns';
 
@@ -21,7 +21,7 @@ export function keepFresh() {
 	onNewPage(refresh);
 	onReturn((awayMs) => {
 		forgetTouches();
-		if (awayMs >= longAbsenceMs && isQuiet()) void rejoinLastLibrary();
+		if (awayMs >= longAbsenceMs && isQuiet()) void recheckSession();
 		void check();
 	});
 	window.setInterval(() => {

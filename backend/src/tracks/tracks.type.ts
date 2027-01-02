@@ -7,6 +7,7 @@ export type LyricsStatus = 'none' | 'synced' | 'plain' | 'invalid';
 export type TrackDto = {
 	id: Id<'track'>;
 	tenantId: Id<'tenant'>;
+	libraryName: string;
 	title: string;
 	initial: string;
 	artists: ArtistDto[];
@@ -24,6 +25,8 @@ export type TrackDto = {
 	createdAt: Iso8601;
 	updatedAt: Iso8601;
 };
+
+export type TrackDetails = Pick<TrackDto, 'libraryName' | 'artists'>;
 
 export type CoverSong = Pick<TrackDto, 'title' | 'album' | 'artists' | 'coverUrl'>;
 

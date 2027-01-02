@@ -3,8 +3,8 @@ import { useLocation, useSearchParams } from 'react-router';
 import { isPlayerEntry } from '../../components/player/player-mark';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useSessionQuery } from '../../queries/session';
-import type { TrackSort } from '../../queries/tracks';
-import { defaultSort, parseSort } from './song-sort';
+import { formatColumnSort, parseColumnSort } from '../../ui';
+import { defaultSort, sortFields, type SongSort, type SongSorting } from './song-sort';
 
 export function useSongView() {
 	const [params, setParams] = useSearchParams();
@@ -41,11 +41,15 @@ export function useSongView() {
 		setFilter(linkedQuery);
 	}, [linkedQuery]);
 
+	const sorting: SongSorting = {
+		sort: parseColumnSort(params.get('sort'), sortFields) ?? parseColumnSort(preferred, sortFields) ?? defaultSort,
+		onSort: (sort: SongSort) => write('sort', formatColumnSort(sort))
+	};
+
 	return {
 		filter,
 		setFilter,
 		q,
-		sort: parseSort(params.get('sort')) ?? parseSort(preferred) ?? defaultSort,
-		setSort: (sort: TrackSort) => write('sort', sort)
+		sorting
 	};
 }

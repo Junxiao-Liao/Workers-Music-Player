@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addSessionCookies, apiUrl, uploadTracks, type Track } from './helpers/api';
+import { addSessionCookies, apiUrl, defaultTenantId, uploadTracks, type Track } from './helpers/api';
 import { audioOf, control, playerBarOf, queueOnServer } from './helpers/queue';
 
 const phone = { width: 390, height: 844 };
@@ -15,10 +15,14 @@ async function uploadPair(page: Page) {
 	await addSessionCookies(page, 'member');
 	await page.request.delete(apiUrl('/api/queue'));
 	const stamp = crypto.randomUUID().slice(0, 8);
-	const [sung, silent] = await uploadTracks(page.request, [
-		{ title: `Sung ${stamp}`, artist: `Views Artist ${stamp}`, seconds: 60, lyricsLrc: verse },
-		{ title: `Silent ${stamp}`, artist: `Views Artist ${stamp}`, seconds: 60 }
-	]);
+	const [sung, silent] = await uploadTracks(
+		page.request,
+		[
+			{ title: `Sung ${stamp}`, artist: `Views Artist ${stamp}`, seconds: 60, lyricsLrc: verse },
+			{ title: `Silent ${stamp}`, artist: `Views Artist ${stamp}`, seconds: 60 }
+		],
+		defaultTenantId
+	);
 	return { sung: sung!, silent: silent! };
 }
 
@@ -126,9 +130,9 @@ for (const [device, viewport] of Object.entries({ phone, desktop })) {
 	test(`Back closes the player and leaves the page where it was, ${device}`, async ({ page }) => {
 		await page.setViewportSize({ ...viewport, height: 500 });
 		const { sung, silent } = await uploadPair(page);
-		await uploadTracks(page.request, Array.from({ length: 14 }, (_, index) => ({ title: `Filler ${index}`, seconds: 0.2 })));
+		await uploadTracks(page.request, Array.from({ length: 14 }, (_, index) => ({ title: `Filler ${index}`, seconds: 0.2 })), defaultTenantId);
 		await queueOnServer(page, [sung, silent]);
-		await page.goto('/playlists');
+		await page.goto('/libraries');
 		await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Songs' }).click();
 		await expect(playerBarOf(page)).toBeVisible();
 		await expect(page.getByRole('row').nth(8)).toBeAttached();
@@ -153,7 +157,7 @@ for (const [device, viewport] of Object.entries({ phone, desktop })) {
 		await closePlayer(page);
 		await expect(page).toHaveURL(/\/library$/);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page).toHaveURL(/\/libraries$/);
 		await expect(playerOf(page)).toHaveCount(0);
 	});
 }
@@ -161,7 +165,7 @@ for (const [device, viewport] of Object.entries({ phone, desktop })) {
 test('links in the player lead to their page, and Back to the one before', async ({ page }) => {
 	await page.setViewportSize(phone);
 	const { sung, silent } = await uploadPair(page);
-	await openOn(page, '/playlists', [sung, silent]);
+	await openOn(page, '/libraries', [sung, silent]);
 	const artist = sung.artists[0]!;
 	await playerOf(page).getByRole('link', { name: artist.name }).click();
 	await expect(page).toHaveURL(new RegExp(`/artists/${artist.id}$`));
@@ -182,7 +186,7 @@ test('links in the player lead to their page, and Back to the one before', async
 	await expect(page).toHaveURL(new RegExp(`/artists/${artist.id}$`));
 	await expect(playerOf(page)).toBeHidden();
 	await page.goBack();
-	await expect(page).toHaveURL(/\/playlists$/);
+	await expect(page).toHaveURL(/\/libraries$/);
 });
 
 test('clearing the last song closes the player and forgets its place in history', async ({ page }) => {
@@ -190,13 +194,13 @@ test('clearing the last song closes the player and forgets its place in history'
 	const { sung } = await uploadPair(page);
 	await queueOnServer(page, [sung]);
 	await page.goto('/library');
-	await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Playlists' }).click();
-	await expect(page).toHaveURL(/\/playlists$/);
+	await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Libraries' }).click();
+	await expect(page).toHaveURL(/\/libraries$/);
 	await openPlayer(page);
 	await playerOf(page).getByRole('button', { name: 'More actions' }).click();
 	await page.getByRole('menuitem', { name: 'Clear queue' }).click();
 	await expect(page.getByRole('dialog', { name: sung.title })).toBeHidden();
-	await expect(page).toHaveURL(/\/playlists$/);
+	await expect(page).toHaveURL(/\/libraries$/);
 	await page.goBack();
 	await expect(page).toHaveURL(/\/library$/);
 });
@@ -207,7 +211,7 @@ test.describe('a phone held by touch', () => {
 	test('swiping from the edge or down closes only the player', async ({ page }) => {
 		const { sung, silent } = await uploadPair(page);
 		await queueOnServer(page, [sung, silent]);
-		await page.goto('/playlists');
+		await page.goto('/libraries');
 		await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Songs' }).tap();
 		await expect(page).toHaveURL(/\/library$/);
 		const touch = await page.context().newCDPSession(page);
@@ -229,7 +233,7 @@ test.describe('a phone held by touch', () => {
 			await expect(page).toHaveURL(/\/library$/);
 		}
 		await page.goBack();
-		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page).toHaveURL(/\/libraries$/);
 		await control(page, 'Play').tap();
 		await expect(audioOf(page)).toHaveJSProperty('paused', false);
 	});

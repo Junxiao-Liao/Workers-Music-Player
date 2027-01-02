@@ -32,7 +32,7 @@ export function useServerQueueBootstrap() {
 	const session = useSessionQuery();
 	const query = useQuery({
 		queryKey: queueKeys.server,
-		enabled: Boolean(session.data?.activeTenantId),
+		enabled: Boolean(session.data?.tenants.length),
 		queryFn: () => api.queue.$get().then((response) => parseApiResponse<QueueStateDto>(response)),
 		staleTime: 60_000,
 		retry: false

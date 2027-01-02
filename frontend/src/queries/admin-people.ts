@@ -1,9 +1,10 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import { api, parseApiResponse, type TenantMembershipDto } from '../api/client';
+import { api, parseApiResponse } from '../api/client';
 import type { LibraryRole } from '../domain/permissions';
 import { adminKeys } from './admin-keys';
 
+type PersonDetail = InferResponseType<(typeof api.admin.users)[':id']['$get'], 200>;
 type PeoplePage = InferResponseType<typeof api.admin.users.$get, 200>;
 
 export type AdminPerson = PeoplePage['items'][number];
@@ -42,7 +43,7 @@ export function usePersonLibrariesQuery(id: string) {
 	return useQuery({
 		queryKey: adminKeys.personLibraries(id),
 		queryFn: async ({ signal }) =>
-			(await parseApiResponse<{ memberships: TenantMembershipDto[] }>(await api.admin.users[':id'].$get({ param: { id } }, { init: { signal } }))).memberships
+			(await parseApiResponse<PersonDetail>(await api.admin.users[':id'].$get({ param: { id } }, { init: { signal } }))).memberships
 	});
 }
 

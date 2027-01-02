@@ -2,23 +2,22 @@ import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { positionSource } from '../db/positions';
 import { collectInBatches, runInBatches } from '../db/batch';
-import { loadArtistsByTrackIds } from '../artists/track-artists.repository';
 import { playbackHistory } from '../playback/playback.orm';
 import { isResumable } from '../playback/resumable';
 import type { Id } from '../shared/shared.type';
-import { tracks } from '../tracks/tracks.orm';
+import { isReadableBy, type Viewer } from '../tenants/library-scope';
+import { loadTrackDetails } from '../tracks/track-details.repository';
+import { tracks, type TrackRow } from '../tracks/tracks.orm';
 import type { TrackStatus } from '../tracks/tracks.type';
 import { queueItems } from './queue.orm';
-import type { QueueItemRow, QueueItemWithTrack, TrackRow } from './queue.dto';
+import type { QueueItemRow, QueueItemWithTrack } from './queue.dto';
 
 export type ListItemsInput = {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
 };
 
 export type FindItemInput = {
-	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
+	viewer: Viewer;
 	itemId: Id<'queue_item'>;
 };
 
@@ -26,7 +25,6 @@ export type InsertManyInput = {
 	items: Array<{
 		id: Id<'queue_item'>;
 		userId: Id<'user'>;
-		tenantId: Id<'tenant'>;
 		trackId: Id<'track'>;
 		positionFrac: number;
 		isCurrent: boolean;
@@ -37,14 +35,12 @@ export type InsertManyInput = {
 
 export type SetPositionsInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	updates: Array<{ id: Id<'queue_item'>; positionFrac: number }>;
 	now: Date;
 };
 
 export type UpdateItemInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	itemId: Id<'queue_item'>;
 	set: { positionFrac?: number; isCurrent?: boolean };
 	now: Date;
@@ -52,36 +48,32 @@ export type UpdateItemInput = {
 
 export type ClearCurrentInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	exceptItemId: Id<'queue_item'> | null;
 	now: Date;
 };
 
 export type SoftDeleteItemInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	itemId: Id<'queue_item'>;
 	now: Date;
 };
 
 export type SoftDeleteItemsInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	itemIds: readonly Id<'queue_item'>[];
 	now: Date;
 };
 
 export type SoftDeleteAllInput = {
 	userId: Id<'user'>;
-	tenantId: Id<'tenant'>;
 	now: Date;
 };
 
 export type QueueRepository = {
 	listItemsWithTracks(input: ListItemsInput): Promise<QueueItemWithTrack[]>;
-	findResumePosition(input: ListItemsInput & { trackId: Id<'track'> }): Promise<number>;
+	findResumePosition(input: { userId: Id<'user'>; trackId: Id<'track'> }): Promise<number>;
 	findItem(input: FindItemInput): Promise<QueueItemRow | null>;
-	findTrackStatuses(trackIds: readonly Id<'track'>[], tenantId: Id<'tenant'>): Promise<Map<string, TrackStatus>>;
+	findTrackStatuses(trackIds: readonly Id<'track'>[], viewer: Viewer): Promise<Map<string, TrackStatus>>;
 	insertManyItems(input: InsertManyInput): Promise<void>;
 	setPositions(input: SetPositionsInput): Promise<void>;
 	updateItem(input: UpdateItemInput): Promise<QueueItemRow | null>;
@@ -100,8 +92,8 @@ export function createQueueRepository(db: Db): QueueRepository {
 				.innerJoin(tracks, eq(tracks.id, queueItems.trackId))
 				.where(
 					and(
-						eq(queueItems.userId, input.userId),
-						eq(queueItems.tenantId, input.tenantId),
+						eq(queueItems.userId, input.viewer.id),
+						isReadableBy(tracks.tenantId, input.viewer),
 						isNull(queueItems.deletedAt),
 						eq(tracks.status, 'ready' satisfies TrackStatus),
 						isNull(tracks.deletedAt)
@@ -113,11 +105,11 @@ export function createQueueRepository(db: Db): QueueRepository {
 				row: r.queue_items as QueueItemRow,
 				track: r.tracks as TrackRow
 			}));
-			const artistMap = await loadArtistsByTrackIds(db, result.map((item) => item.track.id));
-			return result.map((item) => ({ ...item, artists: artistMap.get(item.track.id) ?? [] }));
+			const detailsOf = await loadTrackDetails(db, result.map(({ track }) => track));
+			return result.map((item) => ({ ...item, details: detailsOf(item.track) }));
 		},
 
-		findResumePosition: async ({ userId, tenantId, trackId }) => {
+		findResumePosition: async ({ userId, trackId }) => {
 			const rows = await db
 				.select({ positionMs: playbackHistory.lastPositionMs })
 				.from(playbackHistory)
@@ -125,7 +117,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 				.where(
 					and(
 						eq(playbackHistory.userId, userId),
-						eq(playbackHistory.tenantId, tenantId),
 						eq(playbackHistory.trackId, trackId),
 						isResumable
 					)
@@ -136,26 +127,27 @@ export function createQueueRepository(db: Db): QueueRepository {
 
 		findItem: async (input) => {
 			const rows = await db
-				.select()
+				.select({ item: queueItems })
 				.from(queueItems)
+				.innerJoin(tracks, eq(tracks.id, queueItems.trackId))
 				.where(
 					and(
 						eq(queueItems.id, input.itemId),
-						eq(queueItems.userId, input.userId),
-						eq(queueItems.tenantId, input.tenantId),
+						eq(queueItems.userId, input.viewer.id),
+						isReadableBy(tracks.tenantId, input.viewer),
 						isNull(queueItems.deletedAt)
 					)
 				)
 				.limit(1);
-			return rows[0] ?? null;
+			return rows[0]?.item ?? null;
 		},
 
-		findTrackStatuses: async (trackIds, tenantId) => {
+		findTrackStatuses: async (trackIds, viewer) => {
 			const rows = await collectInBatches([...new Set(trackIds)], (batch) =>
 				db
 					.select({ id: tracks.id, status: tracks.status })
 					.from(tracks)
-					.where(and(inArray(tracks.id, batch), eq(tracks.tenantId, tenantId), isNull(tracks.deletedAt)))
+					.where(and(inArray(tracks.id, batch), isReadableBy(tracks.tenantId, viewer), isNull(tracks.deletedAt)))
 			);
 			return new Map(rows.map((row) => [row.id, row.status]));
 		},
@@ -166,7 +158,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 			const rows = input.items.map((i) => ({
 				id: i.id,
 				userId: i.userId,
-				tenantId: i.tenantId,
 				trackId: i.trackId,
 				positionFrac: i.positionFrac,
 				isCurrent: i.isCurrent,
@@ -188,7 +179,7 @@ export function createQueueRepository(db: Db): QueueRepository {
 							updatedAt: sql`excluded.updated_at`,
 							deletedAt: sql`null`
 						},
-						setWhere: sql`${queueItems.userId} = excluded.user_id and ${queueItems.tenantId} = excluded.tenant_id`
+						setWhere: sql`${queueItems.userId} = excluded.user_id`
 					});
 			}
 		},
@@ -204,7 +195,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 					and(
 						eq(queueItems.id, placements.id),
 						eq(queueItems.userId, input.userId),
-						eq(queueItems.tenantId, input.tenantId),
 						isNull(queueItems.deletedAt)
 					)
 				);
@@ -222,7 +212,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 					and(
 						eq(queueItems.id, input.itemId),
 						eq(queueItems.userId, input.userId),
-						eq(queueItems.tenantId, input.tenantId),
 						isNull(queueItems.deletedAt)
 					)
 				);
@@ -238,7 +227,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 		clearCurrent: async (input) => {
 			const conditions = [
 				eq(queueItems.userId, input.userId),
-				eq(queueItems.tenantId, input.tenantId),
 				eq(queueItems.isCurrent, true),
 				isNull(queueItems.deletedAt)
 			];
@@ -260,7 +248,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 					and(
 						eq(queueItems.id, input.itemId),
 						eq(queueItems.userId, input.userId),
-						eq(queueItems.tenantId, input.tenantId),
 						isNull(queueItems.deletedAt)
 					)
 				)
@@ -268,7 +255,7 @@ export function createQueueRepository(db: Db): QueueRepository {
 			return rows[0] ?? null;
 		},
 
-		softDeleteItems: ({ userId, tenantId, itemIds, now }) =>
+		softDeleteItems: ({ userId, itemIds, now }) =>
 			runInBatches(itemIds, (batch) =>
 				db
 					.update(queueItems)
@@ -277,7 +264,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 						and(
 							inArray(queueItems.id, batch),
 							eq(queueItems.userId, userId),
-							eq(queueItems.tenantId, tenantId),
 							isNull(queueItems.deletedAt)
 						)
 					)
@@ -290,7 +276,6 @@ export function createQueueRepository(db: Db): QueueRepository {
 				.where(
 					and(
 						eq(queueItems.userId, input.userId),
-						eq(queueItems.tenantId, input.tenantId),
 						isNull(queueItems.deletedAt)
 				)
 				);
