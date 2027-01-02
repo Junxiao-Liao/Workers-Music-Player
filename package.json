@@ -20,5 +20,14 @@
 		"e2e": "node e2e/scripts/run.mjs",
 		"size": "node scripts/check-bundle-size.mjs 150",
 		"e2e:sharded": "node e2e/scripts/run-sharded.mjs"
+	},
+	"overrides": {
+		"ws": "8.23.4",
+		"workbox-build": {
+			"glob": "15.0.21"
+		},
+		"@esbuild-kit/core-utils": {
+			"esbuild": "0.28.2"
+		}
 	}
 }
